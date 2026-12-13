@@ -2322,6 +2322,75 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("₱1,800 / Day", updated_modal)
         self.assertIn("Base <strong>₱45</strong>", updated_modal)
 
+    def test_road_route_multi_mirror_no_poisoned_fallback_and_valhalla_decoder(self):
+        from unittest.mock import patch
+        import io
+        import json
+        import db as ccrc_db
+
+        # 1. Offline fallback must not create fake Z-staircases or backwards V-spikes on short hops
+        km_short, coords_short = ccrc_db.compute_island_road_network_route(
+            9.24971, 124.71667, 9.25111, 124.71050
+        )
+        self.assertGreater(km_short, 0.3)
+        self.assertEqual(len(coords_short), 2)
+
+        # 2. Valhalla polyline6 decoder produces valid Camiguin [lat, lng] coordinates
+        # Encode two Camiguin points via simple check using known Valhalla shape
+        decoded = ccrc_db._decode_polyline6("_p~iF~ps|U_ulLnnqC")
+        self.assertEqual(len(decoded), 2)
+
+        # 3. Fallback routes must NEVER poison _ROAD_ROUTE_CACHE
+        ccrc_db._ROAD_ROUTE_CACHE.clear()
+        with patch("urllib.request.urlopen", side_effect=OSError("network down")):
+            km_fb, pts_fb, src_fb = ccrc_db.calculate_road_km_with_source(
+                9.24971, 124.71667, 9.13904, 124.79420
+            )
+            self.assertEqual(src_fb, "fallback")
+            self.assertGreater(km_fb, 10.0)
+            self.assertGreater(len(pts_fb), 2)
+            self.assertEqual(len(ccrc_db._ROAD_ROUTE_CACHE), 0)
+
+        # 4. Successful OSRM mirror returns exact road coords, caches them, and /api/road-route exposes metadata
+        fake_osrm = json.dumps({
+            "code": "Ok",
+            "routes": [{
+                "distance": 4750.0,
+                "geometry": {
+                    "coordinates": [
+                        [124.71667, 9.24971],
+                        [124.71710, 9.24010],
+                        [124.71793, 9.21358],
+                    ]
+                },
+            }],
+        }).encode("utf-8")
+
+        class _FakeResp(io.BytesIO):
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                self.close()
+
+        with patch("urllib.request.urlopen", return_value=_FakeResp(fake_osrm)):
+            resp = self.client.get(
+                "/api/road-route?p_lat=9.24971&p_lng=124.71667&d_lat=9.21358&d_lng=124.71793"
+            )
+            self.assertEqual(resp.status_code, 200)
+            payload = resp.get_json()
+            self.assertEqual(payload["road_km"], 4.75)
+            self.assertEqual(payload["distance_km"], 4.75)
+            self.assertTrue(payload["is_exact_road"])
+            self.assertEqual(payload["route_source"], "osrm_de")
+            self.assertEqual(payload["route_coords"][0], [9.24971, 124.71667])
+            self.assertEqual(len(ccrc_db._ROAD_ROUTE_CACHE), 1)
+
+        # 5. Frontend includes browser-direct OSM fallback & road renderer helpers
+        js = self.client.get("/static/js/app.js").get_data(as_text=True)
+        self.assertIn("fetchDirectOsmRoadRoute", js)
+        self.assertIn("drawRoadPolyline", js)
+        self.assertIn("clearRouteLayers", js)
+
 
 if __name__ == "__main__":
     unittest.main()

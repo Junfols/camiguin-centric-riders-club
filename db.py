@@ -3413,7 +3413,7 @@ def calculate_haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -
     return round(r * c, 2)
 
 
-_ROAD_ROUTE_CACHE: dict[tuple[float, float, float, float], tuple[float, list[list[float]] | None]] = {}
+_ROAD_ROUTE_CACHE: dict[tuple[float, float, float, float], tuple[float, list[list[float]], str]] = {}
 
 
 # ==============================================================================
@@ -3493,29 +3493,28 @@ def compute_island_road_network_route(
     lat1: float, lng1: float, lat2: float, lng2: float
 ) -> tuple[float, list[list[float]]]:
     """
-    Guaranteed island road network solver.
-    Follows actual island roads: Mambajao town grid or Circumferential Ring Highway.
-    Never cuts across Mount Hibok-Hibok or mountain interiors.
+    Offline island road network fallback solver.
+    Follows Camiguin's Circumferential Ring Highway without artificial Z-staircase bends
+    or backwards V-spike overshoots when two pins share or straddle a waypoint.
     """
     d_straight = calculate_haversine_km(lat1, lng1, lat2, lng2)
 
-    # 1. Close proximity inside Mambajao town grid (Burgos St, Market, Plaza, Capitol)
-    if d_straight <= 1.5 and lat1 > 9.240 and lat2 > 9.240 and lng1 > 124.700 and lng2 > 124.700:
-        d_lat_km = abs(lat2 - lat1) * 111.0
-        d_lng_km = abs(lng2 - lng1) * 109.5
-        grid_km = round(d_lat_km + d_lng_km + 0.10, 2)
-        # Waypoints via town streets
-        coords = [
-            [lat1, lng1],
-            [lat1, (lng1 + lng2) / 2.0],
-            [lat2, (lng1 + lng2) / 2.0],
-            [lat2, lng2],
-        ]
-        return max(grid_km, 0.40), coords
+    # Very short local hops: avoid fake 90-degree Z-staircases cutting through buildings/water
+    if d_straight <= 1.2:
+        local_km = max(round(d_straight * 1.22, 2), 0.30)
+        return local_km, [[lat1, lng1], [lat2, lng2]]
 
-    # 2. Highway Circumferential Ring routing (Clockwise vs Counter-clockwise)
+    # Highway Circumferential Ring routing (Clockwise vs Counter-clockwise)
+    n = len(CAMIGUIN_HIGHWAY_WAYPOINTS) - 1
     idx1, d1 = _find_nearest_highway_waypoint(lat1, lng1)
     idx2, d2 = _find_nearest_highway_waypoint(lat2, lng2)
+    idx1 %= n
+    idx2 %= n
+
+    # Same nearest waypoint: avoid backwards V-spike to the waypoint
+    if idx1 == idx2:
+        local_km = max(round(d_straight * 1.22, 2), 0.30)
+        return local_km, [[lat1, lng1], [lat2, lng2]]
 
     total_loop_km = CAMIGUIN_HIGHWAY_WAYPOINTS[-1][3]
     km1 = CAMIGUIN_HIGHWAY_WAYPOINTS[idx1][3]
@@ -3523,88 +3522,188 @@ def compute_island_road_network_route(
 
     cw_dist = (km2 - km1) if km2 >= km1 else (total_loop_km - km1 + km2)
     ccw_dist = total_loop_km - cw_dist
-    n = len(CAMIGUIN_HIGHWAY_WAYPOINTS) - 1
 
-    path_coords: list[list[float]] = [[lat1, lng1]]
+    ring_nodes: list[list[float]] = []
     if cw_dist <= ccw_dist:
         chosen_dist = cw_dist
         cur = idx1
-        while True:
+        for _ in range(n + 1):
             wp = CAMIGUIN_HIGHWAY_WAYPOINTS[cur]
-            path_coords.append([wp[0], wp[1]])
+            ring_nodes.append([wp[0], wp[1]])
             if cur == idx2:
                 break
             cur = (cur + 1) % n
     else:
         chosen_dist = ccw_dist
         cur = idx1
-        while True:
+        for _ in range(n + 1):
             wp = CAMIGUIN_HIGHWAY_WAYPOINTS[cur]
-            path_coords.append([wp[0], wp[1]])
+            ring_nodes.append([wp[0], wp[1]])
             if cur == idx2:
                 break
             cur = (cur - 1 + n) % n
 
-    path_coords.append([lat2, lng2])
+    # Trim backwards fishhook overshoot at start/end of ring segment
+    if len(ring_nodes) >= 2:
+        first_wp, second_wp = ring_nodes[0], ring_nodes[1]
+        if calculate_haversine_km(lat1, lng1, second_wp[0], second_wp[1]) < calculate_haversine_km(
+            first_wp[0], first_wp[1], second_wp[0], second_wp[1]
+        ):
+            ring_nodes.pop(0)
+    if len(ring_nodes) >= 2:
+        prev_wp, last_wp = ring_nodes[-2], ring_nodes[-1]
+        if calculate_haversine_km(lat2, lng2, prev_wp[0], prev_wp[1]) < calculate_haversine_km(
+            last_wp[0], last_wp[1], prev_wp[0], prev_wp[1]
+        ):
+            ring_nodes.pop()
+
+    path_coords: list[list[float]] = [[lat1, lng1], *ring_nodes, [lat2, lng2]]
     total_road_km = round(chosen_dist + (d1 * 1.15) + (d2 * 1.15), 2)
-    return total_road_km, path_coords
+    return max(total_road_km, round(d_straight, 2)), path_coords
+
+
+def _decode_polyline6(encoded: str) -> list[list[float]]:
+    """Decode Valhalla 6-digit precision encoded polyline into [[lat, lng], ...]."""
+    coords: list[list[float]] = []
+    index = 0
+    lat = 0
+    lng = 0
+    length = len(encoded)
+    while index < length:
+        shift = 0
+        result = 0
+        while index < length:
+            b = ord(encoded[index]) - 63
+            index += 1
+            result |= (b & 0x1F) << shift
+            shift += 5
+            if b < 0x20:
+                break
+        lat += ~(result >> 1) if (result & 1) else (result >> 1)
+
+        shift = 0
+        result = 0
+        while index < length:
+            b = ord(encoded[index]) - 63
+            index += 1
+            result |= (b & 0x1F) << shift
+            shift += 5
+            if b < 0x20:
+                break
+        lng += ~(result >> 1) if (result & 1) else (result >> 1)
+        coords.append([round(lat / 1e6, 6), round(lng / 1e6, 6)])
+    return coords
+
+
+def _is_valid_camiguin_route_coords(coords: list[list[float]]) -> bool:
+    if len(coords) < 2:
+        return False
+    for pt in (coords[0], coords[-1]):
+        if not (8.9 <= pt[0] <= 9.5 and 124.4 <= pt[1] <= 125.0):
+            return False
+    return True
+
+
+def calculate_road_km_with_source(
+    lat1: float, lng1: float, lat2: float, lng2: float
+) -> tuple[float, list[list[float]], str]:
+    """
+    Calculate actual road distance and road-snapped polyline along Camiguin's road network.
+    Tries multiple production OpenStreetMap road routing engines (FOSSGIS OSRM, FOSSGIS Valhalla
+    motorcycle routing, and OSRM Project) before falling back to the offline island highway solver.
+    Only verified external road routes are cached so temporary network errors never poison routes.
+    Returns (road_km, route_coordinates, route_source).
+    """
+    cache_key = (round(lat1, 4), round(lng1, 4), round(lat2, 4), round(lng2, 4))
+    cached = _ROAD_ROUTE_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    import ssl
+
+    verified_ctx = ssl.create_default_context()
+    headers = {
+        "User-Agent": "CamiguinCentricRidersClub/1.0 (+https://camiguin-centric-riders-club.onrender.com)",
+        "Accept": "application/json",
+    }
+
+    # 1. Try FOSSGIS OSRM (fast, reliable OSM road routing) + OSRM Project backup
+    osrm_mirrors = [
+        (
+            "osrm_de",
+            f"https://routing.openstreetmap.de/routed-car/route/v1/driving/{lng1},{lat1};{lng2},{lat2}?overview=full&geometries=geojson",
+        ),
+        (
+            "osrm_org",
+            f"https://router.project-osrm.org/route/v1/driving/{lng1},{lat1};{lng2},{lat2}?overview=full&geometries=geojson",
+        ),
+    ]
+
+    for source_name, ep in osrm_mirrors:
+        try:
+            req = urllib.request.Request(ep, headers=headers)
+            with urllib.request.urlopen(req, context=verified_ctx, timeout=4.5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if data.get("code") == "Ok" and data.get("routes"):
+                    route0 = data["routes"][0]
+                    meters = float(route0.get("distance") or 0.0)
+                    road_km = round(meters / 1000.0, 2)
+                    coords = route0.get("geometry", {}).get("coordinates", [])
+                    formatted_coords = [[round(float(c[1]), 6), round(float(c[0]), 6)] for c in coords]
+                    if _is_valid_camiguin_route_coords(formatted_coords):
+                        result = (road_km, formatted_coords, source_name)
+                        if len(_ROAD_ROUTE_CACHE) >= 512:
+                            _ROAD_ROUTE_CACHE.clear()
+                        _ROAD_ROUTE_CACHE[cache_key] = result
+                        return result
+        except Exception:
+            continue
+
+    # 2. Try FOSSGIS Valhalla motorcycle routing (handles Camiguin upland/narrow roads accurately)
+    try:
+        valhalla_payload = json.dumps({
+            "locations": [
+                {"lat": lat1, "lon": lng1},
+                {"lat": lat2, "lon": lng2},
+            ],
+            "costing": "motorcycle",
+            "directions_options": {"units": "kilometers"},
+        }).encode("utf-8")
+        v_req = urllib.request.Request(
+            "https://valhalla1.openstreetmap.de/route",
+            data=valhalla_payload,
+            headers={**headers, "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(v_req, context=verified_ctx, timeout=4.5) as resp:
+            v_data = json.loads(resp.read().decode("utf-8"))
+            legs = v_data.get("trip", {}).get("legs") or []
+            if legs and legs[0].get("shape"):
+                road_km = round(float(legs[0].get("summary", {}).get("length") or 0.0), 2)
+                formatted_coords = _decode_polyline6(legs[0]["shape"])
+                if _is_valid_camiguin_route_coords(formatted_coords):
+                    result = (road_km, formatted_coords, "valhalla_motorcycle")
+                    if len(_ROAD_ROUTE_CACHE) >= 512:
+                        _ROAD_ROUTE_CACHE.clear()
+                    _ROAD_ROUTE_CACHE[cache_key] = result
+                    return result
+    except Exception:
+        pass
+
+    # 3. Offline Fallback (intentionally NOT cached permanently so real road routing recovers immediately)
+    road_km, road_coords = compute_island_road_network_route(lat1, lng1, lat2, lng2)
+    return road_km, road_coords, "fallback"
 
 
 def calculate_road_km(
     lat1: float, lng1: float, lat2: float, lng2: float
 ) -> tuple[float, list[list[float]] | None]:
     """
-    Calculate actual driving road distance along Camiguin's road network using OSRM routing
-    with instant fallback to Camiguin Island Topological Road Engine.
-    Measures strictly the real road distance ("ang kalsada mismo kung asa ni agi") rather than straight line.
+    Calculate actual driving road distance along Camiguin's road network using multi-mirror OSM routing
+    with fallback to Camiguin Island Topological Road Engine.
     Returns (road_km, route_coordinates).
     """
-    cache_key = (round(lat1, 4), round(lng1, 4), round(lat2, 4), round(lng2, 4))
-    if cache_key in _ROAD_ROUTE_CACHE:
-        return _ROAD_ROUTE_CACHE[cache_key]
-
-    # Try external OSRM mirrors with short timeout
-    endpoints = [
-        f"https://router.project-osrm.org/route/v1/driving/{lng1},{lat1};{lng2},{lat2}?overview=full&geometries=geojson",
-        f"http://router.project-osrm.org/route/v1/driving/{lng1},{lat1};{lng2},{lat2}?overview=full&geometries=geojson",
-    ]
-
-    import ssl
-    verified_ctx = ssl.create_default_context()
-
-    for ep in endpoints:
-        try:
-            req = urllib.request.Request(
-                ep,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) CamiguinCentricRiders/1.0",
-                    "Accept": "application/json",
-                },
-            )
-            ctx = verified_ctx if ep.startswith("https") else None
-            with urllib.request.urlopen(req, context=ctx, timeout=3.0) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                if data.get("code") == "Ok" and data.get("routes"):
-                    meters = data["routes"][0]["distance"]
-                    road_km = round(meters / 1000.0, 2)
-                    coords = data["routes"][0].get("geometry", {}).get("coordinates", [])
-                    # OSRM coordinates are [lng, lat] GeoJSON format
-                    formatted_coords = [[c[1], c[0]] for c in coords]
-                    result = (road_km, formatted_coords)
-                    if len(_ROAD_ROUTE_CACHE) >= 512:
-                        _ROAD_ROUTE_CACHE.clear()
-                    _ROAD_ROUTE_CACHE[cache_key] = result
-                    return result
-        except Exception:
-            continue
-
-    # Instant Fallback: Camiguin Topological Island Road Engine (100% Road Distance, Never Straight Air Line)
-    road_km, road_coords = compute_island_road_network_route(lat1, lng1, lat2, lng2)
-    result = (road_km, road_coords)
-    if len(_ROAD_ROUTE_CACHE) >= 512:
-        _ROAD_ROUTE_CACHE.clear()
-    _ROAD_ROUTE_CACHE[cache_key] = result
-    return result
+    road_km, road_coords, _ = calculate_road_km_with_source(lat1, lng1, lat2, lng2)
+    return road_km, road_coords
 
 
 

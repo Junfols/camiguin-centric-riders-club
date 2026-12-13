@@ -43,6 +43,7 @@ from db import (
     calculate_fare,
     calculate_haversine_km,
     calculate_road_km,
+    calculate_road_km_with_source,
     create_booking,
     create_booking_group,
     get_bookings_by_group_code,
@@ -610,11 +611,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if not (p_lat and p_lng and d_lat and d_lng):
             return jsonify({"error": "Missing pickup or dropoff coordinates"}), 400
 
-        road_km, coords = calculate_road_km(p_lat, p_lng, d_lat, d_lng)
+        road_km, coords, route_source = calculate_road_km_with_source(p_lat, p_lng, d_lat, d_lng)
         return jsonify({
             "code": "Ok",
             "road_km": road_km,
+            "distance_km": road_km,
             "route_coords": coords,
+            "route_source": route_source,
+            "is_exact_road": route_source != "fallback",
         })
 
     @app.post("/api/fare-estimate")
@@ -723,11 +727,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             client_road_km = None
 
         road_coords = None
+        route_source = None
         if p_lat and p_lng and d_lat and d_lng:
             if client_road_km and client_road_km > 0:
                 km = round(client_road_km, 2)
             else:
-                road_km, road_coords = calculate_road_km(p_lat, p_lng, d_lat, d_lng)
+                road_km, road_coords, route_source = calculate_road_km_with_source(p_lat, p_lng, d_lat, d_lng)
                 km = road_km
         else:
             km = 1.5
@@ -754,6 +759,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "resolved_pickup": {"lat": p_lat, "lng": p_lng} if p_lat and p_lng else None,
             "resolved_dropoff": {"lat": d_lat, "lng": d_lng} if d_lat and d_lng else None,
             "route_coords": road_coords,
+            "route_source": route_source,
+            "is_exact_road": bool(route_source and route_source != "fallback"),
         })
 
     @app.get("/tours")
