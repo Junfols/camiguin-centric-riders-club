@@ -778,6 +778,28 @@
       });
     });
 
+    // Updated Camiguin local landmark labels (overrides stale OSM tile text like old Bagsakan -> MR. DIY)
+    const riderUpdatedPoiLayer = L.layerGroup([
+      L.marker([9.25389, 124.71620], {
+        icon: L.divIcon({
+          className: "ccrc-updated-poi-icon",
+          html: `<div class="ccrc-updated-poi-badge" title="Mr. DIY Camiguin (Formerly Bagsakan), Mambajao">🛠️ MR. DIY</div>`,
+          iconSize: [0, 0],
+        }),
+        interactive: false,
+        zIndexOffset: -100,
+      }),
+    ]);
+    const syncRiderPoiLayer = () => {
+      if (riderJobMap.getZoom() >= 16) {
+        if (!riderJobMap.hasLayer(riderUpdatedPoiLayer)) riderUpdatedPoiLayer.addTo(riderJobMap);
+      } else if (riderJobMap.hasLayer(riderUpdatedPoiLayer)) {
+        riderJobMap.removeLayer(riderUpdatedPoiLayer);
+      }
+    };
+    riderJobMap.on("zoomend", syncRiderPoiLayer);
+    syncRiderPoiLayer();
+
     const recenterBtn = document.getElementById("rider-job-recenter-btn");
     if (recenterBtn) {
       recenterBtn.addEventListener("click", (e) => {

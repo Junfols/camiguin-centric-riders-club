@@ -2110,19 +2110,25 @@
     "full_address": "J. Rizal Street, Poblacion, Mambajao"
   },
   {
-    "name": "Mr. DIY Camiguin (Mambajao)",
+    "name": "Mr. DIY Camiguin (Formerly Bagsakan), Mambajao",
     "cat": "store",
     "keywords": [
       "mr diy",
       "mr. diy",
+      "mrdiy",
       "diy",
+      "bagsakan",
+      "old bagsakan",
+      "bagsakan mambajao",
+      "mambajao bagsakan",
+      "food terminal",
       "hardware",
       "department store"
     ],
-    "lat": 9.25394,
-    "lng": 124.71608,
+    "lat": 9.25389,
+    "lng": 124.71620,
     "mun": "Mambajao",
-    "full_address": "Parola Road, Poblacion, Mambajao"
+    "full_address": "J. Rizal St / Parola Rd (Formerly Bagsakan), Poblacion, Mambajao"
   },
   {
     "name": "DJ Bonita Merchandising, Mambajao",
@@ -2262,7 +2268,6 @@
       "public market",
       "merkado",
       "palengke",
-      "bagsakan",
       "wet market",
       "isda",
       "karne",
@@ -4330,6 +4335,56 @@
 
     // Add default street layer
     streetLayer.addTo(map);
+
+    // Updated Camiguin local landmark labels (overrides stale OSM tile text like old Bagsakan -> MR. DIY)
+    const CCRC_MAP_UPDATED_LANDMARKS = [
+      {
+        label: "🛠️ MR. DIY",
+        fullName: "Mr. DIY Camiguin (Formerly Bagsakan), Mambajao",
+        lat: 9.25389,
+        lng: 124.71620,
+      },
+    ];
+    const updatedPoiLayer = L.layerGroup(
+      CCRC_MAP_UPDATED_LANDMARKS.map((poi) => {
+        const m = L.marker([poi.lat, poi.lng], {
+          icon: L.divIcon({
+            className: "ccrc-updated-poi-icon",
+            html: `<div class="ccrc-updated-poi-badge" title="${escapeHtml(poi.fullName)}">${poi.label}</div>`,
+            iconSize: [0, 0],
+          }),
+          zIndexOffset: -100,
+        });
+        m.on("click", (ev) => {
+          if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+          if (currentTargetMode === "pickup") {
+            setPickupPoint(poi.lat, poi.lng, poi.fullName);
+            if (!dropoffLatInput.value) {
+              document.querySelectorAll("[data-target-mode]").forEach((b) =>
+                b.classList.toggle("active", b.getAttribute("data-target-mode") === "dropoff")
+              );
+              currentTargetMode = "dropoff";
+              showMapToast(`🟢 Pickup pinned: ${poi.fullName}! Now tap Drop-off.`);
+            } else {
+              showMapToast(`🟢 Pickup updated: ${poi.fullName}`);
+            }
+          } else {
+            setDropoffPoint(poi.lat, poi.lng, poi.fullName);
+            showMapToast(`🏁 Drop-off pinned: ${poi.fullName}! Tap Confirm Pin & Done.`);
+          }
+        });
+        return m;
+      })
+    );
+    const syncUpdatedPoiLayer = () => {
+      if (map.getZoom() >= 16) {
+        if (!map.hasLayer(updatedPoiLayer)) updatedPoiLayer.addTo(map);
+      } else if (map.hasLayer(updatedPoiLayer)) {
+        map.removeLayer(updatedPoiLayer);
+      }
+    };
+    map.on("zoomend", syncUpdatedPoiLayer);
+    syncUpdatedPoiLayer();
 
     // Layer Switcher Buttons ([data-layer-target])
     document.querySelectorAll("[data-layer-target]").forEach((btn) => {
