@@ -31,10 +31,14 @@
     </div>
 
     <h1 style="font-size:1.4rem;margin:0.5rem 0 0.2rem;">
-      {{ booking.service_type|capitalize }} — {{ booking.dropoff_address }}
+      {{ (booking.service_type|service_label)|capitalize if booking.service_type not in ('tour_guide', 'tour') else '🏝️ 1-Day Tour Guide' }} — {{ booking.dropoff_address }}
     </h1>
     <div class="text-muted" style="font-size:0.86rem;">
-      Fare: <strong>₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; Distance: <strong>{{ booking.estimated_km }} km</strong>
+      {% if booking.service_type in ('tour_guide', 'tour') %}
+        Package Rate: <strong>₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; <strong>🏝️ Fixed 1-Day Package</strong>
+      {% else %}
+        Fare: <strong>₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; Distance: <strong>{{ booking.estimated_km }} km</strong>
+      {% endif %}
       {% if booking.estimated_budget and booking.estimated_budget > 0 %}
         &bull; Shopping Budget: <strong>₱{{ '{:,.0f}'.format(booking.estimated_budget) }}</strong>
       {% endif %}
@@ -323,8 +327,12 @@
           <div style="display:flex;justify-content:space-between;"><span>Passenger:</span><span>{{ booking.customer_name }}</span></div>
           <div style="display:flex;justify-content:space-between;"><span>Rider:</span><span id="modal-rider-name">{{ booking.rider_name or '—' }}</span></div>
           <div id="modal-rider-plate-row" class="{% if not booking.rider_plate %}hidden{% endif %}" style="display:flex;justify-content:space-between;"><span>Plate No.:</span><span id="modal-rider-plate">{{ booking.rider_plate or '' }}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span>Service:</span><span style="text-transform:uppercase;">{{ booking.service_type }}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Service:</span><span style="text-transform:uppercase;">{{ booking.service_type | service_label }}</span></div>
+          {% if booking.service_type in ('tour_guide', 'tour') %}
+          <div style="display:flex;justify-content:space-between;"><span>Package:</span><span>🏝️ 1 Full Day (Fixed Rate)</span></div>
+          {% else %}
           <div style="display:flex;justify-content:space-between;"><span>Distance:</span><span>{{ booking.estimated_km }} km</span></div>
+          {% endif %}
           <div style="display:flex;justify-content:space-between;"><span>Payment:</span><span style="text-transform:uppercase;">{{ booking.payment_method or 'CASH' }}</span></div>
           {% if booking.promo_code %}
           <div style="display:flex;justify-content:space-between;color:#16a34a;"><span>Voucher ({{ booking.promo_code }}):</span><span>-₱{{ '{:,.0f}'.format(booking.discount_amount or 0) }}</span></div>
@@ -333,7 +341,7 @@
           <div id="modal-fare-row" class="{% if not bought > 0 %}hidden{% endif %}" style="display:flex;justify-content:space-between;"><span>Delivery Fare:</span><span>₱<span id="modal-fare-only">{{ '{:,.0f}'.format(booking.fare_amount) }}</span></span></div>
           <div id="modal-purchase-row" class="{% if not bought > 0 %}hidden{% endif %}" style="display:flex;justify-content:space-between;"><span>Pinalit (gi-input sa rider):</span><span>₱<span id="modal-purchase-amount">{{ '{:,.2f}'.format(bought) }}</span></span></div>
           <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:700;border-top:2px solid #1e293b;padding-top:8px;margin-top:6px;">
-            <span>Total Fare:</span>
+            <span>{{ 'Package Total:' if booking.service_type in ('tour_guide', 'tour') else 'Total Fare:' }}</span>
             <span>₱<span id="modal-total-fare">{{ '{:,.0f}'.format((booking.fare_amount or 0) + bought) if not bought > 0 else '{:,.2f}'.format((booking.fare_amount or 0) + bought) }}</span></span>
           </div>
         </div>
@@ -357,7 +365,7 @@
     <div class="trip-details-list">
       <div class="trip-detail-item">
         <span class="detail-label">Service Type:</span>
-        <strong style="text-transform:uppercase;">{{ booking.service_type }}</strong>
+        <strong style="text-transform:uppercase;">{{ booking.service_type | service_label }}</strong>
       </div>
       <div class="trip-detail-item">
         <span class="detail-label">Pickup Point:</span>
