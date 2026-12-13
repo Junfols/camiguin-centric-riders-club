@@ -2109,19 +2109,25 @@ CAMIGUIN_KNOWN_PLACES: list[dict[str, Any]] = [
         "full_address": "J. Rizal Street, Poblacion, Mambajao"
     },
     {
-        "name": "Mr. DIY Camiguin (Mambajao)",
+        "name": "Mr. DIY Camiguin (Formerly Bagsakan), Mambajao",
         "cat": "store",
         "keywords": [
             "mr diy",
             "mr. diy",
+            "mrdiy",
             "diy",
+            "bagsakan",
+            "old bagsakan",
+            "bagsakan mambajao",
+            "mambajao bagsakan",
+            "food terminal",
             "hardware",
             "department store"
         ],
-        "lat": 9.25394,
-        "lng": 124.71608,
+        "lat": 9.25389,
+        "lng": 124.71620,
         "mun": "Mambajao",
-        "full_address": "Parola Road, Poblacion, Mambajao"
+        "full_address": "J. Rizal St / Parola Rd (Formerly Bagsakan), Poblacion, Mambajao"
     },
     {
         "name": "DJ Bonita Merchandising, Mambajao",
@@ -2261,7 +2267,6 @@ CAMIGUIN_KNOWN_PLACES: list[dict[str, Any]] = [
             "public market",
             "merkado",
             "palengke",
-            "bagsakan",
             "wet market",
             "isda",
             "karne",

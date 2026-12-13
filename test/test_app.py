@@ -2391,6 +2391,30 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("drawRoadPolyline", js)
         self.assertIn("clearRouteLayers", js)
 
+    def test_bagsakan_mambajao_updated_to_mr_diy(self):
+        # 1. Searching "bagsakan" resolves directly to Mr. DIY Camiguin (Formerly Bagsakan)
+        resp_bag = self.client.get("/api/places/search?q=bagsakan")
+        self.assertEqual(resp_bag.status_code, 200)
+        places_bag = resp_bag.get_json()["places"]
+        self.assertGreater(len(places_bag), 0)
+        self.assertIn("Mr. DIY Camiguin", places_bag[0]["name"])
+        self.assertAlmostEqual(places_bag[0]["lat"], 9.25389, places=4)
+        self.assertAlmostEqual(places_bag[0]["lng"], 124.71620, places=4)
+
+        # 2. Searching "mr diy" also resolves directly to the updated Mr. DIY entry
+        resp_diy = self.client.get("/api/places/search?q=mr+diy")
+        self.assertEqual(resp_diy.status_code, 200)
+        places_diy = resp_diy.get_json()["places"]
+        self.assertGreater(len(places_diy), 0)
+        self.assertIn("Mr. DIY Camiguin (Formerly Bagsakan)", places_diy[0]["name"])
+
+        # 3. Popular Destinations chip and map POI overlay exist on frontend
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Mr. DIY (Old Bagsakan)", home_html)
+        js = self.client.get("/static/js/app.js").get_data(as_text=True)
+        self.assertIn("CCRC_MAP_UPDATED_LANDMARKS", js)
+        self.assertIn("🛠️ MR. DIY", js)
+
 
 if __name__ == "__main__":
     unittest.main()

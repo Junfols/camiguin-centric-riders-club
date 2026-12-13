@@ -104,6 +104,28 @@
 
     streetLayer.addTo(map);
 
+    // Updated Camiguin local landmark labels (overrides stale OSM tile text like old Bagsakan -> MR. DIY)
+    const updatedPoiLayer = L.layerGroup([
+      L.marker([9.25389, 124.71620], {
+        icon: L.divIcon({
+          className: "ccrc-updated-poi-icon",
+          html: `<div class="ccrc-updated-poi-badge" title="Mr. DIY Camiguin (Formerly Bagsakan), Mambajao">🛠️ MR. DIY</div>`,
+          iconSize: [0, 0],
+        }),
+        interactive: false,
+        zIndexOffset: -100,
+      }),
+    ]);
+    const syncUpdatedPoiLayer = () => {
+      if (map.getZoom() >= 16) {
+        if (!map.hasLayer(updatedPoiLayer)) updatedPoiLayer.addTo(map);
+      } else if (map.hasLayer(updatedPoiLayer)) {
+        map.removeLayer(updatedPoiLayer);
+      }
+    };
+    map.on("zoomend", syncUpdatedPoiLayer);
+    syncUpdatedPoiLayer();
+
     document.querySelectorAll("[data-track-layer]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const layerType = btn.getAttribute("data-track-layer");
