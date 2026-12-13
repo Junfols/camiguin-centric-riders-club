@@ -2290,11 +2290,14 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('id="map-fs-confirm-btn"', home_html)
         self.assertIn('id="map-fs-fare-text"', home_html)
         self.assertIn('booking-map-shell', home_html)
+        self.assertIn('🗺️ Pin Map', home_html)
 
         js = self.client.get("/static/js/app.js").get_data(as_text=True)
         self.assertIn("function openMapWindow(", js)
         self.assertIn("function closeMapWindow(", js)
         self.assertIn("syncMapFullscreenSummary()", js)
+        self.assertIn("document.activeElement.blur()", js)
+        self.assertIn('!btn.classList.contains("fs-mode-btn")', js)
 
     def test_how_to_book_modal_reflects_latest_features_and_tariff(self):
         home_html = self.client.get("/").get_data(as_text=True)

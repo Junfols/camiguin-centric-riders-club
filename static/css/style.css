@@ -2902,6 +2902,13 @@ body.ccrc-map-window-open {
   overflow: hidden !important;
 }
 
+html.ccrc-map-window-open,
+body.ccrc-map-window-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body.ccrc-map-window-open .navbar,
 body.ccrc-map-window-open .mobile-bottom-nav,
 body.ccrc-map-window-open .bottom-nav {
   display: none !important;

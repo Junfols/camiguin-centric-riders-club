@@ -4025,6 +4025,7 @@
       showMapToast("👇 Tap anywhere on the Camiguin map to pin your Drop-off!");
     };
 
+    locateDropoffGpsBtn.addEventListener("mousedown", (e) => e.preventDefault());
     locateDropoffGpsBtn.addEventListener("click", handleLocateDropoffClick);
     locateDropoffGpsBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
   }
@@ -4084,6 +4085,7 @@
       showMapToast("👇 Tap anywhere on the Camiguin map to pin your Pickup!");
     };
 
+    pinPickupMapBtn.addEventListener("mousedown", (e) => e.preventDefault());
     pinPickupMapBtn.addEventListener("click", handlePinPickupClick);
     pinPickupMapBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
   }
@@ -4151,7 +4153,16 @@
           if (res.ok) {
             const data = await res.json();
             const justSelected = Date.now() - Number(inputEl.dataset.lastSelectedAt || 0) < 600;
-            if (data && data.places && data.places.length > 0 && inputEl.value.trim() === q && !justSelected) {
+            const mapOpen = document.body.classList.contains("ccrc-map-window-open");
+            if (
+              !mapOpen &&
+              document.activeElement === inputEl &&
+              data &&
+              data.places &&
+              data.places.length > 0 &&
+              inputEl.value.trim() === q &&
+              !justSelected
+            ) {
               const seen = new Set(localMatches.map((m) => m.name.toLowerCase()));
               for (const item of data.places) {
                 if (!seen.has(item.name.toLowerCase())) {
@@ -4167,7 +4178,7 @@
     }
 
     function renderResults(items) {
-      if (!items || items.length === 0) {
+      if (document.body.classList.contains("ccrc-map-window-open") || !items || items.length === 0) {
         dropdownEl.classList.add("hidden");
         dropdownEl.innerHTML = "";
         return;
@@ -4280,12 +4291,18 @@
   setupPlacesAutocomplete(pickupInput, pickupSuggestions, true);
   setupPlacesAutocomplete(dropoffInput, dropoffSuggestions, false);
 
-  // Target Mode Toggles (Pickup vs Dropoff)
+  // Target Mode Toggles (Inline Set Pickup / Set Dropoff auto-open Full-Screen Map Window!)
   targetModeButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      targetModeButtons.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      currentTargetMode = btn.getAttribute("data-target-mode");
+      const mode = btn.getAttribute("data-target-mode");
+      targetModeButtons.forEach((b) =>
+        b.classList.toggle("active", b.getAttribute("data-target-mode") === mode)
+      );
+      currentTargetMode = mode;
+      if (!btn.classList.contains("fs-mode-btn")) {
+        openMapWindow(mode);
+        showMapToast(mode === "pickup" ? "👇 Tap anywhere on the map to pin Pickup!" : "👇 Tap anywhere on the map to pin Drop-off!");
+      }
     });
   });
 
@@ -4480,6 +4497,13 @@
         return;
       }
 
+      // If user tapped directly on the inline map preview to pin, auto-expand into Full-Screen Map Window!
+      const container = document.getElementById("map-canvas-container");
+      const wasInline = Boolean(container && !container.classList.contains("is-fullscreen"));
+      if (wasInline) {
+        openMapWindow();
+      }
+
       const nearestName = getNearestCamiguinPlace(lat, lng);
 
       if (currentTargetMode === "pickup") {
@@ -4496,6 +4520,15 @@
         const label = nearestName ? `${nearestName} (📍 Pinned)` : `Pinned Dropoff (${lat}, ${lng})`;
         setDropoffPoint(lat, lng, label);
         showMapToast("🏁 Drop-off pinned! Tap Confirm Pin & Done when ready.");
+      }
+
+      if (wasInline && map && !(pickupLatInput.value && dropoffLatInput.value)) {
+        setTimeout(() => {
+          if (map) {
+            map.invalidateSize();
+            map.panTo([lat, lng]);
+          }
+        }, 160);
       }
     });
   }
@@ -4556,6 +4589,7 @@
   }
 
   let mapHistoryPushed = false;
+  let mapViewportResizeHandler = null;
 
   function syncMapFullscreenSummary() {
     const fsPickup = document.getElementById("map-fs-pickup-text");
@@ -4582,6 +4616,15 @@
     const container = document.getElementById("map-canvas-container");
     if (!container) return;
 
+    // Immediately dismiss mobile virtual keyboard & open autocomplete dropdowns so full screen uses 100% height
+    try {
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
+    } catch (_) {}
+    if (pickupSuggestions) pickupSuggestions.classList.add("hidden");
+    if (dropoffSuggestions) dropoffSuggestions.classList.add("hidden");
+
     if (targetMode === "pickup" || targetMode === "dropoff") {
       currentTargetMode = targetMode;
       document.querySelectorAll("[data-target-mode]").forEach((b) => {
@@ -4591,6 +4634,7 @@
 
     const wasOpen = container.classList.contains("is-fullscreen");
     container.classList.add("is-fullscreen");
+    document.documentElement.classList.add("ccrc-map-window-open");
     document.body.classList.add("ccrc-map-window-open");
     document.body.style.overflow = "hidden";
     syncMapFullscreenSummary();
@@ -4602,10 +4646,19 @@
       } catch (_) {
         mapHistoryPushed = false;
       }
+      if (window.visualViewport && !mapViewportResizeHandler) {
+        mapViewportResizeHandler = () => {
+          if (map && container.classList.contains("is-fullscreen")) {
+            map.invalidateSize();
+          }
+        };
+        window.visualViewport.addEventListener("resize", mapViewportResizeHandler);
+      }
     }
 
-    setTimeout(() => { if (map) map.invalidateSize(); }, 80);
-    setTimeout(() => { if (map) map.invalidateSize(); }, 300);
+    setTimeout(() => { if (map) map.invalidateSize(); }, 60);
+    setTimeout(() => { if (map) map.invalidateSize(); }, 220);
+    setTimeout(() => { if (map) map.invalidateSize(); }, 480);
   }
 
   function closeMapWindow(opts) {
@@ -4614,8 +4667,14 @@
     if (!container || !container.classList.contains("is-fullscreen")) return;
 
     container.classList.remove("is-fullscreen");
+    document.documentElement.classList.remove("ccrc-map-window-open");
     document.body.classList.remove("ccrc-map-window-open");
     document.body.style.overflow = "";
+
+    if (window.visualViewport && mapViewportResizeHandler) {
+      window.visualViewport.removeEventListener("resize", mapViewportResizeHandler);
+      mapViewportResizeHandler = null;
+    }
 
     if (mapHistoryPushed && !options.fromPopstate) {
       mapHistoryPushed = false;
@@ -4626,6 +4685,7 @@
       mapHistoryPushed = false;
     }
 
+    if (map) map.invalidateSize();
     setTimeout(() => { if (map) map.invalidateSize(); }, 180);
 
     if (options.scrollToForm) {
