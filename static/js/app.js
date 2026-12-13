@@ -3402,6 +3402,9 @@
   let dropoffMarker = null;
   let routeLine = null;
   let routeBgLine = null;
+  let routeConnectorLines = [];
+  let currentRouteIsExact = false;
+  let routeReqSeq = 0;
 
   // Safe Leaflet [lat, lng] coordinate normalizer (ensures first number is always latitude ~9.x)
   function normalizeRouteCoords(coords) {
@@ -3419,6 +3422,145 @@
         return [n1, n2];
       })
       .filter(Boolean);
+  }
+
+  function haversineMeters(lat1, lng1, lat2, lng2) {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371000;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function clearRouteLayers() {
+    if (!map) return;
+    if (routeBgLine) {
+      map.removeLayer(routeBgLine);
+      routeBgLine = null;
+    }
+    if (routeLine) {
+      map.removeLayer(routeLine);
+      routeLine = null;
+    }
+    if (routeConnectorLines.length > 0) {
+      routeConnectorLines.forEach((ln) => {
+        try { map.removeLayer(ln); } catch (_) {}
+      });
+      routeConnectorLines = [];
+    }
+  }
+
+  function drawRoadPolyline(rawCoords, pLat, pLng, dLat, dLng, opts) {
+    if (!map) return false;
+    const options = opts || {};
+    const cleanRoadCoords = normalizeRouteCoords(rawCoords);
+    if (cleanRoadCoords.length < 2) return false;
+
+    clearRouteLayers();
+
+    if (options.loading) {
+      routeLine = L.polyline(cleanRoadCoords, {
+        color: "#64748b",
+        weight: 4,
+        opacity: 0.55,
+        dashArray: "7, 8",
+        lineCap: "round",
+        lineJoin: "round",
+      }).addTo(map);
+      return true;
+    }
+
+    // Bold Red Road Polyline snapping strictly along Camiguin streets & highway
+    routeBgLine = L.polyline(cleanRoadCoords, {
+      color: "#7f1d1d",
+      weight: 9,
+      opacity: 0.45,
+      lineCap: "round",
+      lineJoin: "round",
+    }).addTo(map);
+
+    routeLine = L.polyline(cleanRoadCoords, {
+      color: "#ef4444",
+      weight: 5,
+      opacity: 1.0,
+      lineCap: "round",
+      lineJoin: "round",
+    }).addTo(map);
+
+    // If customer tapped slightly off-road (e.g. resort/house yard), draw subtle dotted connector to road entry
+    if (options.isExactRoad && pLat && pLng && dLat && dLng) {
+      const startPt = cleanRoadCoords[0];
+      const endPt = cleanRoadCoords[cleanRoadCoords.length - 1];
+      const startGapM = haversineMeters(pLat, pLng, startPt[0], startPt[1]);
+      const endGapM = haversineMeters(dLat, dLng, endPt[0], endPt[1]);
+      if (startGapM > 15 && startGapM < 2500) {
+        routeConnectorLines.push(
+          L.polyline([[pLat, pLng], startPt], {
+            color: "#334155",
+            weight: 3,
+            opacity: 0.75,
+            dashArray: "4, 6",
+            lineCap: "round",
+          }).addTo(map)
+        );
+      }
+      if (endGapM > 15 && endGapM < 2500) {
+        routeConnectorLines.push(
+          L.polyline([endPt, [dLat, dLng]], {
+            color: "#334155",
+            weight: 3,
+            opacity: 0.75,
+            dashArray: "4, 6",
+            lineCap: "round",
+          }).addTo(map)
+        );
+      }
+    }
+
+    if (options.fitBounds !== false) {
+      try {
+        const bounds = routeLine.getBounds();
+        if (pLat && pLng) bounds.extend([pLat, pLng]);
+        if (dLat && dLng) bounds.extend([dLat, dLng]);
+        map.fitBounds(bounds, { padding: [44, 44], maxZoom: 17 });
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  async function fetchDirectOsmRoadRoute(pLat, pLng, dLat, dLng, signal) {
+    const mirrors = [
+      `https://routing.openstreetmap.de/routed-car/route/v1/driving/${pLng},${pLat};${dLng},${dLat}?overview=full&geometries=geojson`,
+      `https://router.project-osrm.org/route/v1/driving/${pLng},${pLat};${dLng},${dLat}?overview=full&geometries=geojson`,
+    ];
+    for (const url of mirrors) {
+      try {
+        const res = await fetch(url, { signal, headers: { Accept: "application/json" } });
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && data.code === "Ok" && Array.isArray(data.routes) && data.routes.length > 0) {
+          const rt = data.routes[0];
+          const coords = rt.geometry && Array.isArray(rt.geometry.coordinates)
+            ? rt.geometry.coordinates.map((c) => [c[1], c[0]])
+            : [];
+          if (coords.length >= 2) {
+            return {
+              road_km: parseFloat((Number(rt.distance || 0) / 1000).toFixed(2)),
+              route_coords: coords,
+              is_exact_road: true,
+              route_source: "browser_osrm",
+            };
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") throw err;
+      }
+    }
+    return null;
   }
   let currentTargetMode = "pickup"; // 'pickup' or 'dropoff'
 
@@ -3694,7 +3836,6 @@
             showMapToast(`🏁 Drop-off pinned near: ${found.name}`);
           }
         }
-        updateRouteLine();
         return;
       }
     }
@@ -3705,9 +3846,11 @@
   if (pickupInput) {
     pickupInput.addEventListener("input", () => {
       updateClearBtn(pickupInput, clearPickupBtn);
-      // Clear stale coordinates whenever user edits the address text, without auto-inserting
+      // Clear stale coordinates & route distance whenever user edits the address text
       if (pickupLatInput) pickupLatInput.value = "";
       if (pickupLngInput) pickupLngInput.value = "";
+      currentRoadKm = null;
+      currentRouteIsExact = false;
     });
     pickupInput.addEventListener("change", () => {
       updateClearBtn(pickupInput, clearPickupBtn);
@@ -3728,9 +3871,11 @@
   if (dropoffInput) {
     dropoffInput.addEventListener("input", () => {
       updateClearBtn(dropoffInput, clearDropoffBtn);
-      // Clear stale coordinates & active chip whenever user edits the address text, without auto-inserting
+      // Clear stale coordinates, route distance & active chip whenever user edits the address text
       if (dropoffLatInput) dropoffLatInput.value = "";
       if (dropoffLngInput) dropoffLngInput.value = "";
+      currentRoadKm = null;
+      currentRouteIsExact = false;
       document.querySelectorAll(".chip-pill").forEach((p) => p.classList.remove("active"));
     });
     dropoffInput.addEventListener("change", () => {
@@ -3764,19 +3909,12 @@
         map.removeLayer(pickupMarker);
         pickupMarker = null;
       }
-      if (routeBgLine && map) {
-        map.removeLayer(routeBgLine);
-        routeBgLine = null;
-      }
-      if (routeLine && map) {
-        map.removeLayer(routeLine);
-        routeLine = null;
-      }
+      clearRouteLayers();
       currentRoadKm = null;
+      currentRouteIsExact = false;
       updateClearBtn(pickupInput, clearPickupBtn);
       if (pickupInput) pickupInput.focus();
       updateRouteLine();
-      recalculateFare();
       showMapToast("Pickup cleared.");
     });
   }
@@ -3797,19 +3935,12 @@
         map.removeLayer(dropoffMarker);
         dropoffMarker = null;
       }
-      if (routeBgLine && map) {
-        map.removeLayer(routeBgLine);
-        routeBgLine = null;
-      }
-      if (routeLine && map) {
-        map.removeLayer(routeLine);
-        routeLine = null;
-      }
+      clearRouteLayers();
       currentRoadKm = null;
+      currentRouteIsExact = false;
       updateClearBtn(dropoffInput, clearDropoffBtn);
       if (dropoffInput) dropoffInput.focus();
       updateRouteLine();
-      recalculateFare();
       showMapToast("Drop-off cleared.");
     });
   }
@@ -3875,8 +4006,6 @@
           }, 120);
         }
         showMapToast(`🏁 Drop-off pinned at: ${found.name}`);
-        updateRouteLine();
-        recalculateFare();
         return;
       }
 
@@ -3937,8 +4066,6 @@
           }, 120);
         }
         showMapToast(`🟢 Pickup pinned at: ${found.name}`);
-        updateRouteLine();
-        recalculateFare();
         return;
       }
 
@@ -4116,13 +4243,12 @@
             }
           }
 
-          if (map) {
+          const hasBothPins = Boolean(pickupLatInput.value && pickupLngInput.value && dropoffLatInput.value && dropoffLngInput.value);
+          if (map && !hasBothPins) {
             map.flyTo([item.lat, item.lng], 16, { duration: 0.8 });
           }
 
           showMapToast(`${isPickup ? "🟢 Pickup" : "🏁 Drop-off"} pinned at: ${item.name}`);
-          updateRouteLine();
-          recalculateFare();
         });
       });
     }
@@ -4556,104 +4682,103 @@
 
   async function updateRouteLine() {
     if (!map) return;
+
+    if (isTourGuideService()) {
+      clearRouteLayers();
+      currentRoadKm = null;
+      currentRouteIsExact = false;
+      recalculateFare();
+      return;
+    }
+
     const pLat = parseFloat(pickupLatInput.value);
     const pLng = parseFloat(pickupLngInput.value);
     const dLat = parseFloat(dropoffLatInput.value);
     const dLng = parseFloat(dropoffLngInput.value);
 
     if (pLat && pLng && dLat && dLng) {
-      // 1. Immediately draw instant RED LINE fallback so map is NEVER without a redline!
-      if (routeBgLine) map.removeLayer(routeBgLine);
-      if (routeLine) map.removeLayer(routeLine);
+      // Reset stale route distance immediately whenever pins move
+      currentRoadKm = null;
+      currentRouteIsExact = false;
+      const reqId = ++routeReqSeq;
 
-      const immediateCoords = [[pLat, pLng], [dLat, dLng]];
-      routeBgLine = L.polyline(immediateCoords, {
-        color: "#991b1b",
-        weight: 8,
-        opacity: 0.40,
-        lineCap: "round",
-        lineJoin: "round",
-      }).addTo(map);
-
-      routeLine = L.polyline(immediateCoords, {
-        color: "#ef4444", // BOLD VIBRANT RED LINE
-        weight: 5,
-        opacity: 1.0,
-        lineCap: "round",
-        lineJoin: "round",
-      }).addTo(map);
-
-      try {
-        map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
-      } catch (_) {}
+      // Subtle dashed loading preview while fetching real road-snapped route (never a solid red straight line)
+      drawRoadPolyline([[pLat, pLng], [dLat, dLng]], pLat, pLng, dLat, dLng, {
+        loading: true,
+        fitBounds: false,
+      });
 
       if (osrmAbortCtrl) {
         osrmAbortCtrl.abort();
       }
       osrmAbortCtrl = new AbortController();
+      const activeSignal = osrmAbortCtrl.signal;
 
       try {
-        // Query backend proxy to get exact road routing ("kalsada mismo kung asa ni agi")
-        const routeUrl = `/api/road-route?p_lat=${pLat}&p_lng=${pLng}&d_lat=${dLat}&d_lng=${dLng}`;
-        const res = await fetch(routeUrl, { signal: osrmAbortCtrl.signal });
-        if (res.ok) {
-          const routeData = await res.json();
-          if (routeData && routeData.road_km) {
-            const roadKmVal = parseFloat(routeData.road_km.toFixed(2));
-            currentRoadKm = roadKmVal;
+        // 1. Query backend multi-mirror OSM/Valhalla road router
+        let chosenKm = null;
+        let chosenCoords = null;
+        let chosenExact = false;
 
-            let rawPts = [];
-            if (routeData.route_coords && routeData.route_coords.length > 0) {
-              rawPts = routeData.route_coords;
-            } else {
-              rawPts = [[pLat, pLng], [dLat, dLng]];
+        try {
+          const routeUrl = `/api/road-route?p_lat=${pLat}&p_lng=${pLng}&d_lat=${dLat}&d_lng=${dLng}`;
+          const res = await fetch(routeUrl, { signal: activeSignal });
+          if (res.ok) {
+            const routeData = await res.json();
+            if (routeData && typeof routeData.road_km === "number" && !isNaN(routeData.road_km)) {
+              chosenKm = parseFloat(routeData.road_km.toFixed(2));
+              chosenCoords = Array.isArray(routeData.route_coords) ? routeData.route_coords : null;
+              chosenExact = Boolean(routeData.is_exact_road);
             }
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
 
-            const cleanRoadCoords = normalizeRouteCoords(rawPts);
-            if (cleanRoadCoords.length >= 2) {
-              if (routeBgLine) map.removeLayer(routeBgLine);
-              if (routeLine) map.removeLayer(routeLine);
+        if (reqId !== routeReqSeq) return;
 
-              // Bold Red Road Polyline snapping exactly to Camiguin streets & highway
-              routeBgLine = L.polyline(cleanRoadCoords, {
-                color: "#7f1d1d",
-                weight: 9,
-                opacity: 0.45,
-                lineCap: "round",
-                lineJoin: "round",
-              }).addTo(map);
-
-              routeLine = L.polyline(cleanRoadCoords, {
-                color: "#ef4444", // PURE VIBRANT REDLINE
-                weight: 5,
-                opacity: 1.0,
-                lineCap: "round",
-                lineJoin: "round",
-              }).addTo(map);
-
-              map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+        // 2. If server returned coarse offline fallback (e.g. datacenter IP rate-limited), query OSM directly from browser!
+        if (!chosenExact) {
+          try {
+            const directRoute = await fetchDirectOsmRoadRoute(pLat, pLng, dLat, dLng, activeSignal);
+            if (reqId !== routeReqSeq) return;
+            if (directRoute && Array.isArray(directRoute.route_coords) && directRoute.route_coords.length >= 2) {
+              chosenKm = directRoute.road_km;
+              chosenCoords = directRoute.route_coords;
+              chosenExact = true;
             }
-
-            // Recalculate fare using the exact road distance
-            recalculateFare(roadKmVal);
-            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
           }
         }
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          console.log("Route query error:", err);
+
+        if (reqId !== routeReqSeq) return;
+
+        if (typeof chosenKm === "number" && !isNaN(chosenKm)) {
+          currentRoadKm = chosenKm;
+          currentRouteIsExact = chosenExact;
+
+          const rawPts = chosenCoords && chosenCoords.length >= 2
+            ? chosenCoords
+            : [[pLat, pLng], [dLat, dLng]];
+
+          drawRoadPolyline(rawPts, pLat, pLng, dLat, dLng, {
+            isExactRoad: chosenExact,
+            fitBounds: true,
+          });
+
+          // Recalculate fare using the exact road distance
+          recalculateFare(chosenKm);
+          return;
         }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        console.log("Route query error:", err);
       }
     } else {
-      if (routeBgLine) {
-        map.removeLayer(routeBgLine);
-        routeBgLine = null;
-      }
-      if (routeLine) {
-        map.removeLayer(routeLine);
-        routeLine = null;
-      }
+      clearRouteLayers();
       currentRoadKm = null;
+      currentRouteIsExact = false;
     }
 
     recalculateFare();
@@ -4895,15 +5020,9 @@
 
     // 1-Day Tour Guide Fixed Package: direct ₱1,500 package, no per-KM estimate or meter calculation!
     if (isTourGuideService()) {
-      if (routeBgLine && map) {
-        map.removeLayer(routeBgLine);
-        routeBgLine = null;
-      }
-      if (routeLine && map) {
-        map.removeLayer(routeLine);
-        routeLine = null;
-      }
+      clearRouteLayers();
       currentRoadKm = null;
+      currentRouteIsExact = false;
       const tourRate = Math.max(0, Math.round(Number(TARIFF.tour_guide_day_rate || 1500)));
       lastBaseFare = tourRate;
       applyPromoPreviewToFare();
@@ -4919,15 +5038,9 @@
     }
 
     if (!pLat || !pLng || !dLat || !dLng) {
-      if (routeBgLine && map) {
-        map.removeLayer(routeBgLine);
-        routeBgLine = null;
-      }
-      if (routeLine && map) {
-        map.removeLayer(routeLine);
-        routeLine = null;
-      }
+      clearRouteLayers();
       currentRoadKm = null;
+      currentRouteIsExact = false;
       const soloPreview = TARIFF.base_fare;
       lastBaseFare = isExtraPax ? soloPreview * 2 : soloPreview;
       applyPromoPreviewToFare();
@@ -5010,29 +5123,19 @@
           hasNewCoords = true;
         }
 
-        // If backend sent route coordinates and frontend hasn't drawn yet
-        if (data.route_coords && data.route_coords.length > 0 && (!currentRoadKm || hasNewCoords)) {
-          const cleanRoadCoords = normalizeRouteCoords(data.route_coords);
-          if (cleanRoadCoords.length >= 2) {
-            if (routeBgLine) map.removeLayer(routeBgLine);
-            if (routeLine) map.removeLayer(routeLine);
-
-            routeBgLine = L.polyline(cleanRoadCoords, {
-              color: "#7f1d1d",
-              weight: 9,
-              opacity: 0.45,
-              lineCap: "round",
-              lineJoin: "round",
-            }).addTo(map);
-
-            routeLine = L.polyline(cleanRoadCoords, {
-              color: "#ef4444", // BOLD REDLINE
-              weight: 5,
-              opacity: 1.0,
-              lineCap: "round",
-              lineJoin: "round",
-            }).addTo(map);
-            map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+        // Only draw route from fare-estimate if frontend does NOT already have an exact road-snapped route
+        if (data.route_coords && data.route_coords.length >= 2 && (!currentRouteIsExact || hasNewCoords)) {
+          const rPLat = parseFloat(pickupLatInput.value) || pLat;
+          const rPLng = parseFloat(pickupLngInput.value) || pLng;
+          const rDLat = parseFloat(dropoffLatInput.value) || dLat;
+          const rDLng = parseFloat(dropoffLngInput.value) || dLng;
+          const isExact = Boolean(data.is_exact_road);
+          if (isExact || !currentRouteIsExact) {
+            drawRoadPolyline(data.route_coords, rPLat, rPLng, rDLat, rDLng, {
+              isExactRoad: isExact,
+              fitBounds: true,
+            });
+            if (isExact) currentRouteIsExact = true;
           }
         }
       }
@@ -5072,8 +5175,9 @@
         dropoffMarker.bindPopup(`<strong>🏁 Drop-off Destination:</strong><br>${escapeHtml(name)}`).openPopup();
       }
 
-      // 5. Instantly fly map right to the pinned destination (Zoom 16)
-      if (map) {
+      // 5. Fly to pinned destination when pickup is not yet set (otherwise road route fitBounds frames both)
+      const hasPickup = Boolean(pickupLatInput && pickupLatInput.value && pickupLngInput && pickupLngInput.value);
+      if (map && !hasPickup) {
         map.flyTo([lat, lng], 16, { duration: 0.8 });
       }
 
@@ -5084,8 +5188,6 @@
       }
 
       showMapToast(`🏁 Drop-off set: ${name}`);
-      updateRouteLine();
-      recalculateFare();
     });
   }
 
@@ -5096,17 +5198,21 @@
         alert("Geolocation is not supported by your browser.");
         return;
       }
-      locatePickupGpsBtn.textContent = "📍 Locating GPS...";
+      locatePickupGpsBtn.textContent = "📍 Locating...";
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          locatePickupGpsBtn.textContent = "📍 My Current GPS";
+          locatePickupGpsBtn.textContent = "📍 My GPS";
           const lat = parseFloat(pos.coords.latitude.toFixed(5));
           const lng = parseFloat(pos.coords.longitude.toFixed(5));
-          setPickupPoint(lat, lng, "My Current GPS Location");
-          if (map) map.setView([lat, lng], 14);
+          if (lat < 9.05 || lat > 9.29 || lng < 124.58 || lng > 124.83) {
+            showMapToast("⚠️ Your GPS location is outside Camiguin Island.");
+            return;
+          }
+          setPickupPoint(lat, lng, `📍 My Location (${lat}, ${lng})`);
+          if (map && !(dropoffLatInput && dropoffLatInput.value)) map.setView([lat, lng], 15);
         },
         () => {
-          locatePickupGpsBtn.textContent = "📍 My Current GPS";
+          locatePickupGpsBtn.textContent = "📍 My GPS";
           alert("Unable to retrieve GPS coordinates. Please grant Location permission.");
         },
         { enableHighAccuracy: true, timeout: 8000 }

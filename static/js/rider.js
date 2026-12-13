@@ -954,38 +954,65 @@
           [pLat, pLng],
           [dLat, dLng],
         ],
-        { color: "#ef4444", weight: 5, opacity: 0.9 }
+        { color: "#64748b", weight: 4, opacity: 0.55, dashArray: "7, 8" }
       ).addTo(riderJobMap);
       riderJobMap.fitBounds(riderJobRouteLine.getBounds(), { padding: [40, 40] });
 
+      const applyRiderRoute = (rawCoords, distKm) => {
+        if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+          const roadCoords = rawCoords.map((pt) => {
+            const n1 = parseFloat(pt[0]);
+            const n2 = parseFloat(pt[1]);
+            if (n1 > 50 && n2 < 50) return [n2, n1];
+            return [n1, n2];
+          });
+          if (riderJobRouteLine) riderJobMap.removeLayer(riderJobRouteLine);
+          riderJobRouteLine = L.polyline(roadCoords, {
+            color: "#ef4444",
+            weight: 5,
+            opacity: 1.0,
+            lineCap: "round",
+            lineJoin: "round",
+          }).addTo(riderJobMap);
+          riderJobMap.fitBounds(riderJobRouteLine.getBounds(), { padding: [40, 40] });
+        }
+        if (typeof distKm === "number" && !isNaN(distKm)) {
+          const distInfo = document.getElementById("rider-job-distance-info");
+          if (distInfo) {
+            const km = Number(distKm).toFixed(1);
+            const mins = Math.max(2, Math.round((distKm / 30) * 60));
+            distInfo.textContent = `📍 ${km} km (~${mins} mins biyahe)`;
+          }
+        }
+      };
+
       fetch(`/api/road-route?p_lat=${pLat}&p_lng=${pLng}&d_lat=${dLat}&d_lng=${dLng}`)
         .then((r) => r.json())
-        .then((data) => {
-          if (data && data.code === "Ok" && data.route_coords && data.route_coords.length > 0) {
-            const roadCoords = data.route_coords.map((pt) => {
-              const n1 = parseFloat(pt[0]);
-              const n2 = parseFloat(pt[1]);
-              if (n1 > 50 && n2 < 50) return [n2, n1];
-              return [n1, n2];
-            });
-            if (riderJobRouteLine) riderJobMap.removeLayer(riderJobRouteLine);
-            riderJobRouteLine = L.polyline(roadCoords, {
-              color: "#ef4444",
-              weight: 5,
-              opacity: 1.0,
-              lineCap: "round",
-              lineJoin: "round",
-            }).addTo(riderJobMap);
-            riderJobMap.fitBounds(riderJobRouteLine.getBounds(), { padding: [40, 40] });
-          }
-          if (data && data.distance_km) {
-            const distInfo = document.getElementById("rider-job-distance-info");
-            if (distInfo) {
-              const km = Number(data.distance_km).toFixed(1);
-              const mins = Math.max(2, Math.round((data.distance_km / 30) * 60));
-              distInfo.textContent = `📍 ${km} km (~${mins} mins biyahe)`;
+        .then(async (data) => {
+          let bestCoords = data && Array.isArray(data.route_coords) ? data.route_coords : null;
+          let bestKm = data && typeof data.road_km === "number" ? data.road_km : (data && typeof data.distance_km === "number" ? data.distance_km : null);
+          if (!data || !data.is_exact_road) {
+            const mirrors = [
+              `https://routing.openstreetmap.de/routed-car/route/v1/driving/${pLng},${pLat};${dLng},${dLat}?overview=full&geometries=geojson`,
+              `https://router.project-osrm.org/route/v1/driving/${pLng},${pLat};${dLng},${dLat}?overview=full&geometries=geojson`,
+            ];
+            for (const url of mirrors) {
+              try {
+                const mr = await fetch(url);
+                if (!mr.ok) continue;
+                const md = await mr.json();
+                if (md && md.code === "Ok" && md.routes && md.routes[0] && md.routes[0].geometry) {
+                  const pts = md.routes[0].geometry.coordinates.map((c) => [c[1], c[0]]);
+                  if (pts.length >= 2) {
+                    bestCoords = pts;
+                    bestKm = parseFloat((Number(md.routes[0].distance || 0) / 1000).toFixed(2));
+                    break;
+                  }
+                }
+              } catch (_) {}
             }
           }
+          applyRiderRoute(bestCoords, bestKm);
         })
         .catch(() => {});
     }
