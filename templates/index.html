@@ -228,7 +228,7 @@
       </div>
 
       <form id="booking-request-form" class="main-booking-form">
-        <input type="hidden" id="service-type-input" name="service_type" value="pahatud">
+        <input type="hidden" id="service-type-input" name="service_type" value="pahatud" autocomplete="off">
 
         <!-- 1-Day Tour Guide Fixed Package Callout (Visible only when Tour Guide is selected) -->
         <div id="tour-guide-package-banner" class="hidden" style="margin-bottom:14px;background:linear-gradient(135deg,#ecfeff 0%,#f0fdf4 100%);border:1.5px solid #0d9488;border-radius:14px;padding:12px 14px;">
@@ -952,5 +952,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=41"></script>
+<script src="/static/js/app.js?v=42"></script>
 {% endblock %}

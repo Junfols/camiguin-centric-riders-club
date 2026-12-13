@@ -2415,6 +2415,17 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("CCRC_MAP_UPDATED_LANDMARKS", js)
         self.assertIn("🛠️ MR. DIY", js)
 
+    def test_customer_page_defaults_to_passenger_service(self):
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('class="service-tab-btn active" data-service="pahatud"', home_html)
+        self.assertIn('class="service-tab-btn service-tab-tour" data-service="tour_guide"', home_html)
+        self.assertIn('id="service-type-input" name="service_type" value="pahatud" autocomplete="off"', home_html)
+
+        js = self.client.get("/static/js/app.js").get_data(as_text=True)
+        self.assertIn('activateServiceTab("pahatud", { skipRecalculate: true });', js)
+        self.assertIn("window.history.replaceState({}, \"\", window.location.pathname);", js)
+        self.assertIn('window.addEventListener("pageshow"', js)
+
 
 if __name__ == "__main__":
     unittest.main()

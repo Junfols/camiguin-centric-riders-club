@@ -5292,6 +5292,9 @@
     updateClearBtn(pickupInput, clearPickupBtn);
     updateClearBtn(dropoffInput, clearDropoffBtn);
 
+    // Always start with Passenger (pahatud) selected unless an explicit one-time URL prefill overrides it
+    activateServiceTab("pahatud", { skipRecalculate: true });
+
     // Prefill from URL query params (e.g. from Island Tours or History Book Again) AFTER clearing
     let hasPrefill = false;
     try {
@@ -5336,12 +5339,26 @@
       if (prefillNotes && itemNotesInput) {
         itemNotesInput.value = prefillNotes;
       }
+
+      // Strip one-time prefill query params from address bar so future reloads/reopens always default to Passenger
+      if (prefillService || prefillTour || prefillDrop || prefillPick || prefillNotes) {
+        try {
+          window.history.replaceState({}, "", window.location.pathname);
+        } catch (_) {}
+      }
     } catch (_) {}
 
     if (!hasPrefill || isTourGuideService()) {
       recalculateFare();
     }
   }
+
+  // Guard Android Chrome bfcache / Back-button restores from showing stale Tour Guide state
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && !window.location.search) {
+      activateServiceTab("pahatud");
+    }
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootBookingMap);
