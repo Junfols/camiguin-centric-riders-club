@@ -2296,6 +2296,32 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("function closeMapWindow(", js)
         self.assertIn("syncMapFullscreenSummary()", js)
 
+    def test_how_to_book_modal_reflects_latest_features_and_tariff(self):
+        home_html = self.client.get("/").get_data(as_text=True)
+        modal_start = home_html.index('id="ccrc-how-to-book-modal"')
+        modal_html = home_html[modal_start:]
+        self.assertIn("UNSAON PAG-BOOK (4 EASY STEPS)", modal_html)
+        self.assertIn("Full-Screen Map Window", modal_html)
+        self.assertIn("Confirm Pin &amp; Done", modal_html)
+        self.assertIn("Passenger +1 (×2 Fare)", modal_html)
+        self.assertIn("1-DAY TOUR GUIDE PACKAGE", modal_html)
+        self.assertIn("₱1,500 / Day", modal_html)
+        self.assertIn("Share App QR", modal_html)
+        self.assertIn("ccrc_how_to_book_seen_v2", modal_html)
+
+        # Updating Admin tariff dynamically updates the How to Book CCRC guide modal
+        from db import get_connection, update_settings
+        conn = get_connection(self.db_path)
+        try:
+            update_settings(conn, {"tour_guide_day_rate": "1800", "base_fare": "45"})
+            conn.commit()
+        finally:
+            conn.close()
+        updated_html = self.client.get("/").get_data(as_text=True)
+        updated_modal = updated_html[updated_html.index('id="ccrc-how-to-book-modal"'):]
+        self.assertIn("₱1,800 / Day", updated_modal)
+        self.assertIn("Base <strong>₱45</strong>", updated_modal)
+
 
 if __name__ == "__main__":
     unittest.main()

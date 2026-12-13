@@ -780,90 +780,123 @@
 </div>
 
 <!-- How to Book CCRC Guide Modal (Customer) -->
-<div id="ccrc-how-to-book-modal" class="modal-backdrop hidden" onclick="if(event.target===this) window.closeCcrcHowToBookModal(false)" role="dialog" aria-modal="true" aria-labelledby="ccrc-htb-title" style="position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:10040;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(2px);">
-  <div style="width:100%;max-width:410px;max-height:90vh;overflow-y:auto;background:#ffffff;border-radius:22px;padding:20px 18px 18px;box-shadow:0 24px 48px rgba(15,23,42,0.32);position:relative;font-family:inherit;">
-    <button type="button" onclick="window.closeCcrcHowToBookModal(false)" aria-label="Close guide" style="position:absolute;top:12px;right:14px;background:#f1f5f9;border:none;width:30px;height:30px;border-radius:50%;font-size:1.15rem;color:#475569;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
-
-    <!-- Header -->
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-right:24px;">
-      <div style="width:42px;height:42px;border-radius:50%;background:#0d9488;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;box-shadow:0 4px 10px rgba(13,148,136,0.28);">
-        ✓
+<div id="ccrc-how-to-book-modal" class="modal-backdrop hidden" onclick="if(event.target===this) window.closeCcrcHowToBookModal(false)" role="dialog" aria-modal="true" aria-labelledby="ccrc-htb-title" style="position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:10040;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(2px);">
+  <div style="width:100%;max-width:430px;max-height:90vh;display:flex;flex-direction:column;background:#ffffff;border-radius:22px;box-shadow:0 24px 48px rgba(15,23,42,0.34);position:relative;font-family:inherit;overflow:hidden;">
+    <!-- Sticky Modal Header -->
+    <div style="display:flex;align-items:center;gap:12px;padding:16px 18px 12px;border-bottom:1px solid #e2e8f0;background:#ffffff;flex-shrink:0;">
+      <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0d9488 0%,#0f766e 100%);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;box-shadow:0 4px 10px rgba(13,148,136,0.28);">
+        📘
       </div>
+      <div style="flex:1;min-width:0;padding-right:26px;">
+        <h2 id="ccrc-htb-title" style="margin:0;font-size:1.12rem;font-weight:800;color:#0f766e;line-height:1.2;">How to Book CCRC</h2>
+        <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">Mambajao &amp; All Camiguin 24/7 🕒 &bull; Easy 4-Step Guide</div>
+      </div>
+      <button type="button" onclick="window.closeCcrcHowToBookModal(false)" aria-label="Close guide" style="position:absolute;top:14px;right:14px;background:#f1f5f9;border:none;width:30px;height:30px;border-radius:50%;font-size:1.15rem;color:#475569;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
+    </div>
+
+    <!-- Scrollable Guide Body -->
+    <div style="overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch;">
+      <!-- 4-Step Quick Booking Flow -->
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 13px;">
+        <div style="font-size:0.76rem;font-weight:800;color:#0f766e;letter-spacing:0.35px;margin-bottom:8px;">
+          🚀 UNSAON PAG-BOOK (4 EASY STEPS)
+        </div>
+        <div style="display:grid;gap:8px;font-size:0.81rem;color:#334155;line-height:1.4;">
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">1</span>
+            <span><strong>Pilia ang Serbisyo:</strong> Passenger Ride, Courier, Errand (Pabili), Port &amp; Bills, o <strong>🏝️ Tour Guide (1-Day Fixed)</strong>.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">2</span>
+            <span><strong>I-set ang Pickup &amp; Drop-off:</strong> I-type ang landmark o pindot sa <strong>🗺️ Map / 📍 Pin Map</strong> para mo-abli ang <strong>Full-Screen Map Window</strong>. I-tap ang lokasyon ug pindot <strong>✓ Confirm Pin &amp; Done</strong>.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">3</span>
+            <span><strong>Pilia ang Pasahero, Riders &amp; Oras:</strong> Pwede <strong>👤 1 Passenger</strong> o <strong>👥 Passenger +1 (×2 Fare)</strong> kung 2 mo sa usa ka motor, hangtod <strong>1–10 Riders</strong> sa grupo, ug <strong>Now</strong> o <strong>Schedule Later 📅</strong>.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">4</span>
+            <span><strong>Broadcast &amp; Track Live:</strong> Pindot <strong>Broadcast Request</strong> — makita dayon ang rider sa <strong>Live GPS Tracking</strong>, naay in-app <strong>Chat &amp; Call</strong>, ug <strong>Digital Receipt</strong>!</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Example Booking Box -->
+      <div style="background:#fef9c3;border:1px solid #fde047;border-radius:14px;padding:11px 13px;">
+        <div style="font-size:0.74rem;font-weight:800;color:#b45309;letter-spacing:0.3px;margin-bottom:5px;display:flex;align-items:center;gap:5px;">
+          <span>❗</span> <span>EXAMPLE BOOKING</span> <span>❗</span>
+        </div>
+        <div style="font-size:0.82rem;color:#1e293b;line-height:1.5;">
+          <div>🟢 <strong>Pick Up :</strong> JOLLIBEE MAMBAJAO</div>
+          <div>🏁 <strong>Drop Off :</strong> BENONI PORT</div>
+          <div style="font-size:0.75rem;color:#92400e;margin-top:4px;">💡 <strong>Tip:</strong> Pindot <strong>📍 My GPS</strong> para automatic imong lokasyon, o <strong>📍 Pin Map</strong> para dako ug klaro nga full-screen map!</div>
+        </div>
+      </div>
+
+      <!-- Services & Dynamic Rates Checklist -->
       <div>
-        <h2 id="ccrc-htb-title" style="margin:0;font-size:1.18rem;font-weight:800;color:#0f766e;line-height:1.2;">How to Book CCRC</h2>
-        <div style="font-size:0.8rem;color:#64748b;margin-top:2px;">Mambajao &amp; All Camiguin 24/7 🕒</div>
+        <div style="font-size:0.86rem;font-weight:800;color:#0f172a;margin-bottom:8px;">We Cater 24/7 Across Camiguin:</div>
+        <div style="display:grid;gap:7px;font-size:0.81rem;color:#334155;line-height:1.38;">
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
+            <span>🛵 <strong>PAHATUD / PASSENGER:</strong> Solo ride o <strong>👥 Passenger +1 (×2 Fare)</strong> para sa 2 ka pasahero sa usa ka motor <em>(subject sa rider approval &amp; helmet safety)</em>.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
+            <span>🏝️ <strong>1-DAY TOUR GUIDE PACKAGE:</strong> Fixed <strong>₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} / Day</strong> — <em>walay estimated fare / walay per-KM meter!</em> Rider + Motor, Helmet &amp; Waiting Time <em>(entrance &amp; boat fees paid by guest)</em>.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
+            <span>🛒 <strong>PABILI / ERRAND (+₱{{ tariff.pabili_fee if tariff else 20 }}):</strong> Food, Medicine, Groceries, Jollibee.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
+            <span>📦 <strong>PASUGO / COURIER &amp; PORT (+₱{{ tariff.pasugo_fee if tariff else 20 }}):</strong> Parcels, Documents, Cash In, Port Baggage &amp; Bills.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
+            <span>📏 <strong>Official Island Fare:</strong> Base <strong>₱{{ tariff.base_fare if tariff else 40 }}</strong> (1–2 km) + <strong>₱{{ tariff.per_km_rate if tariff else 18 }}/km</strong> real road route <em>(gawas sa fixed Tour Guide package)</em>.</span>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <!-- Example Booking Box -->
-    <div style="background:#fef9c3;border:1px solid #fde047;border-radius:14px;padding:12px 14px;margin-bottom:14px;">
-      <div style="font-size:0.75rem;font-weight:800;color:#b45309;letter-spacing:0.3px;margin-bottom:6px;display:flex;align-items:center;gap:5px;">
-        <span>❗</span> <span>EXAMPLE BOOKING</span> <span>❗</span>
+      <!-- Payment Policy Box -->
+      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:11px 13px;display:flex;align-items:center;gap:11px;">
+        <div style="width:36px;height:36px;border-radius:10px;background:#d1fae5;color:#059669;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">
+          💵
+        </div>
+        <div>
+          <div style="font-size:0.74rem;font-weight:800;color:#047857;letter-spacing:0.3px;">💵 PAYMENT POLICY (CASH &bull; GCASH &bull; MAYA)</div>
+          <div style="font-size:0.79rem;color:#065f46;line-height:1.38;margin-top:2px;">
+            Bayad human na sa pag-hatud, pag-pabili, o tour.<br>
+            <strong>(Payment is strictly collected AFTER completion!)</strong>
+          </div>
+        </div>
       </div>
-      <div style="font-size:0.84rem;color:#1e293b;line-height:1.55;">
-        <div>📍 <strong>Pick Up :</strong> JOLLIBEE MAMBAJAO</div>
-        <div>🏁 <strong>Drop Off :</strong> BENONI PORT</div>
-      </div>
-    </div>
 
-    <!-- Services Checklist -->
-    <div style="margin-bottom:14px;">
-      <div style="font-size:0.88rem;font-weight:700;color:#0f172a;margin-bottom:8px;">We Cater 24/7 Across Camiguin:</div>
-      <div style="display:grid;gap:8px;font-size:0.83rem;color:#334155;line-height:1.35;">
-        <div style="display:flex;align-items:flex-start;gap:8px;">
-          <span style="width:19px;height:19px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
-          <span>🔸 <strong>PABILI</strong> (Food, Medicine, Groceries, Jollibee)</span>
+      <!-- CCRC Guarantee & Share QR Box -->
+      <div style="background:#0f172a;border-radius:14px;padding:12px 13px;display:flex;align-items:flex-start;gap:11px;color:#f8fafc;">
+        <div style="width:36px;height:36px;border-radius:10px;background:rgba(250,204,21,0.16);color:#facc15;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">
+          🛡️
         </div>
-        <div style="display:flex;align-items:flex-start;gap:8px;">
-          <span style="width:19px;height:19px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
-          <span>🔸 <strong>PASUGO</strong> (Cash In, Parcels, Documents)</span>
-        </div>
-        <div style="display:flex;align-items:flex-start;gap:8px;">
-          <span style="width:19px;height:19px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
-          <span>🔸 <strong>PAKUHA</strong> (Baggage / Items pickup)</span>
-        </div>
-        <div style="display:flex;align-items:flex-start;gap:8px;">
-          <span style="width:19px;height:19px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
-          <span>🔸 <strong>PAHATUD / PASSENGER</strong> (Short &amp; Long Distance Rides)</span>
-        </div>
-        <div style="display:flex;align-items:flex-start;gap:8px;">
-          <span style="width:19px;height:19px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
-          <span>📏 <strong>Metered Fare Calculation</strong> (Basihan sa bayad kay kalayo / distance)</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Payment Policy Box -->
-    <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;gap:12px;">
-      <div style="width:36px;height:36px;border-radius:10px;background:#d1fae5;color:#059669;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
-        💵
-      </div>
-      <div>
-        <div style="font-size:0.75rem;font-weight:800;color:#047857;letter-spacing:0.3px;">💵 PAYMENT POLICY</div>
-        <div style="font-size:0.81rem;color:#065f46;line-height:1.38;margin-top:2px;">
-          Bayad human na sa pag-hatud / pag-pabili.<br>
-          <strong>(Payment is strictly collected AFTER completion!)</strong>
-        </div>
-      </div>
-    </div>
-
-    <!-- CCRC Guarantee Box -->
-    <div style="background:#0f172a;border-radius:14px;padding:13px 14px;margin-bottom:14px;display:flex;align-items:center;gap:12px;color:#f8fafc;">
-      <div style="width:36px;height:36px;border-radius:10px;background:rgba(250,204,21,0.16);color:#facc15;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
-        🛡️
-      </div>
-      <div>
-        <div style="font-size:0.74rem;font-weight:800;color:#fbbf24;letter-spacing:0.3px;">🛡️ CAMIGUIN CENTRIC RIDERS CLUB GUARANTEE</div>
-        <div style="font-size:0.79rem;color:#cbd5e1;line-height:1.38;margin-top:3px;">
-          Serviced by 100% Verified CCRC Club Members! All riders undergo in-person physical motorcycle inspection, license check &amp; safety pledge before activation.
+        <div>
+          <div style="font-size:0.73rem;font-weight:800;color:#fbbf24;letter-spacing:0.3px;">🛡️ CAMIGUIN CENTRIC RIDERS CLUB GUARANTEE</div>
+          <div style="font-size:0.77rem;color:#cbd5e1;line-height:1.4;margin-top:3px;">
+            Serviced by 100% Verified CCRC Club Members! All riders undergo physical motorcycle inspection, license check &amp; safety pledge before activation.
+          </div>
+          <div style="font-size:0.75rem;color:#93c5fd;margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.22);">
+            📱 <strong>Share App QR:</strong> Pindot ang <strong>Share App QR</strong> button sa dashboard aron dali ma-scan sa mga higala o turista!
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Primary CTA Button -->
-    <button type="button" onclick="window.closeCcrcHowToBookModal(true)" style="width:100%;background:#0d9488;color:#ffffff;border:none;border-radius:12px;padding:12px 16px;font-size:0.95rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(13,148,136,0.3);">
-      Got It! Start Booking
-    </button>
+    <!-- Sticky Bottom Primary CTA Button -->
+    <div style="padding:12px 16px 14px;border-top:1px solid #e2e8f0;background:#ffffff;flex-shrink:0;">
+      <button type="button" onclick="window.closeCcrcHowToBookModal(true)" style="width:100%;background:linear-gradient(135deg,#0d9488 0%,#0f766e 100%);color:#ffffff;border:none;border-radius:12px;padding:12px 16px;font-size:0.95rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(13,148,136,0.3);">
+        ✓ Got It! Start Booking
+      </button>
+    </div>
   </div>
 </div>
 
@@ -871,7 +904,7 @@
   (function() {
     const modal = document.getElementById("ccrc-how-to-book-modal");
     if (!modal) return;
-    const SEEN_KEY = "ccrc_how_to_book_seen_v1";
+    const SEEN_KEY = "ccrc_how_to_book_seen_v2";
 
     window.openCcrcHowToBookModal = function() {
       modal.classList.remove("hidden");
@@ -890,6 +923,12 @@
         }
       }
     };
+
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+        window.closeCcrcHowToBookModal(false);
+      }
+    });
 
     window.addEventListener("DOMContentLoaded", function() {
       try {
