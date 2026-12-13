@@ -2183,13 +2183,44 @@ html, body {
   }
 
   .service-selector-grid {
-    grid-template-columns: repeat(4, 1fr) !important;
+    grid-template-columns: repeat(5, 1fr) !important;
     gap: 10px !important;
   }
 
   .form-grid-2 {
     grid-template-columns: 1fr 1fr !important;
     gap: 12px !important;
+  }
+}
+
+/* Mobile-friendly 5th Tour Guide tab (spans cleanly across full width below 2x2 grid) */
+.service-tab-btn.service-tab-tour {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%);
+  border-color: #5eead4;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.service-tab-btn.service-tab-tour.active {
+  background: linear-gradient(135deg, #ccfbf1 0%, #dbeafe 100%) !important;
+  border-color: #0d9488 !important;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.22);
+}
+
+.service-tab-btn.service-tab-tour .service-tag {
+  color: #0f766e;
+  font-weight: 700;
+}
+
+@media (min-width: 769px) {
+  .service-tab-btn.service-tab-tour {
+    grid-column: auto !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 2px !important;
   }
 }
 

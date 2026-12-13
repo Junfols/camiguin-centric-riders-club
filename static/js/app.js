@@ -3425,18 +3425,91 @@
     extra_store_fee: 20,
     bulky_fee: 20,
     hinterland_fee: 30,
+    tour_guide_day_rate: 1500,
   }, window.CCRC_TARIFF || {});
+
+  const DEFAULT_TOUR_DROPOFF = "Camiguin 1-Day Island Tour (Multiple Stops)";
+  function isTourGuideService() {
+    const val = serviceTypeInput ? String(serviceTypeInput.value || "").toLowerCase() : "";
+    return val === "tour_guide" || val === "tour";
+  }
 
   // Service Type Switcher
   const serviceExtraFields = document.getElementById("service-extra-fields");
   const fareOptionsAccordion = document.getElementById("fare-options-accordion") || document.querySelector(".fare-options-accordion");
+  const tourPackageBanner = document.getElementById("tour-guide-package-banner");
+  const pickupFieldLabel = document.getElementById("pickup-field-label");
+  const dropoffFieldLabel = document.getElementById("dropoff-field-label");
+  const extraFieldsTitle = document.getElementById("extra-fields-title");
+  const fareDistanceSub = document.getElementById("fare-distance-sub");
+  const ridersSectionTitle = document.getElementById("riders-section-title");
+  const ridersCountHelper = document.getElementById("riders-count-helper");
 
-  serviceTabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
+  function activateServiceTab(rawService, opts) {
+    const options = opts || {};
+    let service = String(rawService || "pahatud").toLowerCase().trim();
+    if (service === "tour") service = "tour_guide";
+    const matchingTab = Array.from(serviceTabs).find((t) => t.getAttribute("data-service") === service) || serviceTabs[0];
+    if (matchingTab) {
       serviceTabs.forEach((t) => t.classList.remove("active"));
-      tab.classList.add("active");
-      const service = tab.getAttribute("data-service");
-      serviceTypeInput.value = service;
+      matchingTab.classList.add("active");
+      service = matchingTab.getAttribute("data-service") || service;
+    }
+    if (serviceTypeInput) serviceTypeInput.value = service;
+
+    const isTour = service === "tour_guide";
+    if (tourPackageBanner) tourPackageBanner.classList.toggle("hidden", !isTour);
+
+    if (isTour) {
+      if (pickupFieldLabel) pickupFieldLabel.textContent = "PICKUP POINT (HOTEL / RESORT / PORT)";
+      if (dropoffFieldLabel) dropoffFieldLabel.textContent = "TOUR ROUTE / AREA (AUTO-FILLED)";
+      if (dropoffInput) {
+        if (!dropoffInput.value.trim()) {
+          dropoffInput.value = DEFAULT_TOUR_DROPOFF;
+          dropoffInput.dataset.autoTourDropoff = "1";
+          updateClearBtn(dropoffInput, clearDropoffBtn);
+        }
+        dropoffInput.placeholder = "Camiguin 1-Day Island Tour (Multiple Stops)";
+      }
+      if (ridersSectionTitle) ridersSectionTitle.textContent = "🏝️ Number of Tour Guides Needed (1–10)";
+      if (ridersCountHelper) {
+        ridersCountHelper.textContent = `Fixed ₱${Number(TARIFF.tour_guide_day_rate || 1500).toLocaleString()} per Tour Guide for 1 full day. Book 2+ Tour Guides for couples, families & groups.`;
+      }
+      if (fareDistanceSub) fareDistanceSub.textContent = "Fixed Package (No Meter)";
+      if (serviceExtraFields) serviceExtraFields.classList.remove("hidden");
+      if (extraFieldsTitle) extraFieldsTitle.textContent = "🗺️ Tour Itinerary / Preferred Spots (Optional)";
+      if (fareOptionsAccordion) {
+        fareOptionsAccordion.classList.add("hidden");
+        fareOptionsAccordion.open = false;
+      }
+      if (budgetGroup) budgetGroup.classList.add("hidden");
+      if (notesLabel) notesLabel.textContent = "Preferred Tourist Spots or Notes (Optional)";
+      if (itemNotesField) {
+        itemNotesField.placeholder = "e.g. White Island, Sunken Cemetery, Katibawasan Falls, Ardent Hot Spring (Optional)...";
+      }
+      if (fareHintText) {
+        fareHintText.textContent = `Fixed 1-Day Tour Guide Package: ₱${Number(TARIFF.tour_guide_day_rate || 1500).toLocaleString()} per tour guide — no estimated fare or per-KM meter. Entrance & boat fees excluded.`;
+      }
+    } else {
+      if (pickupFieldLabel) pickupFieldLabel.textContent = "PICKUP POINT";
+      if (dropoffFieldLabel) dropoffFieldLabel.textContent = "DESTINATION / DROP-OFF";
+      if (dropoffInput) {
+        if (dropoffInput.dataset.autoTourDropoff === "1" || dropoffInput.value.trim() === DEFAULT_TOUR_DROPOFF) {
+          dropoffInput.value = "";
+          dropoffInput.dataset.autoTourDropoff = "";
+          updateClearBtn(dropoffInput, clearDropoffBtn);
+        }
+        dropoffInput.placeholder = "Where are you going in Camiguin?";
+      }
+      if (ridersSectionTitle) ridersSectionTitle.textContent = "👥 Number of Riders Needed (1–10)";
+      if (ridersCountHelper) {
+        ridersCountHelper.textContent = "Book 1 rider for solo trips, or up to 10 riders simultaneously for families & groups. Each rider gets paid directly.";
+      }
+      if (fareDistanceSub) fareDistanceSub.textContent = "🛣️ Road Route";
+      if (extraFieldsTitle) extraFieldsTitle.textContent = "📦 Package / Errand Details";
+      if (itemNotesField) {
+        itemNotesField.placeholder = "List food items, grocery items, store names, or special instructions...";
+      }
 
       if (service === "pahatud") {
         // Passenger ride: strictly HIDE package/errand details and special route options & stops
@@ -3469,7 +3542,19 @@
         if (fareOptionsAccordion) fareOptionsAccordion.classList.add("hidden");
         if (fareHintText) fareHintText.textContent = `Official Tariff: 1-${TARIFF.base_km_label} km = ₱${TARIFF.base_fare} base, ₱${TARIFF.per_km_rate} per succeeding km.`;
       }
+    }
+
+    if (typeof updateRidersCountUI === "function") {
+      updateRidersCountUI(getRidersCount());
+    }
+    if (!options.skipRecalculate) {
       recalculateFare();
+    }
+  }
+
+  serviceTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activateServiceTab(tab.getAttribute("data-service"));
     });
   });
 
@@ -4434,11 +4519,24 @@
     if (!Number.isFinite(count) || count < 1) count = 1;
     if (count > 10) count = 10;
 
+    const isTour = isTourGuideService();
+    const tourRate = Math.max(0, Math.round(Number(TARIFF.tour_guide_day_rate || 1500)));
+
     if (ridersCountInput) ridersCountInput.value = String(count);
     if (ridersCountVal) ridersCountVal.textContent = String(count);
-    if (ridersCountUnit) ridersCountUnit.textContent = count === 1 ? "rider" : "riders";
+    if (ridersCountUnit) {
+      ridersCountUnit.textContent = isTour
+        ? (count === 1 ? "tour guide" : "tour guides")
+        : (count === 1 ? "rider" : "riders");
+    }
     if (ridersCountBadge) {
-      ridersCountBadge.textContent = count === 1 ? "1 Rider (Solo)" : `${count} Riders Simultaneous`;
+      if (isTour) {
+        ridersCountBadge.textContent = count === 1
+          ? `1 Tour Guide (₱${tourRate.toLocaleString()} Fixed)`
+          : `${count} Tour Guides (₱${(tourRate * count).toLocaleString()} Fixed)`;
+      } else {
+        ridersCountBadge.textContent = count === 1 ? "1 Rider (Solo)" : `${count} Riders Simultaneous`;
+      }
     }
     if (ridersCountDec) ridersCountDec.disabled = count <= 1;
     if (ridersCountInc) ridersCountInc.disabled = count >= 10;
@@ -4450,9 +4548,13 @@
 
     if (submitBtn && !submitBtn.disabled) {
       const spanEl = submitBtn.querySelector("span:first-child");
-      const label = count === 1
-        ? "Broadcast Request to Active Riders 🛵"
-        : `Broadcast Request to ${count} Riders 🛵`;
+      const label = isTour
+        ? (count === 1
+            ? `Book 1-Day Tour Guide (₱${tourRate.toLocaleString()} Fixed) 🏝️`
+            : `Book ${count} Tour Guides (₱${(tourRate * count).toLocaleString()} Fixed) 🏝️`)
+        : (count === 1
+            ? "Broadcast Request to Active Riders 🛵"
+            : `Broadcast Request to ${count} Riders 🛵`);
       if (spanEl) {
         spanEl.textContent = label;
       } else {
@@ -4482,26 +4584,41 @@
     const promoFeedback = document.getElementById("promo-feedback");
     const groupSummaryRow = document.getElementById("fare-group-summary-row");
     const groupSummaryVal = document.getElementById("fare-group-summary-val");
+    const groupSummaryLabel = document.getElementById("fare-group-summary-label");
     const fareEstLabel = document.getElementById("fare-estimate-label");
 
-    const perRiderBase = Math.max(0, Math.round(Number(lastBaseFare || TARIFF.base_fare)));
+    const isTour = isTourGuideService();
+    const perRiderBase = isTour
+      ? Math.max(0, Math.round(Number(TARIFF.tour_guide_day_rate || 1500)))
+      : Math.max(0, Math.round(Number(lastBaseFare || TARIFF.base_fare)));
     const ridersCount = getRidersCount();
     const baseFare = perRiderBase * ridersCount;
 
     if (fareEstLabel) {
-      fareEstLabel.textContent = ridersCount > 1 ? "Estimated Group Total" : "Estimated Fare";
+      if (isTour) {
+        fareEstLabel.textContent = ridersCount > 1 ? "Fixed Package Total (1 Day)" : "Fixed 1-Day Package Rate";
+      } else {
+        fareEstLabel.textContent = ridersCount > 1 ? "Estimated Group Total" : "Estimated Fare";
+      }
     }
     if (groupSummaryRow) {
       groupSummaryRow.classList.toggle("hidden", ridersCount <= 1);
     }
-    if (groupSummaryVal && ridersCount > 1) {
-      groupSummaryVal.textContent = `₱${perRiderBase.toLocaleString()} per rider × ${ridersCount} riders = ₱${baseFare.toLocaleString()}`;
+    if (groupSummaryLabel) {
+      groupSummaryLabel.textContent = isTour ? "🏝️ Tour Guide Package Breakdown:" : "👥 Group Fare Breakdown:";
     }
+    if (groupSummaryVal && ridersCount > 1) {
+      const unitLabel = isTour ? "tour guide" : "rider";
+      const unitPlural = isTour ? "tour guides" : "riders";
+      groupSummaryVal.textContent = `₱${perRiderBase.toLocaleString()} per ${unitLabel} × ${ridersCount} ${unitPlural} = ₱${baseFare.toLocaleString()}`;
+    }
+
+    const fmtDisplay = (val) => (val >= 1000 ? val.toLocaleString() : String(val));
 
     if (!appliedPromo) {
       if (discountRow) discountRow.classList.add("hidden");
       if (discountVal) discountVal.textContent = "-₱0";
-      if (fareDisplay) fareDisplay.textContent = String(baseFare);
+      if (fareDisplay) fareDisplay.textContent = fmtDisplay(baseFare);
       return;
     }
 
@@ -4509,7 +4626,7 @@
     if (minFare > 0 && baseFare < minFare) {
       if (discountRow) discountRow.classList.add("hidden");
       if (discountVal) discountVal.textContent = "-₱0";
-      if (fareDisplay) fareDisplay.textContent = String(baseFare);
+      if (fareDisplay) fareDisplay.textContent = fmtDisplay(baseFare);
       if (promoFeedback) {
         promoFeedback.textContent = `✕ Minimum fare of ₱${Math.round(minFare)} required for ${appliedPromo.code}.`;
         promoFeedback.style.color = "#dc2626";
@@ -4522,7 +4639,7 @@
     const effectiveDiscount = Math.min(rawDiscount, baseFare);
     const discountedFare = Math.max(0, Math.round(baseFare - effectiveDiscount));
 
-    if (fareDisplay) fareDisplay.textContent = String(discountedFare);
+    if (fareDisplay) fareDisplay.textContent = fmtDisplay(discountedFare);
     if (discountVal) discountVal.textContent = `-₱${Math.round(effectiveDiscount)}`;
     if (discountRow) discountRow.classList.remove("hidden");
     if (promoFeedback) {
@@ -4539,6 +4656,12 @@
     if (!breakdown) {
       fareBreakdownBadges.innerHTML = "";
       fareBreakdownBadges.classList.add("hidden");
+      return;
+    }
+    if (breakdown.fixed_package) {
+      const pkgRate = Math.round(Number(breakdown.package_fare || breakdown.total_fare || TARIFF.tour_guide_day_rate || 1500));
+      fareBreakdownBadges.innerHTML = `<span class="fare-pill-item" style="background:#ecfeff;border-color:#5eead4;color:#0f766e;">🏝️ <span>Fixed 1-Day Package:</span> ₱${pkgRate.toLocaleString()} / Tour Guide (No Estimated Fare)</span>`;
+      fareBreakdownBadges.classList.remove("hidden");
       return;
     }
     const serviceFee = Number(breakdown.service_fee || 0);
@@ -4594,6 +4717,30 @@
     const budgetVal = estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0;
     const isBulky = budgetVal >= 2000;
     const roadKmToSend = typeof overrideRoadKm === "number" ? overrideRoadKm : currentRoadKm;
+
+    // 1-Day Tour Guide Fixed Package: direct ₱1,500 package, no per-KM estimate or meter calculation!
+    if (isTourGuideService()) {
+      if (routeBgLine && map) {
+        map.removeLayer(routeBgLine);
+        routeBgLine = null;
+      }
+      if (routeLine && map) {
+        map.removeLayer(routeLine);
+        routeLine = null;
+      }
+      currentRoadKm = null;
+      const tourRate = Math.max(0, Math.round(Number(TARIFF.tour_guide_day_rate || 1500)));
+      lastBaseFare = tourRate;
+      applyPromoPreviewToFare();
+      if (fareKmDisplay) fareKmDisplay.textContent = "🏝️ 1 Full Day";
+      if (fareDistanceSub) fareDistanceSub.textContent = "Fixed Package (No Meter)";
+      renderFareBreakdownBadges({ fixed_package: true, package_fare: tourRate, total_fare: tourRate }, false);
+      if (optHinterland) {
+        optHinterland.checked = false;
+        optHinterland.dataset.autoApplied = "";
+      }
+      return;
+    }
 
     if (!pLat || !pLng || !dLat || !dLng) {
       if (routeBgLine && map) {
@@ -4798,13 +4945,20 @@
     updateClearBtn(pickupInput, clearPickupBtn);
     updateClearBtn(dropoffInput, clearDropoffBtn);
 
-    // Prefill from URL query params (e.g. from Island Tours) AFTER clearing
+    // Prefill from URL query params (e.g. from Island Tours or History Book Again) AFTER clearing
     let hasPrefill = false;
     try {
       const urlParams = new URLSearchParams(window.location.search);
+      const prefillService = (urlParams.get("service") || "").trim().toLowerCase();
+      const prefillTour = (urlParams.get("tour") || "").trim();
       const prefillDrop = (urlParams.get("dropoff") || "").trim();
       const prefillPick = (urlParams.get("pickup") || "").trim();
       const prefillNotes = (urlParams.get("notes") || "").trim();
+
+      if (prefillService || prefillTour) {
+        const targetSvc = prefillTour && !prefillService ? "tour_guide" : prefillService;
+        activateServiceTab(targetSvc, { skipRecalculate: true });
+      }
       if (prefillPick && pickupInput) {
         const matchedPick = matchCamiguinPlace(prefillPick);
         if (matchedPick) {
@@ -4816,13 +4970,19 @@
         }
       }
       if (prefillDrop && dropoffInput) {
-        const matchedDrop = matchCamiguinPlace(prefillDrop);
-        if (matchedDrop) {
-          setDropoffPoint(matchedDrop.lat, matchedDrop.lng, prefillDrop);
-          hasPrefill = true;
-        } else {
+        if (isTourGuideService()) {
           dropoffInput.value = prefillDrop;
+          dropoffInput.dataset.autoTourDropoff = "0";
           updateClearBtn(dropoffInput, clearDropoffBtn);
+        } else {
+          const matchedDrop = matchCamiguinPlace(prefillDrop);
+          if (matchedDrop) {
+            setDropoffPoint(matchedDrop.lat, matchedDrop.lng, prefillDrop);
+            hasPrefill = true;
+          } else {
+            dropoffInput.value = prefillDrop;
+            updateClearBtn(dropoffInput, clearDropoffBtn);
+          }
         }
       }
       const itemNotesInput = document.getElementById("item-notes");
@@ -4831,7 +4991,7 @@
       }
     } catch (_) {}
 
-    if (!hasPrefill) {
+    if (!hasPrefill || isTourGuideService()) {
       recalculateFare();
     }
   }
@@ -4847,9 +5007,15 @@
     if (!submitBtn) return;
     submitBtn.disabled = false;
     const count = getRidersCount();
-    const label = count === 1
-      ? "Broadcast Request to Active Riders 🛵"
-      : `Broadcast Request to ${count} Riders 🛵`;
+    const isTour = isTourGuideService();
+    const tourRate = Math.max(0, Math.round(Number(TARIFF.tour_guide_day_rate || 1500)));
+    const label = isTour
+      ? (count === 1
+          ? `Book 1-Day Tour Guide (₱${tourRate.toLocaleString()} Fixed) 🏝️`
+          : `Book ${count} Tour Guides (₱${(tourRate * count).toLocaleString()} Fixed) 🏝️`)
+      : (count === 1
+          ? "Broadcast Request to Active Riders 🛵"
+          : `Broadcast Request to ${count} Riders 🛵`);
     const spanEl = submitBtn.querySelector("span:first-child");
     if (spanEl) {
       spanEl.textContent = label;
@@ -4867,12 +5033,13 @@
       }
 
       const ridersCount = getRidersCount();
+      const isTour = isTourGuideService();
       submitBtn.disabled = true;
       const submitSpan = submitBtn.querySelector("span:first-child");
       if (submitSpan) {
         submitSpan.textContent = ridersCount > 1
-          ? `Broadcasting to ${ridersCount} riders...`
-          : "Broadcasting booking to riders...";
+          ? (isTour ? `Broadcasting to ${ridersCount} tour guides...` : `Broadcasting to ${ridersCount} riders...`)
+          : (isTour ? "Broadcasting 1-Day Tour Guide booking..." : "Broadcasting booking to riders...");
       } else {
         submitBtn.textContent = ridersCount > 1
           ? `Broadcasting to ${ridersCount} riders...`
@@ -4880,16 +5047,17 @@
       }
 
       const budgetVal = estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0;
+      const cleanDropoff = dropoffInput.value.trim() || (isTour ? DEFAULT_TOUR_DROPOFF : "");
       const payload = {
         service_type: serviceTypeInput.value,
         riders_count: ridersCount,
         pickup_address: pickupInput.value.trim(),
         pickup_lat: pickupLatInput.value ? parseFloat(pickupLatInput.value) : null,
         pickup_lng: pickupLngInput.value ? parseFloat(pickupLngInput.value) : null,
-        dropoff_address: dropoffInput.value.trim(),
-        dropoff_lat: dropoffLatInput.value ? parseFloat(dropoffLatInput.value) : null,
-        dropoff_lng: dropoffLngInput.value ? parseFloat(dropoffLngInput.value) : null,
-        road_km: currentRoadKm,
+        dropoff_address: cleanDropoff,
+        dropoff_lat: isTour ? null : (dropoffLatInput.value ? parseFloat(dropoffLatInput.value) : null),
+        dropoff_lng: isTour ? null : (dropoffLngInput.value ? parseFloat(dropoffLngInput.value) : null),
+        road_km: isTour ? 0 : currentRoadKm,
         customer_name: document.getElementById("customer-name").value.trim(),
         customer_phone: document.getElementById("customer-phone").value.trim(),
         item_notes: document.getElementById("item-notes").value.trim(),
@@ -5523,12 +5691,14 @@
             const trackHref = isGroup
               ? `/track/${encodeURIComponent(b.group_code)}?slot=${encodeURIComponent(b.booking_code)}`
               : `/track/${encodeURIComponent(b.booking_code)}`;
+            const bIsTour = ["tour_guide", "tour"].includes(String(b.service_type || "").toLowerCase());
+            const bSvcLabel = bIsTour ? "🏝️ 1-DAY TOUR GUIDE" : (b.service_type || "ride");
             return `
               <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem;color:#f8fafc;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <span style="font-family:monospace;color:#38bdf8;">${escapeHtml(b.booking_code)}</span>
-                    <span class="badge badge-accent" style="font-size:0.7rem;text-transform:uppercase;">${escapeHtml(b.service_type)}</span>
+                    <span class="badge badge-accent" style="font-size:0.7rem;text-transform:uppercase;${bIsTour ? 'background:#0f766e;color:#fff;' : ''}">${escapeHtml(bSvcLabel)}</span>
                     ${isGroup ? `<span class="badge" style="background:#1e3a8a;color:#93c5fd;font-size:0.68rem;">👥 ${escapeHtml(b.group_code)} • Slot ${Number(b.rider_slot || 1)}/${groupSize}</span>` : ''}
                   </div>
                   <div style="color:#94a3b8;font-size:0.78rem;margin-top:2px;">
@@ -5539,7 +5709,7 @@
                   </div>
                 </div>
                 <div style="text-align:right;">
-                  <div style="color:#4ade80;font-weight:700;font-size:1.05rem;">₱${Math.round(b.fare_amount || 0)}</div>
+                  <div style="color:#4ade80;font-weight:700;font-size:1.05rem;">₱${Math.round(b.fare_amount || 0).toLocaleString()}</div>
                   <span class="badge ${isCompleted ? 'badge-success' : 'badge-primary'}" style="font-size:0.7rem;margin-top:2px;">
                     ${escapeHtml(b.status)}
                   </span>

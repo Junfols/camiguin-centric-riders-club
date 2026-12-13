@@ -10,10 +10,32 @@
       <span class="live-dot"></span>
       <span><strong>{{ online_riders_count }}</strong> Club Riders Available for Island Tours</span>
     </span>
-    <h1 style="font-size:2.2rem;margin:0.5rem 0 0.4rem;font-weight:800;">🏝️ Camiguin Island Tour Packages</h1>
+    <h1 style="font-size:2.2rem;margin:0.5rem 0 0.4rem;font-weight:800;">🏝️ Camiguin 1-Day Tour Guide Packages</h1>
     <p class="text-muted" style="font-size:1.05rem;line-height:1.6;">
-      Explore the Island Born of Fire with our verified, experienced local club riders. Fixed transparent pricing, helmet included, flexible stopovers, and personal island guides!
+      Explore the Island Born of Fire with our verified local CCRC riders as your personal 1-day tour guide.
+      <strong>Direct Fixed Package (₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} / Tour Guide · 1 Day)</strong> — walay estimated fare, walay per-KM meter!
     </p>
+  </div>
+
+  <!-- Fixed Package Highlights Banner -->
+  <div class="card" style="margin-bottom:2rem;background:linear-gradient(135deg,#0f766e 0%,#0284c7 100%);color:#ffffff;border:none;border-radius:16px;padding:1.25rem 1.5rem;box-shadow:0 8px 24px rgba(2,132,199,0.2);">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
+      <div>
+        <span style="display:inline-block;background:rgba(255,255,255,0.2);padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;margin-bottom:6px;">
+          ✨ Direct Fixed Package &bull; No Estimated Fare
+        </span>
+        <h2 style="margin:0;font-size:1.4rem;font-weight:800;">
+          ₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} per Tour Guide / 1 Full Day
+        </h2>
+        <p style="margin:6px 0 0;font-size:0.9rem;opacity:0.95;line-height:1.45;">
+          ✅ Verified CCRC Rider &amp; Motorbike &bull; ✅ Helmet &amp; Flexible Stopovers &bull; ✅ Waiting Time Included<br>
+          <small style="opacity:0.88;">Note: Entrance fees, White Island boat fees, &amp; meals are paid directly by the guest.</small>
+        </p>
+      </div>
+      <a href="/?service=tour_guide" class="btn btn-lg" style="background:#ffffff;color:#0f766e;font-weight:800;text-decoration:none;border-radius:12px;padding:12px 20px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+        🏝️ Book 1-Day Tour Guide Now &rarr;
+      </a>
+    </div>
   </div>
 
   <!-- Tour Packages Grid -->
@@ -21,13 +43,13 @@
     {% for pkg in tour_packages %}
     <div class="card tour-package-card" style="display:flex;flex-direction:column;border-radius:16px;border:1px solid #fed7aa;box-shadow:0 4px 16px rgba(249,115,22,0.08);position:relative;overflow:hidden;">
       <div style="background:linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);padding:1.25rem 1.25rem 1rem;border-bottom:1px solid #fed7aa;">
-        <span class="badge badge-accent" style="font-size:0.75rem;margin-bottom:6px;display:inline-block;">{{ pkg.duration }}</span>
+        <span class="badge badge-accent" style="font-size:0.75rem;margin-bottom:6px;display:inline-block;">{{ pkg.image or '🏝️' }} {{ pkg.duration }}</span>
         <h2 style="font-size:1.25rem;margin:4px 0 6px;color:#9a3412;">{{ pkg.title }}</h2>
         <div class="tour-price-box" style="display:flex;align-items:baseline;gap:6px;">
           <span style="font-size:1.8rem;font-weight:800;color:#ea580c;">₱{{ '{:,.0f}'.format(pkg.rate) }}</span>
-          <span class="text-muted" style="font-size:0.8rem;">/ motorbike</span>
+          <span class="text-muted" style="font-size:0.84rem;font-weight:700;">/ Tour Guide · 1 Day</span>
         </div>
-        <small class="text-muted" style="display:block;font-size:0.78rem;">{{ pkg.rate_note }}</small>
+        <small class="text-muted" style="display:block;font-size:0.78rem;margin-top:2px;">{{ pkg.rate_note }}</small>
       </div>
 
       <div style="padding:1.25rem;flex:1;display:flex;flex-direction:column;justify-content:space-between;">
@@ -35,7 +57,7 @@
           <p style="font-size:0.9rem;color:#475569;margin-top:0;line-height:1.5;">{{ pkg.description }}</p>
 
           <h4 style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.04em;color:#ea580c;margin:1rem 0 0.5rem;">
-            🗺️ Tour Highlights &amp; Stopovers:
+            🗺️ Suggested Tour Highlights &amp; Stopovers:
           </h4>
           <ul style="padding-left:1.2rem;margin:0;font-size:0.88rem;color:#334155;line-height:1.7;">
             {% for item in pkg.highlights %}
@@ -45,10 +67,10 @@
         </div>
 
         <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid #f1f5f9;">
-          <a href="/?tour={{ pkg.id }}&pickup={{ pkg.default_pickup|urlencode }}&dropoff={{ pkg.default_dropoff|urlencode }}&notes={{ pkg.title|urlencode }}" 
-             class="btn btn-primary btn-block btn-lg" 
+          <a href="/?service=tour_guide&tour={{ pkg.id }}&dropoff={{ pkg.default_dropoff|urlencode }}&notes={{ pkg.title|urlencode }}"
+             class="btn btn-primary btn-block btn-lg"
              style="text-align:center;text-decoration:none;font-weight:700;">
-            Book This Island Tour &rarr;
+            Book 1-Day Tour Guide (₱{{ '{:,.0f}'.format(pkg.rate) }}) &rarr;
           </a>
         </div>
       </div>
@@ -56,17 +78,17 @@
     {% endfor %}
   </div>
 
-  <!-- Custom Tour / Hourly Rental Banner -->
+  <!-- Custom Tour / Group Tour Guide Banner -->
   <div class="card" style="margin-top:2.5rem;background:#f8fafc;border:2px dashed #cbd5e1;padding:1.75rem;border-radius:16px;">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
       <div style="max-width:650px;">
-        <h3 style="margin:0 0 0.4rem;font-size:1.25rem;">🛵 Want a Custom Itinerary or Hourly Rider?</h3>
+        <h3 style="margin:0 0 0.4rem;font-size:1.25rem;">🛵 Want a Custom Itinerary or Multiple Tour Guides?</h3>
         <p class="text-muted" style="margin:0;font-size:0.92rem;line-height:1.5;">
-          Have specific places in mind or need a dedicated rider to wait for you while you swim, dine, or snorkel? You can book custom point-to-point rides anytime on our booking page!
+          Choose your own stops around Camiguin or book 2+ Tour Guides simultaneously for couples, families, and barkada groups — same fixed ₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} per tour guide for 1 full day!
         </p>
       </div>
-      <a href="/" class="btn btn-outline btn-lg" style="white-space:nowrap;font-weight:700;">
-        Custom Ride Booking &rarr;
+      <a href="/?service=tour_guide" class="btn btn-outline btn-lg" style="white-space:nowrap;font-weight:700;">
+        Book Custom Tour Guide &rarr;
       </a>
     </div>
   </div>

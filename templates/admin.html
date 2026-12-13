@@ -542,7 +542,7 @@
                   <div class="text-muted" style="font-size:0.7rem;font-family:sans-serif;font-weight:400;">{{ (b.created_at|string)[:16].replace('T', ' ') }}</div>
                 {% endif %}
               </td>
-              <td style="padding:8px;"><span class="badge badge-accent">{{ b.service_type }}</span></td>
+              <td style="padding:8px;"><span class="badge badge-accent">{{ b.service_type | service_label }}</span></td>
               <td style="padding:8px;">
                 {% if b.status == 'completed' %}
                   <span class="badge badge-success">Completed</span>
@@ -597,7 +597,7 @@
           <div class="mobile-record-row-top">
             <div>
               <span style="font-family:monospace;font-weight:700;color:#0284c7;font-size:0.95rem;">{{ b.booking_code or b.code }}</span>
-              <span class="badge badge-accent" style="margin-left:4px;font-size:0.7rem;text-transform:uppercase;">{{ b.service_type }}</span>
+              <span class="badge badge-accent" style="margin-left:4px;font-size:0.7rem;text-transform:uppercase;">{{ b.service_type | service_label }}</span>
               {% if b.created_at %}
                 <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">🕒 {{ (b.created_at|string)[:16].replace('T', ' ') }}</div>
               {% endif %}
@@ -716,7 +716,7 @@
                 {% endif %}
               </td>
               <td style="padding:8px;">
-                <span class="badge badge-accent" style="text-transform:uppercase;font-size:0.75rem;">{{ t.service_type }}</span>
+                <span class="badge badge-accent" style="text-transform:uppercase;font-size:0.75rem;">{{ t.service_type | service_label }}</span>
               </td>
               <td style="padding:8px;font-weight:700;color:var(--primary);font-size:0.95rem;">
                 ₱{{ "%.2f"|format(t.amount|float) }}
@@ -1092,6 +1092,15 @@
               <label for="set-hinterland-fee">Mountain / Trail Surcharge</label>
               <input type="number" id="set-hinterland-fee" name="hinterland_fee" value="{{ settings.hinterland_fee }}" step="any" min="0">
             </div>
+          </div>
+
+          <h4 style="margin:14px 0 8px;font-size:0.92rem;color:#0f766e;">🏝️ Fixed Package Rates (₱)</h4>
+          <div class="form-group">
+            <label for="set-tour-guide-rate">1-Day Tour Guide Fixed Package Rate (₱ / Tour Guide / Day)</label>
+            <input type="number" id="set-tour-guide-rate" name="tour_guide_day_rate" value="{{ settings.get('tour_guide_day_rate', '1500') }}" step="any" min="100">
+            <small class="text-muted" style="display:block;margin-top:3px;font-size:0.75rem;">
+              Direct fixed rate (no per-KM estimate) when a customer books a 1-Day Tour Guide.
+            </small>
           </div>
 
           <div id="settings-save-success" class="alert-success hidden" style="margin-top:10px;">Fare settings saved successfully!</div>

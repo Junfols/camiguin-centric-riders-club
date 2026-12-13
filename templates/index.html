@@ -219,10 +219,30 @@
           <span class="service-title">Port &amp; Bills</span>
           <span class="service-tag">Baggage (+₱{{ tariff.pasugo_fee if tariff else 20 }})</span>
         </button>
+
+        <button type="button" class="service-tab-btn service-tab-tour" data-service="tour_guide">
+          <span class="service-icon">🏝️</span>
+          <span class="service-title">Tour Guide</span>
+          <span class="service-tag">₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} / Day Fixed</span>
+        </button>
       </div>
 
       <form id="booking-request-form" class="main-booking-form">
         <input type="hidden" id="service-type-input" name="service_type" value="pahatud">
+
+        <!-- 1-Day Tour Guide Fixed Package Callout (Visible only when Tour Guide is selected) -->
+        <div id="tour-guide-package-banner" class="hidden" style="margin-bottom:14px;background:linear-gradient(135deg,#ecfeff 0%,#f0fdf4 100%);border:1.5px solid #0d9488;border-radius:14px;padding:12px 14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <strong style="font-size:0.9rem;color:#0f766e;">🏝️ 1-Day Tour Guide Fixed Package</strong>
+            <span class="badge" style="background:#0f766e;color:#ffffff;font-size:0.75rem;font-weight:800;padding:3px 10px;border-radius:999px;">
+              ₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} / Tour Guide · 1 Day
+            </span>
+          </div>
+          <p style="margin:0;font-size:0.8rem;color:#115e59;line-height:1.45;">
+            <strong>Walay estimated fare / walay per-KM meter</strong> — diritso fixed package para sa tibuok adlaw!<br>
+            ✅ Verified CCRC Rider + Motor, Helmet, &amp; Waiting Time &bull; ❌ Entrance &amp; boat fees paid directly by guest.
+          </p>
+        </div>
 
         <!-- Modern Unified Route Box (Grab / Uber Style Connected Pin) -->
         <div class="route-box-card" style="display:flex;align-items:stretch;gap:12px;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:18px;padding:14px;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
@@ -235,7 +255,7 @@
           <div class="route-inputs-col" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;">
             <!-- Pickup Row -->
             <div class="route-input-row" style="position:relative;">
-              <label for="pickup-address" class="route-field-label" style="display:block;font-size:0.72rem;font-weight:800;letter-spacing:0.5px;color:#059669;margin-bottom:4px;">
+              <label for="pickup-address" id="pickup-field-label" class="route-field-label" style="display:block;font-size:0.72rem;font-weight:800;letter-spacing:0.5px;color:#059669;margin-bottom:4px;">
                 PICKUP POINT
               </label>
               <div class="route-field-wrap" style="display:flex;align-items:center;gap:6px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:6px 10px;transition:border-color 0.15s ease;">
@@ -254,7 +274,7 @@
 
             <!-- Dropoff Row -->
             <div class="route-input-row" style="position:relative;">
-              <label for="dropoff-address" class="route-field-label" style="display:block;font-size:0.72rem;font-weight:800;letter-spacing:0.5px;color:#ea580c;margin-bottom:4px;">
+              <label for="dropoff-address" id="dropoff-field-label" class="route-field-label" style="display:block;font-size:0.72rem;font-weight:800;letter-spacing:0.5px;color:#ea580c;margin-bottom:4px;">
                 DESTINATION / DROP-OFF
               </label>
               <div class="route-field-wrap" style="display:flex;align-items:center;gap:6px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:6px 10px;transition:border-color 0.15s ease;">
@@ -290,9 +310,9 @@
           </div>
         </div>
 
-        <!-- Errand & Package Details (Dynamic for Pabili/Pasugo) -->
+        <!-- Errand & Package Details (Dynamic for Pabili/Pasugo/Tour Guide) -->
         <div id="service-extra-fields" class="service-extra-fields-clean hidden">
-          <div class="section-badge-title">📦 Package / Errand Details</div>
+          <div class="section-badge-title" id="extra-fields-title">📦 Package / Errand Details</div>
           <div class="form-group" style="margin-top:8px;">
             <label for="item-notes" id="notes-label">Item / Store Description *</label>
             <textarea id="item-notes" name="item_notes" rows="2" placeholder="List food items, grocery items, store names, or special instructions..."></textarea>
@@ -400,7 +420,7 @@
         <!-- Number of Riders Needed (1 to 10 Simultaneous Riders) -->
         <div class="booking-option-card riders-count-card" id="riders-count-card" style="margin-top:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div class="section-badge-title">👥 Number of Riders Needed (1–10)</div>
+            <div class="section-badge-title" id="riders-section-title">👥 Number of Riders Needed (1–10)</div>
             <span id="riders-count-badge" class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:0.75rem;font-weight:700;">1 Rider (Solo)</span>
           </div>
           <div class="riders-stepper-row">
@@ -422,7 +442,7 @@
             </div>
           </div>
           <input type="hidden" id="riders-count-input" name="riders_count" value="1">
-          <small class="text-muted" style="display:block;margin-top:6px;font-size:0.76rem;line-height:1.4;">
+          <small class="text-muted" id="riders-count-helper" style="display:block;margin-top:6px;font-size:0.76rem;line-height:1.4;">
             Book 1 rider for solo trips, or up to 10 riders simultaneously for families &amp; groups. Each rider gets paid directly.
           </small>
         </div>
@@ -488,7 +508,7 @@
             </div>
             <div class="fare-distance-pill">
               <span id="fare-km-display">~0.0 km</span>
-              <small class="text-muted">🛣️ Road Route</small>
+              <small class="text-muted" id="fare-distance-sub">🛣️ Road Route</small>
             </div>
           </div>
 
@@ -619,7 +639,7 @@
     <div style="margin-top:1.5rem;background:linear-gradient(135deg, #0284c7 0%, #0369a1 100%);color:white;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <div>
         <strong style="display:block;font-size:0.9rem;">🏝️ Planning an Island Tour?</strong>
-        <small style="opacity:0.9;font-size:0.78rem;">Explore White Island, Sunken Cemetery, &amp; Falls packages.</small>
+        <small style="opacity:0.9;font-size:0.78rem;">Fixed ₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} / 1-Day Tour Guide Package — no per-KM estimate!</small>
       </div>
       <a href="/tours" class="btn-sm" style="background:white;color:#0284c7;font-weight:700;text-decoration:none;border-radius:8px;padding:6px 12px;white-space:nowrap;font-size:0.8rem;">View Tours &rarr;</a>
     </div>
@@ -632,6 +652,10 @@
       <button type="button" id="close-matrix-btn" class="text-btn" style="font-size:1.5rem;line-height:1;">&times;</button>
     </div>
     <div class="modal-body" style="padding-top:14px;max-height:70vh;overflow-y:auto;">
+      <div style="margin-bottom:14px;background:linear-gradient(135deg,#ecfeff 0%,#f0fdf4 100%);border:1.5px solid #0d9488;border-radius:10px;padding:12px 14px;font-size:0.88rem;">
+        <strong style="color:#0f766e;display:block;margin-bottom:3px;">🏝️ 1-Day Tour Guide Fixed Package: ₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} / Tour Guide / 1 Day</strong>
+        <span style="color:#115e59;">Direct fixed package (walay estimated fare / per-KM meter). Verified CCRC Rider + Motor + Helmet + Waiting Time included. Entrance &amp; boat fees excluded.</span>
+      </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:16px;">
         <!-- Left Table: 1-15 km -->
         <table class="admin-table" style="font-size:0.85rem;">
@@ -830,5 +854,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=36"></script>
+<script src="/static/js/app.js?v=37"></script>
 {% endblock %}

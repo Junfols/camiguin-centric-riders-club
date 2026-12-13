@@ -3887,6 +3887,24 @@ def calculate_fare(
         except (TypeError, ValueError):
             return default
 
+    st = (service_type or "").lower().strip()
+    if st in ("tour_guide", "tour"):
+        tour_rate = round(_num("tour_guide_day_rate", 1500.0), 0)
+        breakdown = {
+            "fixed_package": True,
+            "package_name": "1-Day Camiguin Tour Guide Package",
+            "package_fare": round(tour_rate, 2),
+            "meter_fare": 0.0,
+            "service_fee": 0.0,
+            "queuing_fee": 0.0,
+            "extra_stores_fee": 0.0,
+            "bulky_fee": 0.0,
+            "hinterland_fee": 0.0,
+            "total_fare": tour_rate,
+            "clean_km": 0.0,
+        }
+        return tour_rate, 0.0, breakdown
+
     clean_km = max(1.0, round(km, 2))
     base_fare = _num("base_fare", 40.0)
     base_km = _num("base_km", 2.0)
@@ -3902,7 +3920,6 @@ def calculate_fare(
 
     # 2. Service fee (Pabili uses pabili_service_fee; Pasugo/Pabayad/Errand uses pasugo_service_fee; Passenger Ride: ₱0)
     service_add = 0.0
-    st = (service_type or "").lower().strip()
     if st == "pabili":
         service_add = _num("pabili_service_fee", 20.0)
     elif st in ("pasugo", "pabayad", "delivery", "courier", "errand", "cargo"):
@@ -4801,6 +4818,7 @@ def _seed_initial_data(conn: DatabaseConnection) -> None:
         "extra_store_fee": "20.0",
         "bulky_order_fee": "20.0",
         "hinterland_fee": "30.0",
+        "tour_guide_day_rate": "1500.0",
         "default_lat": "9.2483",
         "default_lng": "124.6975",  # Mambajao center
     }
@@ -8671,43 +8689,105 @@ def calculate_nearest_rider_eta(conn: DatabaseConnection, target_lat: float, tar
 # -------------------------------------------------------------------------
 CAMIGUIN_TOUR_PACKAGES = [
     {
-        "id": "white-island-half-day",
-        "title": "White Island & Mambajao Coast Tour",
-        "duration": "4-5 Hours",
-        "recommended_rider": "1 Verified Habal-habal Guide",
-        "base_fare": 450,
+        "id": "full-island-circumnavigation",
+        "title": "1-Day Camiguin Whole Island Tour Guide",
+        "duration": "1 Full Day · Fixed Package",
+        "recommended_rider": "1 Verified CCRC Tour Guide Rider",
+        "base_fare": 1500,
+        "rate": 1500,
+        "rate_note": "Fixed Package — Walay estimated fare / per-KM meter. Entrance & boat fees excluded.",
+        "image": "🛵",
+        "description": "Your dedicated verified CCRC local rider & tour guide for 1 full day across all 5 municipalities of Camiguin — flexible stopovers, waiting time, and local tips included!",
+        "itinerary": [
+            "White Island Boat Jump-off (Yumbing)",
+            "Sunken Cemetery & Guiob Old Church Ruins",
+            "Katibawasan Falls & Ardent Hot Spring",
+            "Sto. Niño Cold Spring & Tuasan Falls",
+            "Giant Clam Sanctuary & Taguines Lagoon"
+        ],
+        "highlights": [
+            "White Island Boat Jump-off (Yumbing)",
+            "Sunken Cemetery & Guiob Old Church Ruins",
+            "Katibawasan Falls & Ardent Hot Spring",
+            "Sto. Niño Cold Spring & Tuasan Falls",
+            "Giant Clam Sanctuary & Taguines Lagoon"
+        ],
+        "default_pickup": "",
+        "default_dropoff": "Camiguin 1-Day Whole Island Tour (Multiple Stops)"
+    },
+    {
+        "id": "white-island-mambajao-day",
+        "title": "White Island, Springs & Mambajao Coast Day Tour",
+        "duration": "1 Full Day · Fixed Package",
+        "recommended_rider": "1 Verified CCRC Tour Guide Rider",
+        "base_fare": 1500,
+        "rate": 1500,
+        "rate_note": "Fixed Package — Walay estimated fare / per-KM meter. Entrance & boat fees excluded.",
         "image": "🏝️",
-        "description": "Jump-off at White Island boat terminal, Agoho Beach, Tongatok Cliff viewpoint, and Samuel / Placido Reyes culinary stops.",
-        "itinerary": ["White Island Boat Station", "Agoho Sandy Beach", "Tongatok Cliff Viewpoint", "Placido Reyes / Town Center"]
+        "description": "Relaxed 1-day Mambajao & Yumbing tour with waiting time at White Island jump-off, Agoho Beach, Katibawasan Falls, and Ardent Hot Spring.",
+        "itinerary": [
+            "White Island Boat Station (Yumbing)",
+            "Agoho Sandy Beach & Tongatok Cliff",
+            "Katibawasan Falls",
+            "Ardent Hibok-Hibok Hot Spring"
+        ],
+        "highlights": [
+            "White Island Boat Station (Yumbing)",
+            "Agoho Sandy Beach & Tongatok Cliff",
+            "Katibawasan Falls",
+            "Ardent Hibok-Hibok Hot Spring"
+        ],
+        "default_pickup": "",
+        "default_dropoff": "White Island & Mambajao 1-Day Tour"
     },
     {
         "id": "sunken-cemetery-heritage",
-        "title": "Heritage & Catarman Volcano Tour",
-        "duration": "5-6 Hours",
-        "recommended_rider": "1 Verified Habal-habal Guide",
-        "base_fare": 550,
+        "title": "Heritage, Volcano & Catarman Day Tour",
+        "duration": "1 Full Day · Fixed Package",
+        "recommended_rider": "1 Verified CCRC Tour Guide Rider",
+        "base_fare": 1500,
+        "rate": 1500,
+        "rate_note": "Fixed Package — Walay estimated fare / per-KM meter. Entrance & boat fees excluded.",
         "image": "⛪",
-        "description": "Visit the iconic Sunken Cemetery, Guiob Old Spanish Church Ruins, Walk Upon the Volcano walkway, and Bonbon coast.",
-        "itinerary": ["Sunken Cemetery Cross", "Guiob Church Ruins", "Stations of the Cross / Volcano Walkway", "Bura Soda Water"]
+        "description": "Discover Camiguin's iconic heritage sites and cool springs with your personal 1-day CCRC rider guide.",
+        "itinerary": [
+            "Sunken Cemetery Giant Cross",
+            "Guiob Old Spanish Church Ruins",
+            "Walkway to the Old Volcano",
+            "Bura Soda Water & Sto. Niño Cold Spring"
+        ],
+        "highlights": [
+            "Sunken Cemetery Giant Cross",
+            "Guiob Old Spanish Church Ruins",
+            "Walkway to the Old Volcano",
+            "Bura Soda Water & Sto. Niño Cold Spring"
+        ],
+        "default_pickup": "",
+        "default_dropoff": "Heritage & Catarman 1-Day Tour"
     },
     {
         "id": "falls-and-springs-adventure",
-        "title": "Waterfalls & Springs Refresh Tour",
-        "duration": "6 Hours",
-        "recommended_rider": "1 Verified Habal-habal Guide",
-        "base_fare": 650,
+        "title": "Waterfalls, Lagoon & Giant Clams Day Tour",
+        "duration": "1 Full Day · Fixed Package",
+        "recommended_rider": "1 Verified CCRC Tour Guide Rider",
+        "base_fare": 1500,
+        "rate": 1500,
+        "rate_note": "Fixed Package — Walay estimated fare / per-KM meter. Entrance & boat fees excluded.",
         "image": "💧",
-        "description": "Immerse in Katibawasan Falls, Tuasan Falls, Ardent Hibok-hibok Hot Spring, and Sto. Niño Cold Spring.",
-        "itinerary": ["Katibawasan Falls", "Ardent Hot Springs", "Tuasan Falls", "Sto. Niño Cold Spring"]
-    },
-    {
-        "id": "full-island-circumnavigation",
-        "title": "Ultimate 64-KM Camiguin Circumferential Tour",
-        "duration": "Full Day (8 Hours)",
-        "recommended_rider": "1 Verified Habal-habal Guide",
-        "base_fare": 950,
-        "image": "🛵",
-        "description": "The definitive tour! Full loop across all 5 municipalities: Mambajao, Mahinog, Catarman, Sagay, and Guinsiliban.",
-        "itinerary": ["Mambajao Town Plaza", "Benoni Port / Taguines Lagoon", "Giant Clam Sanctuary Guinsiliban", "Sto. Niño Spring Sagay", "Sunken Cemetery Catarman", "White Island"]
+        "description": "Chase Camiguin's best waterfalls, cold springs, and south-coast snorkeling spots in one hassle-free fixed-rate day tour.",
+        "itinerary": [
+            "Katibawasan Falls & Tuasan Falls",
+            "Sto. Niño Cold Spring",
+            "Giant Clam Sanctuary (Cantaan, Guinsiliban)",
+            "Taguines Lagoon & Mantigue Jump-off"
+        ],
+        "highlights": [
+            "Katibawasan Falls & Tuasan Falls",
+            "Sto. Niño Cold Spring",
+            "Giant Clam Sanctuary (Cantaan, Guinsiliban)",
+            "Taguines Lagoon & Mantigue Jump-off"
+        ],
+        "default_pickup": "",
+        "default_dropoff": "Waterfalls & South Coast 1-Day Tour"
     }
 ]

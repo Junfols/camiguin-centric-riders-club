@@ -184,7 +184,7 @@
           <tbody>
             {% for s in summary.by_service %}
             <tr>
-              <td><strong>{{ s.service_type|upper }}</strong></td>
+              <td><strong>{{ (s.service_type|service_label)|upper }}</strong></td>
               <td class="num">{{ s.count }}</td>
               <td class="num">{{ s.completed_count }}</td>
               <td class="num"><strong>₱{{ "%.2f"|format(s.revenue) }}</strong></td>
@@ -341,7 +341,7 @@
               </td>
               {% endif %}
               <td>
-                <div><strong>{{ (t.service_type or '')|upper }}</strong> {% if t.estimated_km %}&bull; {{ "%.1f"|format(t.estimated_km) }} km{% endif %}</div>
+                <div><strong>{{ (t.service_type|service_label)|upper }}</strong> {% if t.service_type in ('tour_guide', 'tour') %}&bull; 1-Day Fixed Package{% elif t.estimated_km %}&bull; {{ "%.1f"|format(t.estimated_km) }} km{% endif %}</div>
                 <div class="ccrc-report-cell-sub">
                   {{ t.pickup_address or '—' }} &rarr; {{ t.dropoff_address or '—' }}
                 </div>

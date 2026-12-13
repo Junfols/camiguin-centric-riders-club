@@ -2084,6 +2084,123 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('id="ccrc-share-qr-modal"', admin_html)
         self.assertIn("window.openCcrcQrModal('main', true)", admin_html)
 
+    def test_tour_guide_fixed_day_package_end_to_end(self):
+        from db import calculate_fare
+
+        # 1. Pure fare calculation: tour_guide ignores distance and all metered surcharges
+        fare, km, bd = calculate_fare(
+            km=25.0,
+            service_type="tour_guide",
+            settings={"tour_guide_day_rate": "1500", "hinterland_fee": "30", "queuing_fee": "30"},
+            is_large_store=True,
+            extra_stores_count=2,
+            is_bulky_or_high_value=True,
+            is_hinterland=True,
+        )
+        self.assertEqual(fare, 1500.0)
+        self.assertEqual(km, 0.0)
+        self.assertTrue(bd.get("fixed_package"))
+        self.assertEqual(bd.get("hinterland_fee"), 0.0)
+
+        # 2. /api/fare-estimate short-circuits to fixed package without needing dropoff
+        est = self.client.post(
+            "/api/fare-estimate",
+            json={"service_type": "tour_guide", "pickup_address": "Paras Beach Resort, Yumbing"},
+        )
+        self.assertEqual(est.status_code, 200)
+        est_json = est.get_json()
+        self.assertEqual(est_json["fare_amount"], 1500.0)
+        self.assertEqual(est_json["estimated_km"], 0)
+        self.assertTrue(est_json["fixed_package"])
+
+        # 3. Home page and /tours page render fixed 1-Day Tour Guide Package cards (regression check for empty /tours)
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('data-service="tour_guide"', home_html)
+        self.assertIn("₱1,500 / Day Fixed", home_html)
+        self.assertIn('id="tour-guide-package-banner"', home_html)
+
+        tours_html = self.client.get("/tours").get_data(as_text=True)
+        self.assertEqual(self.client.get("/tours").status_code, 200)
+        self.assertIn("1-Day Camiguin Whole Island Tour Guide", tours_html)
+        self.assertIn("₱1,500", tours_html)
+        self.assertIn("/?service=tour_guide&tour=", tours_html)
+
+        # 4. Creating a 1-Day Tour Guide booking with empty dropoff & upland stops locks ₱1,500 with zero hinterland surcharge
+        r_id = self._create_active_rider(name="Tour Guide Marco", phone="09175551500")
+        bk_resp = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "tour_guide",
+                "customer_name": "Tourist Ana",
+                "customer_phone": "09185551500",
+                "pickup_address": "Paras Beach Resort, Yumbing",
+                "dropoff_address": "",
+                "item_notes": "White Island, Ardent Hot Spring, Katibawasan Falls",
+                "payment_method": "cash",
+            },
+        )
+        self.assertEqual(bk_resp.status_code, 201)
+        bk_data = bk_resp.get_json()
+        bk = bk_data["booking"]
+        self.assertEqual(bk["service_type"], "tour_guide")
+        self.assertEqual(bk["fare_amount"], 1500.0)
+        self.assertEqual(bk["estimated_km"], 0.0)
+        self.assertEqual(bk["dropoff_address"], "Camiguin 1-Day Island Tour (Multiple Stops)")
+        self.assertNotIn("Hinterland", bk["item_notes"])
+
+        # 5. Track page formats 1-Day Tour Guide cleanly (no 0.0 km, no raw tour_guide)
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn("1-Day Tour Guide", track_html)
+        self.assertIn("Fixed 1-Day Package", track_html)
+        self.assertIn("₱1,500", track_html)
+
+        # 6. Assigned rider cannot attach a Pabili purchase amount to a tour_guide booking
+        with self.client.session_transaction() as sess:
+            sess["rider_id"] = r_id
+        acc = self.client.post(f"/api/bookings/{bk['id']}/accept", json={"rider_id": r_id})
+        self.assertEqual(acc.status_code, 200)
+        purch = self.client.post(f"/api/bookings/{bk['id']}/purchase", json={"amount": 250})
+        self.assertEqual(purch.status_code, 400)
+
+        # 7. Group booking of 2 Tour Guides charges ₱1,500 per Tour Guide (₱3,000 total)
+        grp_resp = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "tour_guide",
+                "riders_count": 2,
+                "customer_name": "Couple Guest",
+                "customer_phone": "09185551501",
+                "pickup_address": "Balbagon Port",
+                "dropoff_address": "",
+                "item_notes": "Whole island couple tour",
+            },
+        )
+        self.assertEqual(grp_resp.status_code, 201)
+        grp_data = grp_resp.get_json()
+        self.assertEqual(len(grp_data["bookings"]), 2)
+        self.assertEqual(grp_data["group_summary"]["total_fare"], 3000.0)
+        self.assertTrue(all(b["fare_amount"] == 1500.0 for b in grp_data["bookings"]))
+
+        # 8. Admin can dynamically update tour_guide_day_rate and all pages/APIs reflect it immediately
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+        upd = self.client.post("/api/admin/settings", json={"tour_guide_day_rate": "1800"})
+        self.assertEqual(upd.status_code, 200)
+        self.assertEqual(upd.get_json()["settings"]["tour_guide_day_rate"], "1800")
+
+        admin_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn('id="set-tour-guide-rate"', admin_html)
+        self.assertIn('value="1800"', admin_html)
+        self.assertIn("1-Day Tour Guide", admin_html)
+
+        with self.client.session_transaction() as sess:
+            sess.pop("rider_id", None)
+        self.assertIn("₱1,800 / Day Fixed", self.client.get("/").get_data(as_text=True))
+        self.assertIn("₱1,800", self.client.get("/tours").get_data(as_text=True))
+        pkg_api = self.client.get("/api/tour-packages").get_json()["packages"]
+        self.assertTrue(all(p["rate"] == 1800 for p in pkg_api))
+
 
 if __name__ == "__main__":
     unittest.main()

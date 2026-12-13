@@ -405,12 +405,21 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "extra_store_fee": settings.get("extra_store_fee", "20"),
                 "bulky_order_fee": settings.get("bulky_order_fee", "20"),
                 "hinterland_fee": settings.get("hinterland_fee", "30"),
+                "tour_guide_day_rate": settings.get("tour_guide_day_rate", "1500"),
             },
             "club_advisory": advisory_data,
             "active_group_summary": None,
             "db_backend": getattr(conn, "backend", "sqlite"),
             "year": datetime.now().year,
         }
+
+    @app.template_filter("service_label")
+    def _service_label_filter(val: Any) -> str:
+        raw = str(val or "").strip()
+        low = raw.lower()
+        if low in ("tour_guide", "tour"):
+            return "1-Day Tour Guide"
+        return raw
 
     def _build_tariff_context(settings: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         def _f(key: str, default: float) -> float:
@@ -435,6 +444,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         extra_store_fee = _f("extra_store_fee", 20.0)
         bulky_fee = _f("bulky_order_fee", 20.0)
         hinterland_fee = _f("hinterland_fee", 30.0)
+        tour_guide_day_rate = _f("tour_guide_day_rate", 1500.0)
 
         tariff = {
             "base_fare": int(round(base_fare)),
@@ -448,6 +458,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "extra_store_fee": int(round(extra_store_fee)),
             "bulky_fee": int(round(bulky_fee)),
             "hinterland_fee": int(round(hinterland_fee)),
+            "tour_guide_day_rate": int(round(tour_guide_day_rate)),
         }
         matrix_rows = []
         for km in range(1, 31):
@@ -458,6 +469,22 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "fare": int(round(fare_val)),
             })
         return tariff, matrix_rows
+
+    def _build_tour_packages(settings: dict[str, Any]) -> list[dict[str, Any]]:
+        raw = settings.get("tour_guide_day_rate")
+        try:
+            day_rate = int(round(float(raw))) if (raw is not None and str(raw).strip() != "") else 1500
+        except (TypeError, ValueError):
+            day_rate = 1500
+        out = []
+        for pkg in CAMIGUIN_TOUR_PACKAGES:
+            item = dict(pkg)
+            item["rate"] = day_rate
+            item["base_fare"] = day_rate
+            item["highlights"] = list(pkg.get("highlights") or pkg.get("itinerary") or [])
+            item["itinerary"] = list(pkg.get("itinerary") or pkg.get("highlights") or [])
+            out.append(item)
+        return out
 
     @app.get("/manifest.webmanifest")
     def manifest():
@@ -601,7 +628,31 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         d_lng = float(data.get("dropoff_lng") or 0.0)
         p_addr = (data.get("pickup_address") or "").strip()
         d_addr = (data.get("dropoff_address") or "").strip()
-        service = (data.get("service_type") or "pahatud").lower()
+        service = (data.get("service_type") or "pahatud").lower().strip()
+        if service == "tour":
+            service = "tour_guide"
+
+        if service == "tour_guide":
+            if (not p_lat or not p_lng) and p_addr:
+                geo_p = geocode_camiguin_location(p_addr)
+                if geo_p:
+                    p_lat, p_lng = geo_p["lat"], geo_p["lng"]
+            fare, estimated_km, breakdown = calculate_fare(
+                km=0.0,
+                service_type="tour_guide",
+                settings=settings,
+            )
+            return jsonify({
+                "estimated_km": 0,
+                "road_km": 0,
+                "fare_amount": fare,
+                "fixed_package": True,
+                "service_type": "tour_guide",
+                "breakdown": breakdown,
+                "resolved_pickup": {"lat": p_lat, "lng": p_lng} if p_lat and p_lng else None,
+                "resolved_dropoff": None,
+                "route_coords": None,
+            })
 
         is_large_store = bool(data.get("is_large_store", False))
         extra_stores_count = int(data.get("extra_stores_count") or 0)
@@ -688,11 +739,17 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def tours_page():
         conn = get_db()
         settings = get_settings(conn)
+        online_riders = get_online_riders(conn)
+        tariff, _ = _build_tariff_context(settings)
+        tour_packages = _build_tour_packages(settings)
         return render_template(
             "tours.html",
             active_nav="tours",
             club=settings,
-            packages=CAMIGUIN_TOUR_PACKAGES,
+            tariff=tariff,
+            online_riders_count=len(online_riders),
+            tour_packages=tour_packages,
+            packages=tour_packages,
             year=datetime.now().year,
         )
 
@@ -901,7 +958,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/api/tour-packages")
     def api_tour_packages():
-        return jsonify({"success": True, "packages": CAMIGUIN_TOUR_PACKAGES})
+        conn = get_db()
+        settings = get_settings(conn)
+        return jsonify({"success": True, "packages": _build_tour_packages(settings)})
 
     def _promos_on() -> bool:
         """Promo codes / vouchers are OFF by default. Set PROMOS_ENABLED=1 to bring them back."""
@@ -1334,13 +1393,18 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         data = request.get_json(silent=True) or {}
 
         service_type = (data.get("service_type") or "pahatud").strip().lower()
-        if service_type not in ("pahatud", "pakuha", "pasugo", "pabili", "pabayad"):
+        if service_type == "tour":
+            service_type = "tour_guide"
+        if service_type not in ("pahatud", "pakuha", "pasugo", "pabili", "pabayad", "tour_guide"):
             service_type = "pahatud"
 
         customer_name = (data.get("customer_name") or "").strip()
         customer_phone = (data.get("customer_phone") or "").strip()
         pickup_address = (data.get("pickup_address") or "").strip()
         dropoff_address = (data.get("dropoff_address") or "").strip()
+
+        if service_type == "tour_guide" and not dropoff_address:
+            dropoff_address = "Camiguin 1-Day Island Tour (Multiple Stops)"
 
         if not customer_name:
             return jsonify({"error": "Please enter your full name."}), 400
@@ -1364,7 +1428,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             if geo_p:
                 pickup_lat, pickup_lng = geo_p["lat"], geo_p["lng"]
 
-        if (not dropoff_lat or not dropoff_lng) and dropoff_address:
+        if service_type != "tour_guide" and (not dropoff_lat or not dropoff_lng) and dropoff_address:
             geo_d = geocode_camiguin_location(dropoff_address)
             if geo_d:
                 dropoff_lat, dropoff_lng = geo_d["lat"], geo_d["lng"]
@@ -1376,7 +1440,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         except (ValueError, TypeError):
             client_road_km = None
 
-        if pickup_lat and pickup_lng and dropoff_lat and dropoff_lng:
+        if service_type == "tour_guide":
+            km = 0.0
+        elif pickup_lat and pickup_lng and dropoff_lat and dropoff_lng:
             if client_road_km and client_road_km > 0:
                 km = round(client_road_km, 2)
             else:
@@ -1390,9 +1456,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         except (ValueError, TypeError):
             estimated_budget = 0.0
 
-        is_large_store = bool(data.get("is_large_store", False))
-        extra_stores_count = int(data.get("extra_stores_count") or 0)
-        is_bulky = bool(data.get("is_bulky_or_high_value", False)) or (estimated_budget >= 2000.0)
+        is_large_store = False if service_type == "tour_guide" else bool(data.get("is_large_store", False))
+        extra_stores_count = 0 if service_type == "tour_guide" else int(data.get("extra_stores_count") or 0)
+        is_bulky = False if service_type == "tour_guide" else (bool(data.get("is_bulky_or_high_value", False)) or (estimated_budget >= 2000.0))
 
         full_addr = f"{pickup_address} {dropoff_address} {item_notes}".lower()
         hinterland_keywords = [
@@ -1418,7 +1484,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             # General Upland / Steep Terms
             "bukid", "mountain", "hinterland", "tungason", "upland", "steep"
         ]
-        is_hinterland = (
+        is_hinterland = False if service_type == "tour_guide" else (
             bool(data.get("is_hinterland", False))
             or any(k in full_addr for k in hinterland_keywords)
             or is_hinterland_route(pickup_address, dropoff_address, item_notes, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng)
@@ -2413,8 +2479,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         rid = _rider_id_from_session()
         if not (_admin_ok() or (rid and booking.get("rider_id") == rid)):
             return jsonify({"error": "Only the assigned rider can enter the purchase amount."}), 403
-        if str(booking.get("service_type") or "").lower() in ("pahatud", "pakuha"):
-            return jsonify({"error": "Passenger rides have no purchase amount."}), 400
+        if str(booking.get("service_type") or "").lower() in ("pahatud", "pakuha", "tour_guide", "tour"):
+            return jsonify({"error": "Passenger and Tour Guide rides have no purchase amount."}), 400
         if booking.get("status") in ("completed", "cancelled"):
             return jsonify({"error": "This trip is already closed."}), 400
         limited = _throttle("purchase", _client_ip(), 60, 600)
@@ -2689,12 +2755,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         numeric_keys = {
             "base_fare", "base_km", "per_km_rate", "min_fare",
             "pabili_service_fee", "pasugo_service_fee", "queuing_fee",
-            "extra_store_fee", "bulky_order_fee", "hinterland_fee",
+            "extra_store_fee", "bulky_order_fee", "hinterland_fee", "tour_guide_day_rate",
         }
         for key in (
             "club_name", "tagline", "hotline", "base_fare", "base_km", "per_km_rate", "min_fare",
             "pabili_service_fee", "pasugo_service_fee", "queuing_fee", "extra_store_fee", "bulky_order_fee", "hinterland_fee",
-            "google_drive_webhook_url"
+            "tour_guide_day_rate", "google_drive_webhook_url"
         ):
             if key in data:
                 raw_val = str(data[key]).strip()
