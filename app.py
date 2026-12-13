@@ -654,6 +654,23 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "route_coords": None,
             })
 
+        def _parse_extra_passenger(payload: dict[str, Any], svc: str) -> bool:
+            if (svc or "").strip().lower() not in ("pahatud", "pakuha"):
+                return False
+            raw = payload.get("extra_passenger")
+            if isinstance(raw, bool):
+                if raw:
+                    return True
+            elif str(raw or "").strip().lower() in ("1", "true", "yes", "on"):
+                return True
+            try:
+                if int(payload.get("passengers_per_rider") or 1) >= 2:
+                    return True
+            except (TypeError, ValueError):
+                pass
+            return False
+
+        is_extra_passenger = _parse_extra_passenger(data, service)
         is_large_store = bool(data.get("is_large_store", False))
         extra_stores_count = int(data.get("extra_stores_count") or 0)
         is_bulky = bool(data.get("is_bulky_or_high_value", False))
@@ -723,12 +740,16 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             extra_stores_count=extra_stores_count,
             is_bulky_or_high_value=is_bulky,
             is_hinterland=is_hinterland,
+            extra_passenger=is_extra_passenger,
         )
         return jsonify({
             "estimated_km": estimated_km,
             "road_km": estimated_km,
             "fare_amount": fare,
             "service_type": service,
+            "extra_passenger": is_extra_passenger,
+            "passengers_per_rider": 2 if is_extra_passenger else 1,
+            "auto_hinterland": is_hinterland,
             "breakdown": breakdown,
             "resolved_pickup": {"lat": p_lat, "lng": p_lng} if p_lat and p_lng else None,
             "resolved_dropoff": {"lat": d_lat, "lng": d_lng} if d_lat and d_lng else None,
@@ -1499,6 +1520,24 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             tag = f"[🏔️ Hinterland / Bukid Route +₱{h_fee_val}]"
             item_notes = f"{tag} {item_notes}".strip()
 
+        is_extra_passenger = False
+        if service_type in ("pahatud", "pakuha"):
+            raw_ep = data.get("extra_passenger")
+            if isinstance(raw_ep, bool):
+                is_extra_passenger = raw_ep
+            elif str(raw_ep or "").strip().lower() in ("1", "true", "yes", "on"):
+                is_extra_passenger = True
+            if not is_extra_passenger:
+                try:
+                    if int(data.get("passengers_per_rider") or 1) >= 2:
+                        is_extra_passenger = True
+                except (TypeError, ValueError):
+                    pass
+
+        if is_extra_passenger and "passenger +1" not in item_notes.lower():
+            pax_tag = "[👥 Passenger +1 (2 Passengers · ×2 Fare)]"
+            item_notes = f"{pax_tag} {item_notes}".strip()
+
         fare_amount, estimated_km, breakdown = calculate_fare(
             km=km,
             service_type=service_type,
@@ -1507,6 +1546,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             extra_stores_count=extra_stores_count,
             is_bulky_or_high_value=is_bulky,
             is_hinterland=is_hinterland,
+            extra_passenger=is_extra_passenger,
         )
 
         payment_method = (data.get("payment_method") or "cash").strip().lower()

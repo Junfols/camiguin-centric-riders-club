@@ -3434,6 +3434,62 @@
     return val === "tour_guide" || val === "tour";
   }
 
+  const passengerExtraCard = document.getElementById("passenger-extra-card");
+  const passengerExtraBadge = document.getElementById("passenger-extra-badge");
+  const passengerExtraNotice = document.getElementById("passenger-extra-notice");
+  const paxSoloCard = document.getElementById("pax-solo-card");
+  const paxPlus1Card = document.getElementById("pax-plus1-card");
+  const paxRadios = document.querySelectorAll('input[name="passengers_per_rider"]');
+
+  function isExtraPassengerSelected() {
+    const svc = serviceTypeInput ? String(serviceTypeInput.value || "pahatud").toLowerCase() : "pahatud";
+    if (svc !== "pahatud" && svc !== "pakuha") return false;
+    const checked = document.querySelector('input[name="passengers_per_rider"]:checked');
+    return Boolean(checked && checked.value === "2");
+  }
+
+  function syncPassengerExtraUI() {
+    const isPlus1 = isExtraPassengerSelected();
+    if (paxSoloCard) {
+      paxSoloCard.classList.toggle("active", !isPlus1);
+      paxSoloCard.style.border = !isPlus1 ? "2px solid var(--primary)" : "1.5px solid #cbd5e1";
+      paxSoloCard.style.background = !isPlus1 ? "#fff7ed" : "#f8fafc";
+    }
+    if (paxPlus1Card) {
+      paxPlus1Card.classList.toggle("active", isPlus1);
+      paxPlus1Card.style.border = isPlus1 ? "2px solid #d97706" : "1.5px solid #cbd5e1";
+      paxPlus1Card.style.background = isPlus1 ? "#fffbeb" : "#f8fafc";
+    }
+    if (passengerExtraNotice) {
+      passengerExtraNotice.classList.toggle("hidden", !isPlus1);
+    }
+    if (passengerExtraBadge) {
+      if (isPlus1) {
+        passengerExtraBadge.textContent = "👥 Passenger +1 (×2 Fare)";
+        passengerExtraBadge.style.background = "#fef3c7";
+        passengerExtraBadge.style.color = "#92400e";
+        passengerExtraBadge.style.borderColor = "#f59e0b";
+      } else {
+        passengerExtraBadge.textContent = "1 Passenger (×1 Fare)";
+        passengerExtraBadge.style.background = "#f1f5f9";
+        passengerExtraBadge.style.color = "#475569";
+        passengerExtraBadge.style.borderColor = "#cbd5e1";
+      }
+    }
+    if (!isTourGuideService() && serviceTypeInput && serviceTypeInput.value === "pahatud" && fareHintText) {
+      fareHintText.textContent = isPlus1
+        ? `Passenger +1 Selected (2 Passengers per Rider): Official meter fare (₱${TARIFF.base_fare} base, ₱${TARIFF.per_km_rate}/km) is multiplied by 2 (×2).`
+        : `Official Tariff: 1-${TARIFF.base_km_label} km = ₱${TARIFF.base_fare} base, ₱${TARIFF.per_km_rate} per succeeding km.`;
+    }
+  }
+
+  paxRadios.forEach((radio) => {
+    radio.addEventListener("change", () => {
+      syncPassengerExtraUI();
+      recalculateFare();
+    });
+  });
+
   // Service Type Switcher
   const serviceExtraFields = document.getElementById("service-extra-fields");
   const fareOptionsAccordion = document.getElementById("fare-options-accordion") || document.querySelector(".fare-options-accordion");
@@ -3458,7 +3514,9 @@
     if (serviceTypeInput) serviceTypeInput.value = service;
 
     const isTour = service === "tour_guide";
+    const isPassengerSvc = service === "pahatud" || service === "pakuha";
     if (tourPackageBanner) tourPackageBanner.classList.toggle("hidden", !isTour);
+    if (passengerExtraCard) passengerExtraCard.classList.toggle("hidden", !isPassengerSvc);
 
     if (isTour) {
       if (pickupFieldLabel) pickupFieldLabel.textContent = "PICKUP POINT (HOTEL / RESORT / PORT)";
@@ -3518,7 +3576,7 @@
           fareOptionsAccordion.classList.add("hidden");
           fareOptionsAccordion.open = false;
         }
-        if (fareHintText) fareHintText.textContent = `Official Tariff: 1-${TARIFF.base_km_label} km = ₱${TARIFF.base_fare} base, ₱${TARIFF.per_km_rate} per succeeding km.`;
+        syncPassengerExtraUI();
       } else if (service === "pabili") {
         if (serviceExtraFields) serviceExtraFields.classList.remove("hidden");
         if (fareOptionsAccordion) fareOptionsAccordion.classList.remove("hidden");
@@ -4669,7 +4727,8 @@
     const extraStoresFee = Number(breakdown.extra_stores_fee || 0);
     const bulkyFee = Number(breakdown.bulky_fee || 0);
     const hinterlandFee = Number(breakdown.hinterland_fee || 0);
-    const hasExtras = serviceFee > 0 || queuingFee > 0 || extraStoresFee > 0 || bulkyFee > 0 || hinterlandFee > 0;
+    const isExtraPax = Boolean(breakdown.extra_passenger);
+    const hasExtras = serviceFee > 0 || queuingFee > 0 || extraStoresFee > 0 || bulkyFee > 0 || hinterlandFee > 0 || isExtraPax;
 
     if (!hasExtras) {
       fareBreakdownBadges.innerHTML = "";
@@ -4699,6 +4758,13 @@
         `<span class="fare-pill-item fare-pill-upland">⛰️ +₱${Math.round(hinterlandFee)} <span>${uplandLabel}</span></span>`
       );
     }
+    if (isExtraPax) {
+      const soloVal = Math.round(Number(breakdown.solo_fare || breakdown.meter_fare || TARIFF.base_fare));
+      const totalVal = Math.round(Number(breakdown.total_fare || soloVal * 2));
+      pills.push(
+        `<span class="fare-pill-item" style="background:#fffbeb;border-color:#f59e0b;color:#92400e;">👥 <span>Passenger +1:</span> ×2 Fare (₱${soloVal} × 2 = ₱${totalVal})</span>`
+      );
+    }
 
     fareBreakdownBadges.innerHTML = pills.join("");
     fareBreakdownBadges.classList.remove("hidden");
@@ -4716,6 +4782,7 @@
     const isHinterland = optHinterland ? (optHinterland.checked && optHinterland.dataset.manual === "1") : false;
     const budgetVal = estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0;
     const isBulky = budgetVal >= 2000;
+    const isExtraPax = isExtraPassengerSelected();
     const roadKmToSend = typeof overrideRoadKm === "number" ? overrideRoadKm : currentRoadKm;
 
     // 1-Day Tour Guide Fixed Package: direct ₱1,500 package, no per-KM estimate or meter calculation!
@@ -4752,10 +4819,16 @@
         routeLine = null;
       }
       currentRoadKm = null;
-      lastBaseFare = TARIFF.base_fare;
+      const soloPreview = TARIFF.base_fare;
+      lastBaseFare = isExtraPax ? soloPreview * 2 : soloPreview;
       applyPromoPreviewToFare();
       if (fareKmDisplay) fareKmDisplay.textContent = "~0.0 km (Select Location)";
-      renderFareBreakdownBadges(null, false);
+      renderFareBreakdownBadges(
+        isExtraPax
+          ? { meter_fare: soloPreview, solo_fare: soloPreview, extra_passenger: true, total_fare: lastBaseFare }
+          : null,
+        false
+      );
       if (optHinterland && optHinterland.dataset.autoApplied === "1" && !optHinterland.dataset.manual) {
         optHinterland.checked = false;
         optHinterland.dataset.autoApplied = "";
@@ -4781,6 +4854,8 @@
           extra_stores_count: extraStores,
           is_bulky_or_high_value: isBulky,
           is_hinterland: isHinterland,
+          extra_passenger: isExtraPax,
+          passengers_per_rider: isExtraPax ? 2 : 1,
         }),
       });
       const data = await res.json();
@@ -5047,10 +5122,13 @@
       }
 
       const budgetVal = estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0;
+      const isExtraPax = isExtraPassengerSelected();
       const cleanDropoff = dropoffInput.value.trim() || (isTour ? DEFAULT_TOUR_DROPOFF : "");
       const payload = {
         service_type: serviceTypeInput.value,
         riders_count: ridersCount,
+        extra_passenger: isExtraPax,
+        passengers_per_rider: isExtraPax ? 2 : 1,
         pickup_address: pickupInput.value.trim(),
         pickup_lat: pickupLatInput.value ? parseFloat(pickupLatInput.value) : null,
         pickup_lng: pickupLngInput.value ? parseFloat(pickupLngInput.value) : null,
