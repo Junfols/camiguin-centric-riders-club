@@ -2836,12 +2836,78 @@ body.rider-logged-in .nav-rider-logged-item {
   transform: translateY(0);
 }
 
+/* Open Full-Screen Map CTA Button */
+.btn-open-big-map {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  border: 1.5px solid #334155;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+  text-align: left;
+}
+
+.btn-open-big-map:hover {
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+}
+
+.btn-open-big-map:active {
+  transform: scale(0.99);
+}
+
+.btn-open-big-map-badge {
+  background: #f97316;
+  color: #ffffff;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Mobile inline preview: keep the small preview map 100% clean (no cluttered pills covering Mambajao or +/- zoom!) */
+@media (max-width: 768px) {
+  .booking-map-shell:not(.is-fullscreen) .map-floating-bar {
+    top: auto !important;
+    bottom: 24px !important;
+    right: 10px !important;
+    left: auto !important;
+    justify-content: flex-end;
+  }
+
+  .booking-map-shell:not(.is-fullscreen) .map-floating-bar .map-island-badge,
+  .booking-map-shell:not(.is-fullscreen) .map-floating-bar .map-layer-pill,
+  .booking-map-shell:not(.is-fullscreen) .map-floating-bar .btn-locate-me {
+    display: none !important;
+  }
+}
+
 /* Fullscreen Map Styles */
+body.ccrc-map-window-open {
+  overflow: hidden !important;
+}
+
+body.ccrc-map-window-open .mobile-bottom-nav,
+body.ccrc-map-window-open .bottom-nav {
+  display: none !important;
+}
+
 .map-canvas-container.is-fullscreen {
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
+  height: 100dvh !important;
   z-index: 999999 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -2850,37 +2916,208 @@ body.rider-logged-in .nav-rider-logged-item {
   background: #0f172a;
 }
 
-.map-canvas-container.is-fullscreen #booking-map,
 .map-canvas-container.is-fullscreen #tracking-map,
 .map-canvas-container.is-fullscreen #rider-job-map {
   height: 100vh !important;
+  height: 100dvh !important;
   width: 100vw !important;
   border-radius: 0 !important;
 }
 
+/* Booking Full-Screen Map Window: docked topbar + unobstructed flex map + docked bottom confirmation bar */
+.booking-map-shell.is-fullscreen {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.booking-map-shell.is-fullscreen .map-floating-bar {
+  display: none !important;
+}
+
+.booking-map-shell.is-fullscreen #booking-map {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  width: 100% !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
 .map-fullscreen-topbar {
   display: none;
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  z-index: 1001;
-  background: rgba(15, 23, 42, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  padding: 8px 12px;
-  border-radius: 14px;
-  color: #fff;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  position: relative;
+  z-index: 1005;
+  background: #0f172a;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 10px;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  flex-direction: column;
   gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .map-canvas-container.is-fullscreen .map-fullscreen-topbar {
   display: flex !important;
+}
+
+.map-fs-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-fs-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.map-fs-title {
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+.map-fs-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.map-fs-controls-row .layer-pill-btn {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.map-fs-mode-toggle {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 2px;
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.map-fs-mode-toggle .btn-sm {
+  background: transparent;
+  color: #cbd5e1;
+  border: none;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-fs-mode-toggle .btn-sm.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.map-fullscreen-bottombar {
+  display: none;
+  position: relative;
+  z-index: 1005;
+  background: #ffffff;
+  color: #0f172a;
+  border-top: 1px solid #cbd5e1;
+  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.22);
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.booking-map-shell.is-fullscreen .map-fullscreen-bottombar {
+  display: flex !important;
+}
+
+.map-fs-summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.map-fs-summary-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #334155;
+  min-width: 0;
+}
+
+.map-fs-pin-dot {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+}
+
+.map-fs-addr {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-fs-bottom-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.map-fs-fare-chip {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 82px;
+}
+
+.map-fs-fare-chip strong {
+  font-size: 1.18rem;
+  color: #ea580c;
+  font-weight: 800;
+}
+
+.map-fs-fare-chip small {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.btn-map-fs-confirm {
+  flex: 1;
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 11px 16px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+}
+
+.btn-map-fs-confirm:active {
+  transform: scale(0.98);
+}
+
+.booking-map-shell.is-fullscreen #map-toast-pill {
+  top: auto !important;
+  bottom: 138px !important;
+  height: auto !important;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 7px 14px;
+  font-size: 0.78rem;
+  z-index: 1010 !important;
 }
 
 /* 3D Animated Motorcycle Rider Marker */

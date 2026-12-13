@@ -2283,6 +2283,19 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("Passenger +1 (×2 Fare)", track_html)
         self.assertIn("₱152", track_html)
 
+    def test_fullscreen_map_window_controls_present(self):
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="open-big-map-btn"', home_html)
+        self.assertIn('id="map-fullscreen-bottombar"', home_html)
+        self.assertIn('id="map-fs-confirm-btn"', home_html)
+        self.assertIn('id="map-fs-fare-text"', home_html)
+        self.assertIn('booking-map-shell', home_html)
+
+        js = self.client.get("/static/js/app.js").get_data(as_text=True)
+        self.assertIn("function openMapWindow(", js)
+        self.assertIn("function closeMapWindow(", js)
+        self.assertIn("syncMapFullscreenSummary()", js)
+
 
 if __name__ == "__main__":
     unittest.main()

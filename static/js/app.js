@@ -46,6 +46,16 @@
   const pickupSuggestions = document.getElementById("pickup-suggestions");
   const dropoffSuggestions = document.getElementById("dropoff-suggestions");
   const mapToastPill = document.getElementById("map-toast-pill");
+  let mapToastTimer = null;
+  function showMapToast(msg) {
+    if (!mapToastPill) return;
+    mapToastPill.textContent = String(msg || "");
+    mapToastPill.classList.remove("hidden");
+    if (mapToastTimer) clearTimeout(mapToastTimer);
+    mapToastTimer = setTimeout(() => {
+      mapToastPill.classList.add("hidden");
+    }, 3200);
+  }
   const targetModeButtons = document.querySelectorAll("[data-target-mode]");
   const successModal = document.getElementById("broadcast-success-modal");
   const modalBookingCode = document.getElementById("modal-booking-code");
@@ -3830,19 +3840,11 @@
         e.stopPropagation();
       }
 
-      // 1. Switch mode to dropoff
-      targetModeButtons.forEach((b) =>
-        b.classList.toggle("active", b.getAttribute("data-target-mode") === "dropoff")
-      );
-      currentTargetMode = "dropoff";
+      // 1. Open big Full-Screen Map Window in Drop-off mode
+      openMapWindow("dropoff");
 
       const currentVal = dropoffInput ? dropoffInput.value.trim() : "";
       const found = currentVal ? matchCamiguinPlace(currentVal) : null;
-
-      const mapContainer = document.getElementById("map-canvas-container") || document.getElementById("booking-map");
-      if (mapContainer) {
-        mapContainer.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
 
       // Case A: If existing valid pinned/selected coordinates exist, center directly on them
       if (dropoffLatInput && dropoffLngInput && dropoffLatInput.value && dropoffLngInput.value && parseFloat(dropoffLatInput.value) !== 0) {
@@ -3853,7 +3855,7 @@
             map.invalidateSize();
             map.flyTo([tLat, tLng], 16, { duration: 0.8 });
             if (dropoffMarker) dropoffMarker.openPopup();
-          }, 60);
+          }, 120);
         }
         showMapToast("🏁 Current Drop-off Pin on map");
         return;
@@ -3870,7 +3872,7 @@
           setTimeout(() => {
             map.invalidateSize();
             map.flyTo([found.lat, found.lng], 16, { duration: 0.8 });
-          }, 60);
+          }, 120);
         }
         showMapToast(`🏁 Drop-off pinned at: ${found.name}`);
         updateRouteLine();
@@ -3884,9 +3886,9 @@
         setTimeout(() => {
           map.invalidateSize();
           map.setView([9.24971, 124.71667], 14);
-        }, 60);
+        }, 120);
       }
-      showMapToast("👇 Please tap or click the map to choose your Drop-off!");
+      showMapToast("👇 Tap anywhere on the Camiguin map to pin your Drop-off!");
     };
 
     locateDropoffGpsBtn.addEventListener("click", handleLocateDropoffClick);
@@ -3900,19 +3902,11 @@
         e.stopPropagation();
       }
 
-      // 1. Switch mode to pickup
-      targetModeButtons.forEach((b) =>
-        b.classList.toggle("active", b.getAttribute("data-target-mode") === "pickup")
-      );
-      currentTargetMode = "pickup";
+      // 1. Open big Full-Screen Map Window in Pickup mode
+      openMapWindow("pickup");
 
       const currentVal = pickupInput ? pickupInput.value.trim() : "";
       const found = currentVal ? matchCamiguinPlace(currentVal) : null;
-
-      const mapContainer = document.getElementById("map-canvas-container") || document.getElementById("booking-map");
-      if (mapContainer) {
-        mapContainer.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
 
       // Case A: If existing valid pinned/selected coordinates exist, center directly on them
       if (pickupLatInput && pickupLngInput && pickupLatInput.value && pickupLngInput.value && parseFloat(pickupLatInput.value) !== 0) {
@@ -3923,7 +3917,7 @@
             map.invalidateSize();
             map.flyTo([tLat, tLng], 16, { duration: 0.8 });
             if (pickupMarker) pickupMarker.openPopup();
-          }, 60);
+          }, 120);
         }
         showMapToast("🟢 Current Pickup Pin on map");
         return;
@@ -3940,7 +3934,7 @@
           setTimeout(() => {
             map.invalidateSize();
             map.flyTo([found.lat, found.lng], 16, { duration: 0.8 });
-          }, 60);
+          }, 120);
         }
         showMapToast(`🟢 Pickup pinned at: ${found.name}`);
         updateRouteLine();
@@ -3953,9 +3947,9 @@
         setTimeout(() => {
           map.invalidateSize();
           map.setView([9.24971, 124.71667], 14);
-        }, 60);
+        }, 120);
       }
-      showMapToast("👇 Please tap or click the map to choose your Pickup!");
+      showMapToast("👇 Tap anywhere on the Camiguin map to pin your Pickup!");
     };
 
     pinPickupMapBtn.addEventListener("click", handlePinPickupClick);
@@ -4228,13 +4222,31 @@
       });
     });
 
-    // Fullscreen Toggle Buttons (.btn-fullscreen-toggle)
+    // Fullscreen Toggle Buttons (.btn-fullscreen-toggle) & Open Big Map CTA (#open-big-map-btn)
     document.querySelectorAll(".btn-fullscreen-toggle").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         toggleMapFullscreen();
       });
     });
+
+    const openBigMapBtn = document.getElementById("open-big-map-btn");
+    if (openBigMapBtn) {
+      openBigMapBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openMapWindow();
+      });
+    }
+
+    const mapFsConfirmBtn = document.getElementById("map-fs-confirm-btn");
+    if (mapFsConfirmBtn) {
+      mapFsConfirmBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMapWindow({ scrollToForm: true });
+      });
+    }
 
     // Fullscreen Mode Buttons (Pickup/Dropoff toggle inside fullscreen topbar)
     document.querySelectorAll(".fs-mode-btn").forEach((btn) => {
@@ -4248,13 +4260,20 @@
       });
     });
 
-    // Close fullscreen on ESC key
+    // Close fullscreen on ESC key or Android hardware/gesture Back button
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         const container = document.getElementById("map-canvas-container");
         if (container && container.classList.contains("is-fullscreen")) {
-          toggleMapFullscreen();
+          closeMapWindow();
         }
+      }
+    });
+
+    window.addEventListener("popstate", () => {
+      const container = document.getElementById("map-canvas-container");
+      if (container && container.classList.contains("is-fullscreen")) {
+        closeMapWindow({ fromPopstate: true });
       }
     });
 
@@ -4288,10 +4307,14 @@
         if (!dropoffLatInput.value) {
           document.querySelectorAll("[data-target-mode]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-target-mode") === "dropoff"));
           currentTargetMode = "dropoff";
+          showMapToast("🟢 Pickup pinned! Now tap to pin Drop-off.");
+        } else {
+          showMapToast("🟢 Pickup updated!");
         }
       } else {
         const label = nearestName ? `${nearestName} (📍 Pinned)` : `Pinned Dropoff (${lat}, ${lng})`;
         setDropoffPoint(lat, lng, label);
+        showMapToast("🏁 Drop-off pinned! Tap Confirm Pin & Done when ready.");
       }
     });
   }
@@ -4351,17 +4374,97 @@
     );
   }
 
+  let mapHistoryPushed = false;
+
+  function syncMapFullscreenSummary() {
+    const fsPickup = document.getElementById("map-fs-pickup-text");
+    const fsDropoff = document.getElementById("map-fs-dropoff-text");
+    const fsFare = document.getElementById("map-fs-fare-text");
+    const fsKm = document.getElementById("map-fs-km-text");
+    if (fsPickup) {
+      const pVal = pickupInput ? pickupInput.value.trim() : "";
+      fsPickup.textContent = pVal || "Tap map to pin Pickup...";
+    }
+    if (fsDropoff) {
+      const dVal = dropoffInput ? dropoffInput.value.trim() : "";
+      fsDropoff.textContent = dVal || "Tap map to pin Drop-off...";
+    }
+    if (fsFare && fareDisplay) {
+      fsFare.textContent = `₱${fareDisplay.textContent.trim()}`;
+    }
+    if (fsKm && fareKmDisplay) {
+      fsKm.textContent = fareKmDisplay.textContent.trim();
+    }
+  }
+
+  function openMapWindow(targetMode) {
+    const container = document.getElementById("map-canvas-container");
+    if (!container) return;
+
+    if (targetMode === "pickup" || targetMode === "dropoff") {
+      currentTargetMode = targetMode;
+      document.querySelectorAll("[data-target-mode]").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-target-mode") === targetMode);
+      });
+    }
+
+    const wasOpen = container.classList.contains("is-fullscreen");
+    container.classList.add("is-fullscreen");
+    document.body.classList.add("ccrc-map-window-open");
+    document.body.style.overflow = "hidden";
+    syncMapFullscreenSummary();
+
+    if (!wasOpen) {
+      try {
+        window.history.pushState({ ccrcMapWindow: true }, "");
+        mapHistoryPushed = true;
+      } catch (_) {
+        mapHistoryPushed = false;
+      }
+    }
+
+    setTimeout(() => { if (map) map.invalidateSize(); }, 80);
+    setTimeout(() => { if (map) map.invalidateSize(); }, 300);
+  }
+
+  function closeMapWindow(opts) {
+    const options = opts || {};
+    const container = document.getElementById("map-canvas-container");
+    if (!container || !container.classList.contains("is-fullscreen")) return;
+
+    container.classList.remove("is-fullscreen");
+    document.body.classList.remove("ccrc-map-window-open");
+    document.body.style.overflow = "";
+
+    if (mapHistoryPushed && !options.fromPopstate) {
+      mapHistoryPushed = false;
+      try {
+        window.history.back();
+      } catch (_) {}
+    } else {
+      mapHistoryPushed = false;
+    }
+
+    setTimeout(() => { if (map) map.invalidateSize(); }, 180);
+
+    if (options.scrollToForm) {
+      const formTarget = document.querySelector(".route-box-card") || document.getElementById("booking-request-form");
+      if (formTarget) {
+        setTimeout(() => {
+          formTarget.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+      }
+    }
+  }
+
   function toggleMapFullscreen() {
     const container = document.getElementById("map-canvas-container");
     if (!container) return;
-    const isFs = container.classList.toggle("is-fullscreen");
-    document.body.style.overflow = isFs ? "hidden" : "";
-    document.querySelectorAll(".btn-fullscreen-toggle").forEach((b) => {
-      b.innerHTML = isFs ? "<span>✕</span> Close" : "<span>⛶</span> Expand";
-    });
-    setTimeout(() => {
-      if (map) map.invalidateSize();
-    }, 200);
+    if (container.classList.contains("is-fullscreen")) {
+      closeMapWindow();
+    } else {
+      openMapWindow();
+    }
   }
 
   function setPickupPoint(lat, lng, label) {
@@ -4402,6 +4505,7 @@
       pickupMarker.bindPopup(`<strong>🟢 Pickup:</strong><br>${escapeHtml(label)}`);
     }
 
+    syncMapFullscreenSummary();
     updateRouteLine();
   }
 
@@ -4443,6 +4547,7 @@
       dropoffMarker.bindPopup(`<strong>🏁 Drop-off:</strong><br>${escapeHtml(label)}`);
     }
 
+    syncMapFullscreenSummary();
     updateRouteLine();
   }
 
@@ -4677,6 +4782,7 @@
       if (discountRow) discountRow.classList.add("hidden");
       if (discountVal) discountVal.textContent = "-₱0";
       if (fareDisplay) fareDisplay.textContent = fmtDisplay(baseFare);
+      syncMapFullscreenSummary();
       return;
     }
 
@@ -4690,6 +4796,7 @@
         promoFeedback.style.color = "#dc2626";
         promoFeedback.classList.remove("hidden");
       }
+      syncMapFullscreenSummary();
       return;
     }
 
@@ -4705,6 +4812,7 @@
       promoFeedback.style.color = "#16a34a";
       promoFeedback.classList.remove("hidden");
     }
+    syncMapFullscreenSummary();
   }
 
   let fareReqSeq = 0;
@@ -4801,6 +4909,7 @@
       applyPromoPreviewToFare();
       if (fareKmDisplay) fareKmDisplay.textContent = "🏝️ 1 Full Day";
       if (fareDistanceSub) fareDistanceSub.textContent = "Fixed Package (No Meter)";
+      syncMapFullscreenSummary();
       renderFareBreakdownBadges({ fixed_package: true, package_fare: tourRate, total_fare: tourRate }, false);
       if (optHinterland) {
         optHinterland.checked = false;
@@ -4823,6 +4932,7 @@
       lastBaseFare = isExtraPax ? soloPreview * 2 : soloPreview;
       applyPromoPreviewToFare();
       if (fareKmDisplay) fareKmDisplay.textContent = "~0.0 km (Select Location)";
+      syncMapFullscreenSummary();
       renderFareBreakdownBadges(
         isExtraPax
           ? { meter_fare: soloPreview, solo_fare: soloPreview, extra_passenger: true, total_fare: lastBaseFare }
@@ -4864,6 +4974,7 @@
         lastBaseFare = Math.round(Number(data.fare_amount));
         applyPromoPreviewToFare();
         if (fareKmDisplay) fareKmDisplay.textContent = `~${data.estimated_km} km (Road Distance)`;
+        syncMapFullscreenSummary();
 
         renderFareBreakdownBadges(data.breakdown, Boolean(data.auto_hinterland));
         if (optHinterland) {
