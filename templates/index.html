@@ -583,27 +583,34 @@
         </div>
       </div>
 
-      <div class="map-canvas-container" id="map-canvas-container" style="position:relative;">
-        <!-- Fullscreen Topbar (Visible only when fullscreen) -->
+      <button type="button" id="open-big-map-btn" class="btn-open-big-map" title="Open big full-screen Camiguin map window">
+        <span>🗺️ Open Full-Screen Map Window (Dako &amp; Klaro)</span>
+        <span class="btn-open-big-map-badge">⛶ Open</span>
+      </button>
+
+      <div class="map-canvas-container booking-map-shell" id="map-canvas-container" style="position:relative;">
+        <!-- Dedicated Full-Screen Map Window Topbar (Docked above map, zero overlap) -->
         <div class="map-fullscreen-topbar">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="font-weight:700;font-size:0.92rem;">🗺️ Camiguin Live Island Map</span>
-            <div class="map-mode-toggle" style="margin:0;">
-              <button type="button" class="btn-sm active fs-mode-btn" data-target-mode="pickup">🟢 Set Pickup</button>
-              <button type="button" class="btn-sm fs-mode-btn" data-target-mode="dropoff">🏁 Set Dropoff</button>
+          <div class="map-fs-head-row">
+            <span class="map-fs-title">🗺️ Camiguin Live Map</span>
+            <div class="map-fs-head-actions">
+              <button type="button" class="btn-locate-me map-float-btn" style="background:#0284c7;border-color:#0284c7;padding:5px 10px;font-size:0.75rem;">🎯 GPS</button>
+              <button type="button" id="map-fs-close-btn" class="btn-fullscreen-toggle map-float-btn" style="background:#ef4444;border-color:#ef4444;padding:5px 12px;font-size:0.75rem;">✕ Close</button>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="map-fs-controls-row">
+            <div class="map-mode-toggle map-fs-mode-toggle" style="margin:0;">
+              <button type="button" class="btn-sm active fs-mode-btn" data-target-mode="pickup">🟢 Pickup</button>
+              <button type="button" class="btn-sm fs-mode-btn" data-target-mode="dropoff">🏁 Dropoff</button>
+            </div>
             <div class="map-layer-pill">
-              <button type="button" class="layer-pill-btn active" data-layer-target="street">🗺️ Kalsada</button>
+              <button type="button" class="layer-pill-btn active" data-layer-target="street">🗺️ Street</button>
               <button type="button" class="layer-pill-btn" data-layer-target="satellite">🛰️ Satellite</button>
             </div>
-            <button type="button" class="btn-locate-me map-float-btn" style="background:#0284c7;border-color:#0284c7;">🎯 Akong GPS</button>
-            <button type="button" class="btn-fullscreen-toggle map-float-btn" style="background:#ef4444;border-color:#ef4444;">✕ Close</button>
           </div>
         </div>
 
-        <!-- Floating Quick Controls (Top-Right on map) -->
+        <!-- Floating Quick Controls (Inline preview only; hidden in full-screen window) -->
         <div class="map-floating-bar">
           <span class="map-island-badge" title="Exclusive routes within Camiguin Island only">🏝️ Camiguin Island</span>
           <div class="map-layer-pill">
@@ -613,13 +620,36 @@
           <button type="button" class="map-float-btn btn-locate-me" title="Use your current GPS location">
             <span>🎯</span> My Location
           </button>
-          <button type="button" class="map-float-btn btn-fullscreen-toggle" title="Expand map for mobile">
-            <span>⛶</span> Expand
+          <button type="button" class="map-float-btn btn-fullscreen-toggle" title="Open Full-Screen Map Window">
+            <span>⛶</span> Full Screen
           </button>
         </div>
 
         <div id="booking-map" class="booking-map-clean" style="height: 520px; width: 100%; border-radius: 16px; z-index: 1;"></div>
         <div id="map-toast-pill" class="map-toast-pill hidden"></div>
+
+        <!-- Dedicated Full-Screen Map Window Bottom Confirmation Bar -->
+        <div class="map-fullscreen-bottombar" id="map-fullscreen-bottombar">
+          <div class="map-fs-summary-rows">
+            <div class="map-fs-summary-line">
+              <span class="map-fs-pin-dot">🟢</span>
+              <span id="map-fs-pickup-text" class="map-fs-addr">Tap map to pin Pickup...</span>
+            </div>
+            <div class="map-fs-summary-line">
+              <span class="map-fs-pin-dot">🏁</span>
+              <span id="map-fs-dropoff-text" class="map-fs-addr">Tap map to pin Drop-off...</span>
+            </div>
+          </div>
+          <div class="map-fs-bottom-actions">
+            <div class="map-fs-fare-chip">
+              <strong id="map-fs-fare-text">₱{{ tariff.base_fare if tariff else 40 }}</strong>
+              <small id="map-fs-km-text">~0.0 km</small>
+            </div>
+            <button type="button" id="map-fs-confirm-btn" class="btn-map-fs-confirm">
+              ✓ Confirm Pin &amp; Done
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="map-legend-clean">
@@ -882,5 +912,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=38"></script>
+<script src="/static/js/app.js?v=39"></script>
 {% endblock %}
