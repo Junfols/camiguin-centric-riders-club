@@ -2193,11 +2193,11 @@ html, body {
   }
 }
 
-/* Mobile-friendly 5th Tour Guide tab (spans cleanly across full width below 2x2 grid) */
+/* Mobile-friendly 5th Tour Guide tab (neutral until selected so Passenger clearly stands out as default) */
 .service-tab-btn.service-tab-tour {
   grid-column: 1 / -1;
-  background: linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%);
-  border-color: #5eead4;
+  background: #f8fafc;
+  border-color: #e2e8f0;
   flex-direction: row;
   justify-content: center;
   align-items: center;
@@ -2211,6 +2211,11 @@ html, body {
 }
 
 .service-tab-btn.service-tab-tour .service-tag {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.service-tab-btn.service-tab-tour.active .service-tag {
   color: #0f766e;
   font-weight: 700;
 }
