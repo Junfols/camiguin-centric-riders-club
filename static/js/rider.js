@@ -1025,7 +1025,11 @@
     if (activeJobBox) activeJobBox.classList.remove("hidden");
     if (activeJobCode) activeJobCode.textContent = job.booking_code;
     const isTourActive = ["tour_guide", "tour"].includes(String(job.service_type || "").toLowerCase());
-    if (activeJobTitle) activeJobTitle.textContent = `${isTourActive ? "🏝️ 1-DAY TOUR GUIDE" : job.service_type.toUpperCase()} • ${job.dropoff_address}`;
+    const isExtraPaxActive = String(job.item_notes || "").toLowerCase().includes("passenger +1");
+    if (activeJobTitle) {
+      const prefix = isTourActive ? "🏝️ 1-DAY TOUR GUIDE" : (isExtraPaxActive ? "👥 PASSENGER +1 (×2)" : job.service_type.toUpperCase());
+      activeJobTitle.textContent = `${prefix} • ${job.dropoff_address}`;
+    }
     updateRiderFareLabel(job);
     if (activeJobPickup) activeJobPickup.textContent = job.pickup_address;
     if (activeJobDropoff) activeJobDropoff.textContent = job.dropoff_address;
@@ -1663,10 +1667,11 @@
         const firstJob = jobs[0];
         if (firstJob && window.ccrcNotify) {
           const isFirstTour = ["tour_guide", "tour"].includes(String(firstJob.service_type || "").toLowerCase());
-          const svc = isFirstTour ? "1-DAY TOUR GUIDE" : (firstJob.service_type || "Ride").toUpperCase();
+          const isFirstExtraPax = String(firstJob.item_notes || "").toLowerCase().includes("passenger +1");
+          const svc = isFirstTour ? "1-DAY TOUR GUIDE" : (isFirstExtraPax ? "PASSENGER +1 (×2)" : (firstJob.service_type || "Ride").toUpperCase());
           const fare = Math.round(Number(firstJob.fare_amount) || 0);
           window.ccrcNotify(
-            `${isFirstTour ? "🏝️" : "🛵"} New CCRC ${svc} Request (₱${fare.toLocaleString()})!`,
+            `${isFirstTour ? "🏝️" : (isFirstExtraPax ? "👥" : "🛵")} New CCRC ${svc} Request (₱${fare.toLocaleString()})!`,
             `From: ${firstJob.pickup_address} → To: ${firstJob.dropoff_address}`,
             { tag: `ccrc-new-job-${firstJob.id}`, url: "/rider" }
           );
@@ -1692,11 +1697,18 @@
             const gAssigned = Number(j.group_assigned_count || 0);
             const isGroup = gSize > 1;
             const isTourJob = ["tour_guide", "tour"].includes(String(j.service_type || "").toLowerCase());
-            const jobSvcLabel = isTourJob ? "🏝️ 1-DAY TOUR GUIDE" : j.service_type.toUpperCase();
+            const isExtraPaxJob = !isTourJob && String(j.item_notes || "").toLowerCase().includes("passenger +1");
+            const jobSvcLabel = isTourJob ? "🏝️ 1-DAY TOUR GUIDE" : (isExtraPaxJob ? "👥 PASSENGER +1" : j.service_type.toUpperCase());
             const tourBanner = isTourJob
               ? `<div style="background:linear-gradient(135deg,#ecfeff 0%,#f0fdf4 100%);border:1.5px solid #0d9488;color:#0f766e;padding:6px 10px;border-radius:8px;font-size:0.79rem;font-weight:700;margin:6px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span>🏝️ 1-Day Tour Guide Fixed Package</span>
                   <span style="background:#0f766e;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.72rem;">₱${Math.round(j.fare_amount).toLocaleString()} Fixed / Day</span>
+                </div>`
+              : "";
+            const extraPaxBanner = isExtraPaxJob
+              ? `<div style="background:#fffbeb;border:1.5px solid #f59e0b;color:#92400e;padding:6px 10px;border-radius:8px;font-size:0.79rem;font-weight:700;margin:6px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span>⚠️ 👥 Passenger +1 (2 Passengers)</span>
+                  <span style="background:#d97706;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.72rem;">×2 Fare Applied</span>
                 </div>`
               : "";
             const groupBanner = isGroup
@@ -1709,12 +1721,13 @@
               ? `<button type="button" class="btn btn-sm" disabled style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;cursor:default;">✓ Already Joined Group</button>`
               : `<button type="button" class="btn btn-primary btn-sm accept-job-btn" data-id="${j.id}">${isGroup ? (isTourJob ? "Accept Tour Guide Slot 🏝️" : "Accept Group Slot 🛵") : (isTourJob ? "Accept 1-Day Tour Guide 🏝️" : "Accept This Booking 🛵")}</button>`;
             return `
-            <div class="job-card" data-job-id="${j.id}" ${isTourJob ? 'style="border-color:#0d9488;"' : ""}>
+            <div class="job-card" data-job-id="${j.id}" ${isTourJob ? 'style="border-color:#0d9488;"' : (isExtraPaxJob ? 'style="border-color:#f59e0b;"' : "")}>
               <div class="job-card-top">
-                <span class="badge badge-accent" ${isTourJob ? 'style="background:#0f766e;color:#ffffff;"' : ""}>${escapeHtml(jobSvcLabel)}</span>
-                <span class="job-fare-tag">₱${Math.round(j.fare_amount).toLocaleString()}${isTourJob ? " <small style='font-size:0.7rem;font-weight:700;color:#0f766e;'>/ 1-day fixed</small>" : (isGroup ? " <small style='font-size:0.7rem;font-weight:600;'>/ rider</small>" : "")}</span>
+                <span class="badge badge-accent" ${isTourJob ? 'style="background:#0f766e;color:#ffffff;"' : (isExtraPaxJob ? 'style="background:#d97706;color:#ffffff;"' : "")}>${escapeHtml(jobSvcLabel)}</span>
+                <span class="job-fare-tag">₱${Math.round(j.fare_amount).toLocaleString()}${isTourJob ? " <small style='font-size:0.7rem;font-weight:700;color:#0f766e;'>/ 1-day fixed</small>" : (isExtraPaxJob ? " <small style='font-size:0.7rem;font-weight:700;color:#b45309;'>(×2 fare)</small>" : (isGroup ? " <small style='font-size:0.7rem;font-weight:600;'>/ rider</small>" : ""))}</span>
               </div>
               ${tourBanner}
+              ${extraPaxBanner}
               ${groupBanner}
               <div class="job-route-preview">
                 <div>🟢 <strong>From:</strong> ${escapeHtml(j.pickup_address)}</div>

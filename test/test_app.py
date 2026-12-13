@@ -2201,6 +2201,88 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         pkg_api = self.client.get("/api/tour-packages").get_json()["packages"]
         self.assertTrue(all(p["rate"] == 1800 for p in pkg_api))
 
+    def test_extra_passenger_plus_one_doubles_fare_end_to_end(self):
+        from db import calculate_fare
+
+        # 1. Pure fare calculation: 2km base ₱40 -> ₱80; 4km ₱76 -> ₱152; upland 4km ₱106 -> ₱212
+        solo_2km, _, bd_solo = calculate_fare(2.0, "pahatud", {}, extra_passenger=False)
+        plus1_2km, _, bd_plus1 = calculate_fare(2.0, "pahatud", {}, extra_passenger=True)
+        self.assertEqual(solo_2km, 40.0)
+        self.assertEqual(plus1_2km, 80.0)
+        self.assertTrue(bd_plus1["extra_passenger"])
+        self.assertEqual(bd_plus1["fare_multiplier"], 2)
+        self.assertEqual(bd_plus1["solo_fare"], 40.0)
+
+        plus1_4km, _, _ = calculate_fare(4.0, "pahatud", {}, extra_passenger=True)
+        self.assertEqual(plus1_4km, 152.0)  # (40 + 2*18) * 2
+
+        plus1_upland, _, _ = calculate_fare(4.0, "pahatud", {}, is_hinterland=True, extra_passenger=True)
+        self.assertEqual(plus1_upland, 212.0)  # (76 + 30) * 2
+
+        # Non-passenger services MUST NOT double even if extra_passenger=True is passed
+        pasugo_fare, _, bd_pasugo = calculate_fare(2.0, "pasugo", {}, extra_passenger=True)
+        self.assertEqual(pasugo_fare, 60.0)  # 40 + 20 pasugo, NOT 120
+        self.assertFalse(bd_pasugo["extra_passenger"])
+
+        tour_fare, _, bd_tour = calculate_fare(0.0, "tour_guide", {"tour_guide_day_rate": "1500"}, extra_passenger=True)
+        self.assertEqual(tour_fare, 1500.0)
+        self.assertFalse(bd_tour["extra_passenger"])
+
+        # 2. /api/fare-estimate doubles fare when extra_passenger=True for pahatud
+        est_solo = self.client.post(
+            "/api/fare-estimate",
+            json={
+                "pickup_lat": 9.25405, "pickup_lng": 124.71636,
+                "dropoff_lat": 9.23802, "dropoff_lng": 124.73950,
+                "road_km": 4.0, "service_type": "pahatud", "extra_passenger": False,
+            },
+        ).get_json()
+        est_plus1 = self.client.post(
+            "/api/fare-estimate",
+            json={
+                "pickup_lat": 9.25405, "pickup_lng": 124.71636,
+                "dropoff_lat": 9.23802, "dropoff_lng": 124.73950,
+                "road_km": 4.0, "service_type": "pahatud", "extra_passenger": True,
+            },
+        ).get_json()
+        self.assertEqual(est_solo["fare_amount"], 76.0)
+        self.assertEqual(est_plus1["fare_amount"], 152.0)
+        self.assertTrue(est_plus1["extra_passenger"])
+        self.assertEqual(est_plus1["passengers_per_rider"], 2)
+
+        # 3. Customer home page exposes the Passenger +1 selector
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="passenger-extra-card"', home_html)
+        self.assertIn('id="pax-plus1-radio"', home_html)
+        self.assertIn("Passenger +1", home_html)
+        self.assertIn("×2 Fare", home_html)
+
+        # 4. Creating a Passenger +1 booking doubles fare & tags item_notes for riders and tracker
+        bk_resp = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "extra_passenger": True,
+                "passengers_per_rider": 2,
+                "customer_name": "Juan & Maria",
+                "customer_phone": "09185552200",
+                "pickup_address": "Mambajao Public Market",
+                "dropoff_address": "Balbagon Port",
+                "pickup_lat": 9.25310, "pickup_lng": 124.71660,
+                "dropoff_lat": 9.24390, "dropoff_lng": 124.73794,
+                "road_km": 4.0,
+            },
+        )
+        self.assertEqual(bk_resp.status_code, 201)
+        bk = bk_resp.get_json()["booking"]
+        self.assertEqual(bk["fare_amount"], 152.0)
+        self.assertIn("[👥 Passenger +1 (2 Passengers · ×2 Fare)]", bk["item_notes"])
+
+        # 5. Track page renders the Passenger +1 (×2 Fare) badge in header & receipt
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn("Passenger +1 (×2 Fare)", track_html)
+        self.assertIn("₱152", track_html)
+
 
 if __name__ == "__main__":
     unittest.main()

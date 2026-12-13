@@ -3866,6 +3866,7 @@ def calculate_fare(
     extra_stores_count: int = 0,
     is_bulky_or_high_value: bool = False,
     is_hinterland: bool = False,
+    extra_passenger: bool = False,
 ) -> tuple[float, float, dict[str, Any]]:
     """
     Calculate fare based on the Official Camiguin CRC Fare Matrix:
@@ -3877,6 +3878,7 @@ def calculate_fare(
     - Extra store stops: +₱20.00 per additional store
     - Bulky orders / Shopping orders >= ₱2,000: +₱20.00
     - Hinterland / Mountain route (Soro-soro, Utopia, Highland, Ardent, Katibawasan, Binunsaran, Tagdo, Timogsay, Upper Cogon, Quiboro, Sa-ay, Tuasan, Binangawan, Itum, etc.): +₱30.00
+    - Passenger +1 (2 passengers on 1 motorbike, pahatud/pakuha only): ×2 standard passenger fare
     """
     def _num(key: str, default: float) -> float:
         val = settings.get(key)
@@ -3900,6 +3902,10 @@ def calculate_fare(
             "extra_stores_fee": 0.0,
             "bulky_fee": 0.0,
             "hinterland_fee": 0.0,
+            "extra_passenger": False,
+            "passengers_per_rider": 1,
+            "fare_multiplier": 1,
+            "extra_passenger_fee": 0.0,
             "total_fare": tour_rate,
             "clean_km": 0.0,
         }
@@ -3939,7 +3945,12 @@ def calculate_fare(
     hinterland_fee = _num("hinterland_fee", 30.0) if is_hinterland else 0.0
 
     total_computed = meter_fare + service_add + queuing_fee + extra_stores_fee + bulky_fee + hinterland_fee
-    final_fare = max(min_fare, round(total_computed, 0))
+    solo_fare = max(min_fare, round(total_computed, 0))
+
+    # 7. Passenger +1 (2 passengers on 1 motorbike): ×2 fare (Passenger rides only)
+    apply_extra_pax = bool(extra_passenger) and st in ("pahatud", "pakuha")
+    final_fare = round(solo_fare * 2.0, 0) if apply_extra_pax else solo_fare
+    extra_passenger_fee = round(final_fare - solo_fare, 2) if apply_extra_pax else 0.0
 
     breakdown = {
         "meter_fare": round(meter_fare, 2),
@@ -3948,6 +3959,11 @@ def calculate_fare(
         "extra_stores_fee": round(extra_stores_fee, 2),
         "bulky_fee": round(bulky_fee, 2),
         "hinterland_fee": round(hinterland_fee, 2),
+        "solo_fare": solo_fare,
+        "extra_passenger": apply_extra_pax,
+        "passengers_per_rider": 2 if apply_extra_pax else 1,
+        "fare_multiplier": 2 if apply_extra_pax else 1,
+        "extra_passenger_fee": extra_passenger_fee,
         "total_fare": final_fare,
         "clean_km": clean_km,
     }

@@ -38,6 +38,9 @@
         Package Rate: <strong>₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; <strong>🏝️ Fixed 1-Day Package</strong>
       {% else %}
         Fare: <strong>₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; Distance: <strong>{{ booking.estimated_km }} km</strong>
+        {% if booking.item_notes and 'passenger +1' in booking.item_notes|lower %}
+          &bull; <span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700;padding:2px 8px;border-radius:999px;font-size:0.75rem;">👥 Passenger +1 (×2 Fare)</span>
+        {% endif %}
       {% endif %}
       {% if booking.estimated_budget and booking.estimated_budget > 0 %}
         &bull; Shopping Budget: <strong>₱{{ '{:,.0f}'.format(booking.estimated_budget) }}</strong>
@@ -332,6 +335,9 @@
           <div style="display:flex;justify-content:space-between;"><span>Package:</span><span>🏝️ 1 Full Day (Fixed Rate)</span></div>
           {% else %}
           <div style="display:flex;justify-content:space-between;"><span>Distance:</span><span>{{ booking.estimated_km }} km</span></div>
+          {% if booking.item_notes and 'passenger +1' in booking.item_notes|lower %}
+          <div style="display:flex;justify-content:space-between;color:#92400e;font-weight:700;"><span>Passengers:</span><span>👥 Passenger +1 (×2 Fare)</span></div>
+          {% endif %}
           {% endif %}
           <div style="display:flex;justify-content:space-between;"><span>Payment:</span><span style="text-transform:uppercase;">{{ booking.payment_method or 'CASH' }}</span></div>
           {% if booking.promo_code %}

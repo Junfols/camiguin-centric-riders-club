@@ -310,6 +310,33 @@
           </div>
         </div>
 
+        <!-- Passenger Count per Motorbike (1 Passenger Solo vs Passenger +1 = ×2 Fare) -->
+        <div class="booking-option-card" id="passenger-extra-card" style="margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div class="section-badge-title">👥 Passengers per Rider</div>
+            <span id="passenger-extra-badge" class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-size:0.74rem;font-weight:700;">1 Passenger (×1 Fare)</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
+            <label id="pax-solo-card" class="pax-radio-card active" style="padding:10px 12px;border:2px solid var(--primary);border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px;background:#fff7ed;">
+              <input type="radio" id="pax-solo-radio" name="passengers_per_rider" value="1" checked style="accent-color:var(--primary);">
+              <div>
+                <strong style="display:block;font-size:0.9rem;color:#0f172a;">👤 1 Passenger</strong>
+                <small class="text-muted" style="font-size:0.74rem;">Solo · Standard Fare</small>
+              </div>
+            </label>
+            <label id="pax-plus1-card" class="pax-radio-card" style="padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px;background:#f8fafc;">
+              <input type="radio" id="pax-plus1-radio" name="passengers_per_rider" value="2" style="accent-color:#d97706;">
+              <div>
+                <strong style="display:block;font-size:0.9rem;color:#0f172a;">👥 Passenger +1</strong>
+                <small style="font-size:0.74rem;font-weight:700;color:#b45309;">2 Passengers · ×2 Fare</small>
+              </div>
+            </label>
+          </div>
+          <div id="passenger-extra-notice" class="hidden" style="margin-top:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:9px;padding:8px 10px;font-size:0.77rem;line-height:1.4;">
+            ⚠️ <strong>Passenger +1 (×2 Fare):</strong> Duha ka pasahero sa usa ka motor — awtomatiko nga <strong>×2 ang plitehan</strong>. Subject sa pag-uyon sa rider, helmet availability, ug safety guidelines.
+          </div>
+        </div>
+
         <!-- Errand & Package Details (Dynamic for Pabili/Pasugo/Tour Guide) -->
         <div id="service-extra-fields" class="service-extra-fields-clean hidden">
           <div class="section-badge-title" id="extra-fields-title">📦 Package / Errand Details</div>
@@ -694,6 +721,7 @@
           <li><strong>Additional Store Stops:</strong> +₱{{ tariff.extra_store_fee if tariff else 20 }} per extra store</li>
           <li><strong>Bulky Orders (&gt;=₱2,000):</strong> +₱{{ tariff.bulky_fee if tariff else 20 }}</li>
           <li><strong>Hinterland / Mountain Route:</strong> +₱{{ tariff.hinterland_fee if tariff else 30 }} auto-added for steep climbs (Soro-soro, Utopia, Highland, Ardent, Katibawasan, Binunsaran, Tagdo, Timogsay, Upper Cogon, etc.)</li>
+          <li><strong>👥 Passenger +1 (2 Passengers on 1 Rider):</strong> &times;2 of standard passenger fare (Subject to rider approval &amp; helmet safety)</li>
         </ul>
       </div>
     </div>
@@ -854,5 +882,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=37"></script>
+<script src="/static/js/app.js?v=38"></script>
 {% endblock %}
