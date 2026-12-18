@@ -2426,6 +2426,433 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("window.history.replaceState({}, \"\", window.location.pathname);", js)
         self.assertIn('window.addEventListener("pageshow"', js)
 
+    def test_security_blocks_rider_session_hijack_and_co_riders_leak(self):
+        r_id = self._create_active_rider(name="Target Rider", phone="09178880001")
+        stranger = self.app.test_client()
+
+        # Public co-riders endpoint must require rider auth
+        unauth_co = stranger.get("/api/rider/co-riders")
+        self.assertEqual(unauth_co.status_code, 401)
+
+        # Providing rider_id + rider_phone must NOT recover or hijack a rider session
+        hijack_txns = stranger.get(f"/api/rider/transactions?rider_id={r_id}&rider_phone=09178880001")
+        self.assertEqual(hijack_txns.status_code, 400)
+        hijack_status = stranger.post(
+            "/api/rider/status",
+            json={"rider_id": r_id, "rider_phone": "09178880001", "is_online": False},
+        )
+        self.assertEqual(hijack_status.status_code, 401)
+
+        # Authenticated rider goes online and receives co-riders list without license_no exposed
+        self._as_rider(r_id)
+        self.assertEqual(self.client.post("/api/rider/status", json={"is_online": True}).status_code, 200)
+        auth_co = self.client.get("/api/rider/co-riders")
+        self.assertEqual(auth_co.status_code, 200)
+        co_list = auth_co.get_json()["co_riders"]
+        self.assertGreaterEqual(len(co_list), 1)
+        self.assertNotIn("license_no", co_list[0])
+
+    def test_security_blocks_customer_account_takeover_and_blank_email_reset(self):
+        # 1. Existing registered customer cannot be overwritten by re-registering same phone
+        c1 = self.app.test_client()
+        r1 = c1.post(
+            "/api/customer/register",
+            json={
+                "name": "Victim",
+                "phone": "09171239991",
+                "email": "victim9991@example.com",
+                "password": "VictimPassword1",
+                "barangay": "Poblacion",
+            },
+        )
+        self.assertEqual(r1.status_code, 200)
+
+        attacker = self.app.test_client()
+        overwrite = attacker.post(
+            "/api/customer/register",
+            json={
+                "name": "Attacker",
+                "phone": "09171239991",
+                "email": "attacker9991@example.com",
+                "password": "AttackerPassword1",
+            },
+        )
+        self.assertEqual(overwrite.status_code, 409)
+        self.assertEqual(
+            attacker.post("/api/customer/login", json={"phone": "09171239991", "password": "AttackerPassword1"}).status_code,
+            401,
+        )
+        self.assertEqual(
+            c1.post("/api/customer/login", json={"phone": "09171239991", "password": "VictimPassword1"}).status_code,
+            200,
+        )
+
+        # 2. Inline registration during booking cannot overwrite existing account with wrong password
+        inline_hijack = attacker.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Attacker",
+                "customer_phone": "09171239991",
+                "customer_password": "WrongInlinePassword",
+                "pickup_address": "Poblacion, Mambajao",
+                "dropoff_address": "Yumbing, Mambajao",
+            },
+        )
+        self.assertEqual(inline_hijack.status_code, 401)
+
+        # 3. Inline-registered account with blank email cannot be reset via arbitrary @ email
+        c2 = self.app.test_client()
+        r_inline = c2.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Inline User",
+                "customer_phone": "09171239992",
+                "customer_password": "OriginalPassword1",
+                "pickup_address": "Poblacion, Mambajao",
+                "dropoff_address": "Yumbing, Mambajao",
+            },
+        )
+        self.assertEqual(r_inline.status_code, 201)
+        fp_bypass = attacker.post(
+            "/api/customer/forgot-password",
+            json={
+                "phone": "09171239992",
+                "email": "arbitrary@example.com",
+                "new_password": "HackedPassword1",
+            },
+        )
+        self.assertEqual(fp_bypass.status_code, 400)
+
+        # 4. Nonexistent email containing victim digits must not match phone number
+        from db import get_connection, get_customer_by_phone
+        conn = get_connection(self.db_path)
+        try:
+            self.assertIsNone(get_customer_by_phone(conn, "random09171239991@example.com"))
+        finally:
+            conn.close()
+
+    def test_security_tracking_and_chat_auth_and_csrf_guards(self):
+        c1 = self.app.test_client()
+        b_res = c1.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Private Pax",
+                "customer_phone": "09175554321",
+                "pickup_address": "Balbagon Port",
+                "dropoff_address": "Gaisano Capital Camiguin",
+            },
+        )
+        self.assertEqual(b_res.status_code, 201)
+        b_code = b_res.get_json()["booking"]["booking_code"]
+
+        stranger = self.app.test_client()
+        # Visiting /track or active-booking?code= must not expose phone or authorize stranger
+        track_html = stranger.get(f"/track/{b_code}").get_data(as_text=True)
+        self.assertNotIn("09175554321", track_html)
+
+        act_json = stranger.get(f"/api/customer/active-booking?code={b_code}").get_json()
+        self.assertTrue(act_json["active"])
+        self.assertNotIn("customer_phone", act_json["booking"])
+
+        phone_probe = stranger.get("/api/customer/active-booking?phone=09175554321").get_json()
+        self.assertFalse(phone_probe["active"])
+        self.assertIsNone(phone_probe["booking"])
+
+        # Stranger cannot read or post spoofed chat via booking_code
+        self.assertEqual(stranger.get(f"/api/chat/{b_code}/messages").status_code, 403)
+        self.assertEqual(
+            stranger.post(f"/api/chat/{b_code}/messages", json={"sender_name": "FakeAdmin", "message": "Hi"}).status_code,
+            403,
+        )
+
+        # Production CSRF guard blocks Origin: null and Sec-Fetch-Site: cross-site
+        prod_app = create_app({"TESTING": False, "DB_PATH": self.db_path})
+        prod_client = prod_app.test_client()
+        self.assertEqual(
+            prod_client.post("/api/customer/login", json={"phone": "x", "password": "y"}, headers={"Origin": "null"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            prod_client.post("/api/customer/login", json={"phone": "x", "password": "y"}, headers={"Sec-Fetch-Site": "cross-site"}).status_code,
+            403,
+        )
+
+    def test_promo_single_deduction_and_group_booking_contracts(self):
+        from db import get_connection
+        self.app.config["PROMOS_ENABLED"] = True
+        conn = get_connection(self.db_path)
+        try:
+            conn.execute(
+                "INSERT INTO promo_codes (code, discount_amount, min_fare, max_uses, uses_count, is_active, created_at) "
+                "VALUES ('BIG100', 100, 300, 100, 0, 1, '2026-01-01T00:00:00')"
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        est = self.client.post(
+            "/api/fare-estimate",
+            json={
+                "service_type": "pahatud",
+                "pickup_lat": 9.2504, "pickup_lng": 124.7166,
+                "dropoff_lat": 9.1394, "dropoff_lng": 124.7942,
+            },
+        ).get_json()["fare_amount"]
+
+        # 1 rider: discount subtracted once (est - 100)
+        b1 = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Promo Solo",
+                "customer_phone": "09171110001",
+                "pickup_address": "Poblacion, Mambajao",
+                "pickup_lat": 9.2504, "pickup_lng": 124.7166,
+                "dropoff_address": "Benoni Port",
+                "dropoff_lat": 9.1394, "dropoff_lng": 124.7942,
+                "promo_code": "BIG100",
+                "riders_count": 1,
+            },
+        ).get_json()["booking"]
+        self.assertEqual(b1["discount_amount"], 100.0)
+        self.assertEqual(b1["fare_amount"], est - 100.0)
+
+        # 2 riders: group min_fare checks 2*est, discount 100 split across slots (total = 2*est - 100)
+        g_res = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Promo Group",
+                "customer_phone": "09171110002",
+                "pickup_address": "Poblacion, Mambajao",
+                "pickup_lat": 9.2504, "pickup_lng": 124.7166,
+                "dropoff_address": "Benoni Port",
+                "dropoff_lat": 9.1394, "dropoff_lng": 124.7942,
+                "promo_code": "BIG100",
+                "riders_count": 2,
+            },
+        ).get_json()
+        self.assertEqual(g_res["group_summary"]["total_fare"], round((est * 2) - 100.0, 2))
+        self.assertEqual(g_res["total_fare"], g_res["group_summary"]["total_fare"])
+        self.assertEqual(g_res["per_rider_fare"], g_res["group_summary"]["per_rider_fare"])
+        self.assertEqual(g_res["tracking_url"], f"/track/{g_res['group_code']}")
+
+        # Active booking lookup supports group_code GRP-...
+        grp_act = self.client.get(f"/api/customer/active-booking?code={g_res['group_code']}").get_json()
+        self.assertTrue(grp_act["active"])
+        self.assertTrue(grp_act["is_group"])
+        self.assertEqual(grp_act["group_code"], g_res["group_code"])
+
+    def test_verify_rider_qr_page_renders_active_and_not_found(self):
+        r_id = self._create_active_rider(name="Verified Carlo", phone="09178881122")
+        ok_resp = self.client.get(f"/verify/rider/{r_id}")
+        self.assertEqual(ok_resp.status_code, 200)
+        html = ok_resp.get_data(as_text=True)
+        self.assertIn("Verified Carlo", html)
+        self.assertIn(f"CCRC-{r_id:04d}-R", html)
+        self.assertNotIn("Rider ID Not Found", html)
+
+        miss_resp = self.client.get("/verify/rider/9999")
+        self.assertEqual(miss_resp.status_code, 404)
+        miss_html = miss_resp.get_data(as_text=True)
+        self.assertIn("Rider ID Not Found", miss_html)
+        self.assertIn("CCRC-9999-R", miss_html)
+
+    def test_hinterland_item_notes_consistency_padala_and_error_handling(self):
+        # Ordinary Bisaya item_notes like "mainit nga kape" must not trigger hinterland fee
+        est = self.client.post(
+            "/api/fare-estimate",
+            json={
+                "service_type": "pabili",
+                "pickup_address": "Gaisano Capital Camiguin",
+                "dropoff_address": "Poblacion, Mambajao",
+                "item_notes": "2 cups mainit nga kape",
+            },
+        ).get_json()
+        bk = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pabili",
+                "customer_name": "Coffee Buyer",
+                "customer_phone": "09171234568",
+                "pickup_address": "Gaisano Capital Camiguin",
+                "dropoff_address": "Poblacion, Mambajao",
+                "item_notes": "2 cups mainit nga kape",
+            },
+        ).get_json()
+        self.assertEqual(est["breakdown"]["hinterland_fee"], 0.0)
+        self.assertEqual(bk["breakdown"]["hinterland_fee"], 0.0)
+        self.assertEqual(est["fare_amount"], bk["booking"]["fare_amount"])
+
+        # Errand surcharges are stripped for pahatud passenger rides
+        pax_est = self.client.post(
+            "/api/fare-estimate",
+            json={
+                "service_type": "pahatud",
+                "pickup_address": "Gaisano Capital Camiguin",
+                "dropoff_address": "Poblacion, Mambajao",
+                "is_large_store": True,
+                "extra_stores_count": 3,
+            },
+        ).get_json()
+        self.assertEqual(pax_est["breakdown"]["queuing_fee"], 0.0)
+        self.assertEqual(pax_est["breakdown"]["extra_stores_fee"], 0.0)
+
+        # padala includes pasugo_service_fee in calculate_fare
+        padala_fare, _, padala_bd = calculate_fare(2.0, "padala", {"base_fare": "40", "pasugo_service_fee": "20"})
+        self.assertEqual(padala_bd["service_fee"], 20.0)
+        self.assertEqual(padala_fare, 60.0)
+
+        # Invalid int params do not 500
+        self.assertEqual(self.client.post("/api/fare-estimate", json={"extra_stores_count": "abc"}).status_code, 200)
+        self.assertEqual(self.client.get(f"/api/chat/{bk['booking']['booking_code']}/messages?after=abc").status_code, 200)
+
+    def test_backup_restore_preserves_receipts_concurrency_and_unbounded_totals(self):
+        from db import (
+            accept_booking_for_group_slot,
+            create_booking,
+            export_full_backup,
+            get_booking_by_code,
+            get_connection,
+            record_transaction,
+            restore_full_backup,
+            update_booking_status,
+        )
+        r_id = self._create_active_rider(name="Stats Rider", phone="09176667788")
+        r2_id = self._create_active_rider(name="Group Peer Rider", phone="09176667789")
+
+        # 1. Receipt & purchase_amount preserved across backup export/restore
+        b_res = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pabili",
+                "customer_name": "Receipt Pax",
+                "customer_phone": "09176661111",
+                "pickup_address": "Gaisano Capital Camiguin",
+                "dropoff_address": "Poblacion, Mambajao",
+                "item_notes": "groceries",
+            },
+        ).get_json()["booking"]
+        conn = get_connection(self.db_path)
+        try:
+            conn.execute(
+                "UPDATE bookings SET receipt_url = '/media/receipt_check.png', purchase_amount = 345.50 WHERE id = ?",
+                (b_res["id"],),
+            )
+            conn.commit()
+            backup = export_full_backup(conn)
+            restore_full_backup(conn, backup, wipe_existing=True)
+            conn.commit()
+            restored = get_booking_by_code(conn, b_res["booking_code"])
+            self.assertEqual(restored["receipt_url"], "/media/receipt_check.png")
+            self.assertEqual(float(restored["purchase_amount"]), 345.50)
+
+            # 2. update_booking_status cannot overwrite completed -> cancelled
+            self.assertTrue(update_booking_status(conn, b_res["id"], "completed"))
+            self.assertFalse(update_booking_status(conn, b_res["id"], "cancelled"))
+            self.assertEqual(get_booking_by_code(conn, b_res["booking_code"])["status"], "completed")
+            conn.commit()
+        finally:
+            conn.close()
+
+        # 3. Group slot deduplication inside accept_booking
+        grp_res = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "riders_count": 2,
+                "customer_name": "Group Check",
+                "customer_phone": "09176662222",
+                "pickup_address": "Poblacion, Mambajao",
+                "dropoff_address": "Benoni Port",
+            },
+        ).get_json()["bookings"]
+
+        conn = get_connection(self.db_path)
+        try:
+            ok1, _, _ = accept_booking_for_group_slot(conn, grp_res[0]["id"], r_id)
+            ok2, _, _ = accept_booking_for_group_slot(conn, grp_res[1]["id"], r_id)
+            ok3, _, _ = accept_booking_for_group_slot(conn, grp_res[1]["id"], r2_id)
+            self.assertTrue(ok1)
+            self.assertFalse(ok2)
+            self.assertTrue(ok3)
+
+            # 4. >50 transactions and bookings are NOT capped at 50 in rider/admin summaries
+            for _ in range(60):
+                bk_row = create_booking(conn, "pahatud", "Pax", "09170000000", "A", None, None, "B", None, None, fare_amount=100.0)
+                conn.execute("UPDATE bookings SET status = 'completed', rider_id = ? WHERE id = ?", (r_id, bk_row["id"]))
+                bk_row["rider_id"] = r_id
+                record_transaction(conn, bk_row, status="completed")
+            conn.commit()
+        finally:
+            conn.close()
+
+        self._as_rider(r_id)
+        tx_res = self.client.get("/api/rider/transactions").get_json()
+        self.assertGreaterEqual(tx_res["all_time_earnings"], 6000.0)
+        self.assertGreaterEqual(tx_res["total_transactions"], 60)
+
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+        admin_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn('<div class="kpi-val" style="color:#0284c7;">61</div>', admin_html)
+
+    def test_frontend_bugfix_guards_present(self):
+        with self.client.get("/static/js/rider.js") as r:
+            rider_js = r.get_data(as_text=True)
+        self.assertIn("riderChatPollTimer = null;", rider_js)
+        self.assertIn("jobInProgressBtn.textContent = origLabel;", rider_js)
+
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        self.assertIn('<button type="button" id="active-job-call-btn" class="btn', rider_html)
+
+        with self.client.get("/static/js/app.js") as a:
+            app_js = a.get_data(as_text=True)
+        self.assertIn('typeof L !== "undefined"', app_js)
+        self.assertIn("osrmAbortCtrl.abort();", app_js)
+
+        with self.client.get("/sw.js") as s:
+            sw_js = s.get_data(as_text=True)
+        self.assertIn("NO_CACHE_EXACT", sw_js)
+        self.assertIn('"/media/"', sw_js)
+
+    def test_one_click_install_app_cross_device_ui_and_manifest(self):
+        # 1. Manifest exposes scope, id, and separate any/maskable icons for Android/iOS/PC
+        m_resp = self.client.get("/manifest.webmanifest")
+        self.assertEqual(m_resp.status_code, 200)
+        manifest = m_resp.get_json()
+        self.assertEqual(manifest["id"], "/")
+        self.assertEqual(manifest["scope"], "/")
+        self.assertEqual(manifest["display"], "standalone")
+        purposes = {ic["purpose"] for ic in manifest["icons"]}
+        self.assertEqual(purposes, {"any", "maskable"})
+
+        # 2. Customer home exposes visible header & hero Install buttons + Android/iOS/PC install modal
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="install-app-btn"', home_html)
+        self.assertIn('id="hero-install-app-btn"', home_html)
+        self.assertIn('id="ccrc-install-modal"', home_html)
+        self.assertIn("ccrcTriggerInstallApp", home_html)
+        self.assertIn('id="ccrc-inst-tab-android"', home_html)
+        self.assertIn('id="ccrc-inst-tab-ios"', home_html)
+        self.assertIn('id="ccrc-inst-tab-pc"', home_html)
+        self.assertIn('id="ccrc-install-modal-direct-btn"', home_html)
+
+        # 3. Rider portal exposes Install App button on both login screen and dashboard
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        self.assertIn('id="rider-auth-install-btn"', rider_html)
+        self.assertIn('id="rider-install-app-btn"', rider_html)
+
+        # 4. CSS displays header Install button by default and hides .ccrc-install-btn in standalone mode
+        with self.client.get("/static/css/style.css") as c:
+            css = c.get_data(as_text=True)
+        self.assertIn(".site-header .btn-install {\n  display: inline-flex;", css.replace("\r\n", "\n"))
+        self.assertIn(".ccrc-install-btn {\n    display: none !important;", css.replace("\r\n", "\n"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -277,28 +277,35 @@ body {
 
 /* Install App Button */
 .site-header .btn-install {
-  display: none;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   background: #0f172a;
   color: #ffffff;
-  border: none;
-  padding: 8px 14px;
+  border: 1.5px solid #1e293b;
+  padding: 7px 14px;
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.84rem;
   cursor: pointer;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
 }
 
-.site-header .btn-install.visible {
-  display: inline-flex;
+.site-header .btn-install:hover,
+.ccrc-install-btn:hover {
+  transform: translateY(-1px);
 }
 
-/* Hide Install button completely when app is already installed / standalone mode */
-@media all and (display-mode: standalone) {
-  #install-app-btn, .btn-install, .btn-install.visible {
+.site-header .btn-install.is-ready {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  border-color: #34d399;
+}
+
+/* Hide Install buttons completely when app is already running as an installed PWA */
+@media all and (display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen) {
+  #install-app-btn, .btn-install, .btn-install.visible, .ccrc-install-btn {
     display: none !important;
   }
 }

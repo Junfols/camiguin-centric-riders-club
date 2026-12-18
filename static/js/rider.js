@@ -1471,6 +1471,8 @@
   if (jobInProgressBtn) {
     jobInProgressBtn.addEventListener("click", async () => {
       if (!activeJob) return;
+      const origLabel = jobInProgressBtn.dataset.origLabel || jobInProgressBtn.textContent || "🚀 Mark In Progress / Picked Up";
+      jobInProgressBtn.dataset.origLabel = origLabel;
       jobInProgressBtn.disabled = true;
       jobInProgressBtn.textContent = "Updating status...";
       try {
@@ -1479,11 +1481,18 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "in_progress" }),
         });
+        const data = await res.json().catch(() => null);
         if (res.ok) {
           checkActiveJob();
           fetchCoRiders();
+        } else {
+          jobInProgressBtn.textContent = origLabel;
+          alert((data && data.error) || "Could not update trip status. Please try again.");
         }
-      } catch (_) {}
+      } catch (_) {
+        jobInProgressBtn.textContent = origLabel;
+        alert("Network error while updating trip status. Please try again.");
+      }
       jobInProgressBtn.disabled = false;
     });
   }
@@ -1492,6 +1501,8 @@
     jobCompleteBtn.addEventListener("click", async () => {
       if (!activeJob) return;
       if (!confirm("Are you sure this trip is completed and fare has been received?")) return;
+      const origLabel = jobCompleteBtn.dataset.origLabel || jobCompleteBtn.textContent || "✅ Complete Trip";
+      jobCompleteBtn.dataset.origLabel = origLabel;
       jobCompleteBtn.disabled = true;
       jobCompleteBtn.textContent = "Completing trip...";
       try {
@@ -1500,6 +1511,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "completed" }),
         });
+        const data = await res.json().catch(() => null);
         if (res.ok) {
           alert("✓ Trip successfully marked as Completed! Thank you for your service.");
           activeJob = null;
@@ -1509,9 +1521,16 @@
           fetchAvailableJobs();
           fetchCoRiders();
           loadRiderTransactions();
+        } else {
+          jobCompleteBtn.textContent = origLabel;
+          alert((data && data.error) || "Could not complete trip. Please try again.");
         }
-      } catch (_) {}
+      } catch (_) {
+        jobCompleteBtn.textContent = origLabel;
+        alert("Network error while completing trip. Please try again.");
+      }
       jobCompleteBtn.disabled = false;
+      jobCompleteBtn.textContent = origLabel;
     });
   }
 
@@ -1997,7 +2016,11 @@
 
   function resetRiderChat(job) {
     if (!job) {
-      if (riderChatPollTimer) clearInterval(riderChatPollTimer);
+      if (riderChatPollTimer) {
+        clearInterval(riderChatPollTimer);
+        riderChatPollTimer = null;
+      }
+      currentActiveJobId = null;
       return;
     }
     if (currentActiveJobId !== job.id) {

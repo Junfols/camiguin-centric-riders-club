@@ -1189,6 +1189,18 @@
       zh: "稍后再说（关闭）",
       ja: "あとで（閉じる）",
     },
+    "📲 Install Centric Riders App": {
+      ceb: "📲 I-install ang Centric Riders App",
+      fil: "📲 I-install ang Centric Riders App",
+      zh: "📲 安装 Centric Riders 应用",
+      ja: "📲 Centric Riders アプリをインストール",
+    },
+    "⚡ Install App Now (One Click)": {
+      ceb: "⚡ I-install Karon (One Click)",
+      fil: "⚡ I-install Ngayon (One Click)",
+      zh: "⚡ 立即一键安装",
+      ja: "⚡ 今すぐワンクリックでインストール",
+    },
   };
 
   function getStoredLang() {

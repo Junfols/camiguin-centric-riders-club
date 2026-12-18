@@ -127,7 +127,9 @@
           const errData = await res.json();
           if (errData && errData.error) errMsg = errData.error;
         } catch(_) {}
-        throw new Error(errMsg);
+        const err = new Error(errMsg);
+        err.status = res.status;
+        throw err;
       }
       const data = await res.json();
 
@@ -286,7 +288,17 @@
       html += '</div>';
       feed.innerHTML = html;
     } catch (err) {
-      feed.innerHTML = `<div class="empty-state text-danger">Error fetching history: ${escapeHtml(err.message)}</div>`;
+      if (err && (err.status === 401 || err.status === 403)) {
+        feed.innerHTML = `
+          <div class="empty-state">
+            <span style="font-size:2rem;display:block;margin-bottom:8px;">🔒</span>
+            <p style="margin:0 0 12px;color:#475569;">${escapeHtml(err.message)}</p>
+            <button type="button" class="btn btn-primary btn-sm" onclick="if(window.CCRCAuth){window.CCRCAuth.openModal('login');}">Sign In / Register to View History &rarr;</button>
+          </div>
+        `;
+      } else {
+        feed.innerHTML = `<div class="empty-state text-danger">Error fetching history: ${escapeHtml(err.message)}</div>`;
+      }
     }
   }
 

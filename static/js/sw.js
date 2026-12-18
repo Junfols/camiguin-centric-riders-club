@@ -1,14 +1,19 @@
-const CACHE_NAME = "ccrc-pwa-v26";
+const CACHE_NAME = "ccrc-pwa-v27";
 
 const PRECACHE_ASSETS = [
   "/offline",
   "/manifest.webmanifest?v=3",
+  "/static/css/style.css?v=36",
+  "/static/js/i18n.js?v=12",
+  "/static/js/auth.js?v=1",
+  "/static/js/voice_call.js?v=2",
   "/static/icons/logo.png?v=3",
   "/static/icons/icon-192.png?v=3",
   "/static/icons/icon-maskable-192.png?v=3"
 ];
 
-const NO_CACHE_PREFIXES = ["/api/", "/admin", "/rider", "/history", "/track", "/verify"];
+const NO_CACHE_EXACT = ["/", "/customer", "/bookings"];
+const NO_CACHE_PREFIXES = ["/api/", "/admin", "/rider", "/history", "/track", "/verify", "/media/"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -31,23 +36,22 @@ self.addEventListener("activate", (event) => {
           }
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Only handle same-origin GET requests; skip API endpoints
-  if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+  // Only handle same-origin GET requests; skip API endpoints and private media uploads
+  if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) {
     return;
   }
 
-  const isSensitivePage = NO_CACHE_PREFIXES.some((p) => url.pathname.startsWith(p));
+  const isSensitivePage = NO_CACHE_EXACT.includes(url.pathname) || NO_CACHE_PREFIXES.some((p) => url.pathname.startsWith(p));
 
-  // Network-first for HTML page navigations; never cache authenticated/sensitive pages
+  // Network-first for HTML page navigations; never cache personalized/sensitive pages
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
@@ -60,10 +64,15 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() => {
           return caches.match(req).then((cached) => {
-            return (!isSensitivePage && cached) || caches.match("/offline");
+            if (!isSensitivePage && cached) return cached;
+            return caches.match("/offline").then((offRes) => offRes || Response.error());
           });
         })
     );
+    return;
+  }
+
+  if (isSensitivePage) {
     return;
   }
 
@@ -76,17 +85,18 @@ self.addEventListener("fetch", (event) => {
           if (networkResponse && networkResponse.status === 200) {
             const clone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+            return networkResponse;
           }
-          return networkResponse;
+          return caches.match(req, { ignoreSearch: true }).then((cached) => cached || networkResponse);
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req, { ignoreSearch: true }))
     );
     return;
   }
 
   // Stale-while-revalidate for static images/icons
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       const fetchPromise = fetch(req)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {

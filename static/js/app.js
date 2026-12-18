@@ -3635,7 +3635,7 @@
     }
     if (!isTourGuideService() && serviceTypeInput && serviceTypeInput.value === "pahatud" && fareHintText) {
       fareHintText.textContent = isPlus1
-        ? `Passenger +1 Selected (2 Passengers per Rider): Official meter fare (₱${TARIFF.base_fare} base, ₱${TARIFF.per_km_rate}/km) is multiplied by 2 (×2).`
+        ? `Passenger +1 Selected (2 Passengers per Rider): Total solo fare (official meter + route fees) is multiplied by 2 (×2).`
         : `Official Tariff: 1-${TARIFF.base_km_label} km = ₱${TARIFF.base_fare} base, ₱${TARIFF.per_km_rate} per succeeding km.`;
     }
   }
@@ -3674,6 +3674,12 @@
     const isPassengerSvc = service === "pahatud" || service === "pakuha";
     if (tourPackageBanner) tourPackageBanner.classList.toggle("hidden", !isTour);
     if (passengerExtraCard) passengerExtraCard.classList.toggle("hidden", !isPassengerSvc);
+    if (dropoffInput) dropoffInput.required = !isTour;
+    if (isTour || isPassengerSvc) {
+      if (optLargeStore) optLargeStore.checked = false;
+      if (optExtraStores) optExtraStores.value = "0";
+      if (estimatedBudgetInput) estimatedBudgetInput.value = "";
+    }
 
     if (isTour) {
       if (pickupFieldLabel) pickupFieldLabel.textContent = "PICKUP POINT (HOTEL / RESORT / PORT)";
@@ -4359,7 +4365,7 @@
           if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
           if (currentTargetMode === "pickup") {
             setPickupPoint(poi.lat, poi.lng, poi.fullName);
-            if (!dropoffLatInput.value) {
+            if (!isTourGuideService() && !dropoffLatInput.value) {
               document.querySelectorAll("[data-target-mode]").forEach((b) =>
                 b.classList.toggle("active", b.getAttribute("data-target-mode") === "dropoff")
               );
@@ -4485,7 +4491,7 @@
       if (currentTargetMode === "pickup") {
         const label = nearestName ? `${nearestName} (📍 Pinned)` : `Pinned Pickup (${lat}, ${lng})`;
         setPickupPoint(lat, lng, label);
-        if (!dropoffLatInput.value) {
+        if (!isTourGuideService() && !dropoffLatInput.value) {
           document.querySelectorAll("[data-target-mode]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-target-mode") === "dropoff"));
           currentTargetMode = "dropoff";
           showMapToast("🟢 Pickup pinned! Now tap to pin Drop-off.");
@@ -4533,18 +4539,20 @@
           return;
         }
 
-        if (userGpsMarker) map.removeLayer(userGpsMarker);
-        userGpsMarker = L.marker([lat, lng], {
-          icon: L.divIcon({
-            className: "user-gps-beacon-icon",
-            html: `<div class="user-gps-beacon"><div class="gps-pulse-ring"></div><div class="gps-dot"></div></div>`,
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
-          }),
-          zIndexOffset: 900
-        }).addTo(map);
+        if (map && typeof L !== "undefined") {
+          if (userGpsMarker) map.removeLayer(userGpsMarker);
+          userGpsMarker = L.marker([lat, lng], {
+            icon: L.divIcon({
+              className: "user-gps-beacon-icon",
+              html: `<div class="user-gps-beacon"><div class="gps-pulse-ring"></div><div class="gps-dot"></div></div>`,
+              iconSize: [26, 26],
+              iconAnchor: [13, 13]
+            }),
+            zIndexOffset: 900
+          }).addTo(map);
 
-        map.flyTo([lat, lng], 15, { duration: 1.2 });
+          map.flyTo([lat, lng], 15, { duration: 1.2 });
+        }
         setPickupPoint(lat, lng, `📍 My Location (${lat}, ${lng})`);
         showMapToast("✅ Your GPS location is pinned as Pickup!");
       },
@@ -4654,36 +4662,38 @@
     if (label) pickupInput.value = label;
     updateClearBtn(pickupInput, clearPickupBtn);
 
-    if (!pickupMarker) {
-      const greenIcon = L.divIcon({
-        className: "custom-pin-enhanced",
-        html: `
-          <div class="custom-pin-badge pin-pickup">🟢 Pickup (A)</div>
-          <div class="custom-pin-arrow"></div>
-        `,
-        iconSize: [90, 32],
-        iconAnchor: [45, 32],
-      });
-      pickupMarker = L.marker([lat, lng], { icon: greenIcon, draggable: true }).addTo(map);
-      pickupMarker.on("dragend", (e) => {
-        const pos = e.target.getLatLng();
-        let nLat = parseFloat(pos.lat.toFixed(5));
-        let nLng = parseFloat(pos.lng.toFixed(5));
-        if (nLat < 9.05) nLat = 9.05;
-        if (nLat > 9.29) nLat = 9.29;
-        if (nLng < 124.58) nLng = 124.58;
-        if (nLng > 124.83) nLng = 124.83;
-        e.target.setLatLng([nLat, nLng]);
-        const nPlace = getNearestCamiguinPlace(nLat, nLng);
-        const newLabel = nPlace ? `${nPlace} (📍 Pinned)` : `Pinned Pickup (${nLat}, ${nLng})`;
-        setPickupPoint(nLat, nLng, newLabel);
-      });
-    } else {
-      pickupMarker.setLatLng([lat, lng]);
-    }
+    if (map && typeof L !== "undefined") {
+      if (!pickupMarker) {
+        const greenIcon = L.divIcon({
+          className: "custom-pin-enhanced",
+          html: `
+            <div class="custom-pin-badge pin-pickup">🟢 Pickup (A)</div>
+            <div class="custom-pin-arrow"></div>
+          `,
+          iconSize: [90, 32],
+          iconAnchor: [45, 32],
+        });
+        pickupMarker = L.marker([lat, lng], { icon: greenIcon, draggable: true }).addTo(map);
+        pickupMarker.on("dragend", (e) => {
+          const pos = e.target.getLatLng();
+          let nLat = parseFloat(pos.lat.toFixed(5));
+          let nLng = parseFloat(pos.lng.toFixed(5));
+          if (nLat < 9.05) nLat = 9.05;
+          if (nLat > 9.29) nLat = 9.29;
+          if (nLng < 124.58) nLng = 124.58;
+          if (nLng > 124.83) nLng = 124.83;
+          e.target.setLatLng([nLat, nLng]);
+          const nPlace = getNearestCamiguinPlace(nLat, nLng);
+          const newLabel = nPlace ? `${nPlace} (📍 Pinned)` : `Pinned Pickup (${nLat}, ${nLng})`;
+          setPickupPoint(nLat, nLng, newLabel);
+        });
+      } else {
+        pickupMarker.setLatLng([lat, lng]);
+      }
 
-    if (label) {
-      pickupMarker.bindPopup(`<strong>🟢 Pickup:</strong><br>${escapeHtml(label)}`);
+      if (label && pickupMarker) {
+        pickupMarker.bindPopup(`<strong>🟢 Pickup:</strong><br>${escapeHtml(label)}`);
+      }
     }
 
     syncMapFullscreenSummary();
@@ -4696,36 +4706,38 @@
     if (label) dropoffInput.value = label;
     updateClearBtn(dropoffInput, clearDropoffBtn);
 
-    if (!dropoffMarker) {
-      const redIcon = L.divIcon({
-        className: "custom-pin-enhanced",
-        html: `
-          <div class="custom-pin-badge pin-dropoff">🏁 Dropoff (B)</div>
-          <div class="custom-pin-arrow"></div>
-        `,
-        iconSize: [95, 32],
-        iconAnchor: [47, 32],
-      });
-      dropoffMarker = L.marker([lat, lng], { icon: redIcon, draggable: true }).addTo(map);
-      dropoffMarker.on("dragend", (e) => {
-        const pos = e.target.getLatLng();
-        let nLat = parseFloat(pos.lat.toFixed(5));
-        let nLng = parseFloat(pos.lng.toFixed(5));
-        if (nLat < 9.05) nLat = 9.05;
-        if (nLat > 9.29) nLat = 9.29;
-        if (nLng < 124.58) nLng = 124.58;
-        if (nLng > 124.83) nLng = 124.83;
-        e.target.setLatLng([nLat, nLng]);
-        const nPlace = getNearestCamiguinPlace(nLat, nLng);
-        const newLabel = nPlace ? `${nPlace} (📍 Pinned)` : `Pinned Dropoff (${nLat}, ${nLng})`;
-        setDropoffPoint(nLat, nLng, newLabel);
-      });
-    } else {
-      dropoffMarker.setLatLng([lat, lng]);
-    }
+    if (map && typeof L !== "undefined") {
+      if (!dropoffMarker) {
+        const redIcon = L.divIcon({
+          className: "custom-pin-enhanced",
+          html: `
+            <div class="custom-pin-badge pin-dropoff">🏁 Dropoff (B)</div>
+            <div class="custom-pin-arrow"></div>
+          `,
+          iconSize: [95, 32],
+          iconAnchor: [47, 32],
+        });
+        dropoffMarker = L.marker([lat, lng], { icon: redIcon, draggable: true }).addTo(map);
+        dropoffMarker.on("dragend", (e) => {
+          const pos = e.target.getLatLng();
+          let nLat = parseFloat(pos.lat.toFixed(5));
+          let nLng = parseFloat(pos.lng.toFixed(5));
+          if (nLat < 9.05) nLat = 9.05;
+          if (nLat > 9.29) nLat = 9.29;
+          if (nLng < 124.58) nLng = 124.58;
+          if (nLng > 124.83) nLng = 124.83;
+          e.target.setLatLng([nLat, nLng]);
+          const nPlace = getNearestCamiguinPlace(nLat, nLng);
+          const newLabel = nPlace ? `${nPlace} (📍 Pinned)` : `Pinned Dropoff (${nLat}, ${nLng})`;
+          setDropoffPoint(nLat, nLng, newLabel);
+        });
+      } else {
+        dropoffMarker.setLatLng([lat, lng]);
+      }
 
-    if (label) {
-      dropoffMarker.bindPopup(`<strong>🏁 Drop-off:</strong><br>${escapeHtml(label)}`);
+      if (label && dropoffMarker) {
+        dropoffMarker.bindPopup(`<strong>🏁 Drop-off:</strong><br>${escapeHtml(label)}`);
+      }
     }
 
     syncMapFullscreenSummary();
@@ -4736,9 +4748,17 @@
   let osrmAbortCtrl = null;
 
   async function updateRouteLine() {
-    if (!map) return;
+    if (!map) {
+      recalculateFare();
+      return;
+    }
 
     if (isTourGuideService()) {
+      ++routeReqSeq;
+      if (osrmAbortCtrl) {
+        osrmAbortCtrl.abort();
+        osrmAbortCtrl = null;
+      }
       clearRouteLayers();
       currentRoadKm = null;
       currentRouteIsExact = false;
@@ -4790,13 +4810,13 @@
           if (err && err.name === "AbortError") return;
         }
 
-        if (reqId !== routeReqSeq) return;
+        if (reqId !== routeReqSeq || isTourGuideService()) return;
 
         // 2. If server returned coarse offline fallback (e.g. datacenter IP rate-limited), query OSM directly from browser!
         if (!chosenExact) {
           try {
             const directRoute = await fetchDirectOsmRoadRoute(pLat, pLng, dLat, dLng, activeSignal);
-            if (reqId !== routeReqSeq) return;
+            if (reqId !== routeReqSeq || isTourGuideService()) return;
             if (directRoute && Array.isArray(directRoute.route_coords) && directRoute.route_coords.length >= 2) {
               chosenKm = directRoute.road_km;
               chosenCoords = directRoute.route_coords;
@@ -4807,7 +4827,7 @@
           }
         }
 
-        if (reqId !== routeReqSeq) return;
+        if (reqId !== routeReqSeq || isTourGuideService()) return;
 
         if (typeof chosenKm === "number" && !isNaN(chosenKm)) {
           currentRoadKm = chosenKm;
@@ -4831,6 +4851,11 @@
         console.log("Route query error:", err);
       }
     } else {
+      ++routeReqSeq;
+      if (osrmAbortCtrl) {
+        osrmAbortCtrl.abort();
+        osrmAbortCtrl = null;
+      }
       clearRouteLayers();
       currentRoadKm = null;
       currentRouteIsExact = false;
@@ -5065,10 +5090,11 @@
     const dLat = parseFloat(dropoffLatInput.value);
     const dLng = parseFloat(dropoffLngInput.value);
     const service = serviceTypeInput.value;
-    const isLarge = optLargeStore ? optLargeStore.checked : false;
-    const extraStores = optExtraStores ? parseInt(optExtraStores.value || "0", 10) : 0;
+    const isPassengerSvc = service === "pahatud" || service === "pakuha";
+    const isLarge = isPassengerSvc ? false : (optLargeStore ? optLargeStore.checked : false);
+    const extraStores = isPassengerSvc ? 0 : (optExtraStores ? parseInt(optExtraStores.value || "0", 10) : 0);
     const isHinterland = optHinterland ? (optHinterland.checked && optHinterland.dataset.manual === "1") : false;
-    const budgetVal = estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0;
+    const budgetVal = isPassengerSvc ? 0 : (estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0);
     const isBulky = budgetVal >= 2000;
     const isExtraPax = isExtraPassengerSelected();
     const roadKmToSend = typeof overrideRoadKm === "number" ? overrideRoadKm : currentRoadKm;
@@ -5138,7 +5164,7 @@
       });
       const data = await res.json();
       if (reqId !== fareReqSeq) return;
-      if (data && data.fare_amount) {
+      if (data && data.fare_amount !== undefined && data.fare_amount !== null) {
         lastBaseFare = Math.round(Number(data.fare_amount));
         applyPromoPreviewToFare();
         if (fareKmDisplay) fareKmDisplay.textContent = `~${data.estimated_km} km (Road Distance)`;
@@ -5410,7 +5436,8 @@
           : "Broadcasting booking to riders...";
       }
 
-      const budgetVal = estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0;
+      const isPassengerSvc = serviceTypeInput.value === "pahatud" || serviceTypeInput.value === "pakuha";
+      const budgetVal = (isTour || isPassengerSvc) ? 0 : (estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0);
       const isExtraPax = isExtraPassengerSelected();
       const cleanDropoff = dropoffInput.value.trim() || (isTour ? DEFAULT_TOUR_DROPOFF : "");
       const payload = {
@@ -5429,8 +5456,8 @@
         customer_phone: document.getElementById("customer-phone").value.trim(),
         item_notes: document.getElementById("item-notes").value.trim(),
         estimated_budget: budgetVal,
-        is_large_store: optLargeStore ? optLargeStore.checked : false,
-        extra_stores_count: optExtraStores ? parseInt(optExtraStores.value || "0", 10) : 0,
+        is_large_store: (isTour || isPassengerSvc) ? false : (optLargeStore ? optLargeStore.checked : false),
+        extra_stores_count: (isTour || isPassengerSvc) ? 0 : (optExtraStores ? parseInt(optExtraStores.value || "0", 10) : 0),
         is_hinterland: optHinterland ? (optHinterland.checked && optHinterland.dataset.manual === "1") : false,
         is_bulky_or_high_value: budgetVal >= 2000,
         payment_method: document.querySelector('input[name="payment_method"]:checked')?.value || "cash",
@@ -5482,9 +5509,14 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = null;
+        try { data = rawText ? JSON.parse(rawText) : null; } catch (_) {}
         if (!res.ok) {
-          throw new Error(data.error || "Could not process booking.");
+          throw new Error((data && data.error) || `Could not process booking (${res.status}).`);
+        }
+        if (!data || !data.booking) {
+          throw new Error("Unexpected response from server.");
         }
 
         const b = data.booking;
@@ -5510,7 +5542,9 @@
         const modalGroupNote = document.getElementById("modal-group-note");
         if (modalGroupNote) {
           if (data.group_code && Number(data.riders_count || 1) > 1) {
-            modalGroupNote.textContent = `👥 Dispatched ${data.riders_count} linked rider slots (₱${Math.round(Number(data.per_rider_fare || b.fare_amount || 0)).toLocaleString()} per rider • Total ₱${Math.round(Number(data.total_fare || 0)).toLocaleString()}).`;
+            const perRiderVal = Number(data.group_summary?.per_rider_fare ?? data.per_rider_fare ?? b.fare_amount ?? 0);
+            const totalFareVal = Number(data.group_summary?.total_fare ?? data.total_fare ?? (perRiderVal * Number(data.riders_count || 1)));
+            modalGroupNote.textContent = `👥 Dispatched ${data.riders_count} linked rider slots (₱${Math.round(perRiderVal).toLocaleString()} per rider • Total ₱${Math.round(totalFareVal).toLocaleString()}).`;
             modalGroupNote.classList.remove("hidden");
           } else {
             modalGroupNote.classList.add("hidden");
@@ -5609,8 +5643,10 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ code: code, fare_amount: currentFare }),
           });
-          const data = await res.json();
-          if (data.success && data.promo) {
+          const rawPromo = await res.text();
+          let data = null;
+          try { data = rawPromo ? JSON.parse(rawPromo) : null; } catch (_) {}
+          if (res.ok && data && data.success && data.promo) {
             appliedPromo = {
               code: data.promo.code || code,
               discount_amount: Number(data.promo.raw_discount ?? data.promo.discount_amount ?? 0),
@@ -5621,7 +5657,7 @@
             appliedPromo = null;
             applyPromoPreviewToFare();
             if (promoFeedback) {
-              promoFeedback.textContent = `✕ ${data.error || "Invalid promo code."}`;
+              promoFeedback.textContent = `✕ ${(data && data.error) || "Invalid promo code."}`;
               promoFeedback.style.color = "#dc2626";
               promoFeedback.classList.remove("hidden");
             }
@@ -5850,6 +5886,7 @@
 
     try {
       const res = await fetch(`/api/customer/active-booking?${query}`);
+      if (!res.ok) return;
       const data = await res.json();
       if (data.active && data.booking) {
         const activeRef = (data.is_group && data.group_code) ? data.group_code : data.booking.booking_code;

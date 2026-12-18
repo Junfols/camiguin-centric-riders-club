@@ -80,6 +80,7 @@ from db import (
     get_all_customers,
     get_customer_by_phone,
     get_customer_ride_history,
+    get_customer_active_bookings,
     delete_rider,
     delete_customer,
     update_rider_password,
@@ -87,8 +88,10 @@ from db import (
     record_transaction,
     get_all_transactions,
     get_rider_transactions,
+    get_rider_transaction_summary,
     get_customer_transactions,
     get_financial_summary,
+    get_booking_summary_counts,
     validate_promo_code,
     apply_promo_code,
     create_review,
@@ -209,8 +212,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @app.before_request
     def csrf_origin_check():
         if request.method in ("POST", "PUT", "PATCH", "DELETE") and not app.config.get("TESTING"):
-            src = request.headers.get("Origin") or request.headers.get("Referer") or ""
+            fetch_site = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if fetch_site == "cross-site":
+                return jsonify({"error": "Cross-site request blocked."}), 403
+            src = (request.headers.get("Origin") or request.headers.get("Referer") or "").strip()
             if src:
+                if src.lower() == "null":
+                    return jsonify({"error": "Cross-site request blocked."}), 403
                 host = urlparse(src).netloc.lower()
                 if host and host != request.host.lower():
                     return jsonify({"error": "Cross-site request blocked."}), 403
@@ -244,21 +252,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             try:
                 return int(rid)
             except (TypeError, ValueError):
-                pass
-        # Recover session seamlessly after server restart if valid active rider_id + phone provided
-        req_rid = request.args.get("rider_id")
-        req_phone = (request.args.get("rider_phone") or "").strip()
-        if not req_rid and request.is_json:
-            body = request.get_json(silent=True) or {}
-            req_rid = body.get("rider_id")
-            req_phone = (body.get("rider_phone") or "").strip()
-        if req_rid and req_phone:
-            try:
-                cand = get_rider_by_id(get_db(), int(req_rid))
-                if cand and cand.get("status") == "active" and normalize_ph_phone(cand.get("phone") or "") == normalize_ph_phone(req_phone):
-                    session["rider_id"] = int(cand["id"])
-                    return int(cand["id"])
-            except Exception:
                 pass
         return None
 
@@ -386,12 +379,20 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "updated_label": settings.get("advisory_updated_label", ""),
         }
 
+    def _get_csrf_token() -> str:
+        tok = session.get("_csrf_token")
+        if not tok:
+            tok = secrets.token_urlsafe(24)
+            session["_csrf_token"] = tok
+        return tok
+
     @app.context_processor
     def inject_club_context():
         conn = get_db()
         settings = get_settings(conn)
         advisory_data = _build_advisory_payload(settings)
         return {
+            "csrf_token": _get_csrf_token(),
             "club": {
                 "name": settings.get("club_name", "Camiguin Centric Riders Club"),
                 "tagline": settings.get("tagline", "Express Ride-Hailing, Courier, & Errand Services in Camiguin Island"),
@@ -494,10 +495,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         club_name = settings.get("club_name", "Camiguin Centric Riders Club")
         return jsonify(
             {
+                "id": "/",
                 "name": club_name,
                 "short_name": "Centric Riders",
                 "description": "On-Demand Island Rider & Express Delivery Booking — Passenger Ride-Hailing, Parcel Courier, & Buy-For-Me in Camiguin.",
                 "start_url": "/",
+                "scope": "/",
                 "display": "standalone",
                 "background_color": "#ffffff",
                 "theme_color": "#f97316",
@@ -507,13 +510,25 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                         "src": "/static/icons/icon-192.png",
                         "sizes": "192x192",
                         "type": "image/png",
-                        "purpose": "any maskable",
+                        "purpose": "any",
+                    },
+                    {
+                        "src": "/static/icons/icon-maskable-192.png",
+                        "sizes": "192x192",
+                        "type": "image/png",
+                        "purpose": "maskable",
                     },
                     {
                         "src": "/static/icons/icon-512.png",
                         "sizes": "512x512",
                         "type": "image/png",
-                        "purpose": "any maskable",
+                        "purpose": "any",
+                    },
+                    {
+                        "src": "/static/icons/icon-maskable-512.png",
+                        "sizes": "512x512",
+                        "type": "image/png",
+                        "purpose": "maskable",
                     },
                 ],
             }
@@ -580,13 +595,39 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         tariff, fare_matrix_rows = _build_tariff_context(settings)
 
         active_booking = None
-        code = session.get("active_booking_code")
+        active_group_summary = None
+        active_tracking_url = None
+        active_trips: list[dict[str, Any]] = []
+        sess_phone = (session.get("customer_phone") or "").strip()
+        code = (session.get("active_booking_code") or "").strip()
         if code:
             b = get_booking_by_code(conn, code)
-            if b and b.get("status") in ("broadcast", "accepted", "in_progress"):
+            grp_list: list[dict[str, Any]] = []
+            if not b:
+                grp_list = get_bookings_by_group_code(conn, code)
+                if grp_list:
+                    active_slots = [gb for gb in grp_list if gb.get("status") in ("broadcast", "accepted", "in_progress")]
+                    b = attach_group_metadata(conn, active_slots[0] if active_slots else grp_list[0])
+            elif b.get("group_code"):
+                b = attach_group_metadata(conn, b)
+                grp_list = get_bookings_by_group_code(conn, b["group_code"])
+
+            if grp_list and len(grp_list) > 1:
+                grp_sum = build_booking_group_summary(grp_list)
+                if grp_sum and int(grp_sum.get("active_count") or 0) > 0:
+                    active_booking = b
+                    active_group_summary = grp_sum
+                    active_tracking_url = f"/track/{b['group_code']}"
+                else:
+                    session.pop("active_booking_code", None)
+            elif b and b.get("status") in ("broadcast", "accepted", "in_progress"):
                 active_booking = b
+                active_tracking_url = f"/track/{b['booking_code']}"
             else:
                 session.pop("active_booking_code", None)
+
+        if sess_phone:
+            active_trips = get_customer_active_bookings(conn, phone=sess_phone, limit=20)
 
         return render_template(
             "index.html",
@@ -596,6 +637,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             fare_matrix_rows=fare_matrix_rows,
             active_nav="book",
             active_booking=active_booking,
+            active_group_summary=active_group_summary,
+            active_tracking_url=active_tracking_url,
+            active_trips=active_trips,
         )
 
     @app.get("/api/road-route")
@@ -674,40 +718,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 pass
             return False
 
+        is_passenger_svc = service in ("pahatud", "pakuha")
         is_extra_passenger = _parse_extra_passenger(data, service)
-        is_large_store = bool(data.get("is_large_store", False))
-        extra_stores_count = int(data.get("extra_stores_count") or 0)
-        is_bulky = bool(data.get("is_bulky_or_high_value", False))
-
-        full_addr = f"{p_addr} {d_addr}".lower()
-        hinterland_keywords = [
-            # Mambajao Uplands & Steep Routes
-            "phivolcs", "observatory", "volcano observatory", "quiboro", "quipasa",
-            "ardent", "esperanza", "tagdo", "timogsay", "timugsay", "cogon", "sibato",
-            "katobli", "kaolyong", "sorosoro", "sorosro", "soro'soro", "soro-soro", "soro soro",
-            "highland", "utopia", "binunsaran", "nanaw", "granelandia", "itum", "volcano house",
-            "km 11", "hibok-hibok", "hibok hibok", "katibawasan", "sa-ay", "sa ay", "saay",
-            "upper pandan", "kanangkaan", "maubog", "pandayan", "litican", "upper balbagon",
-            "tinago", "upper lakas", "upper anito", "upper magting", "benhaan", "macao",
-            "bas-iao", "basiao", "upper yumbing", "upper naasag",
-            # Catarman Uplands & Steep Routes
-            "tuasan", "mainit", "santo nino", "santo niño", "sto. nino", "sto. niño", "sto nino", "sto niño",
-            "manduao", "mandawa", "bura", "soda water", "liloan", "licoan",
-            "vulcan", "walkway", "old volcano", "stations of the cross", "piyakong", "tres marias", "tresmarias",
-            # Mahinog Uplands & Steep Routes
-            "owakan", "puntod", "san isidro", "san miguel", "tubod", "tupsan pequeno", "tupsan pequeño",
-            # Sagay Uplands & Steep Routes
-            "binangawan", "mantalaga", "cuna", "cuña", "kital-is", "kitalis", "bacnit", "bugang", "bug-ang", "mayana", "upper sagay",
-            # Guinsiliban Uplands & Steep Routes
-            "butay", "cabuan", "upper cantaan", "ibabaw cantaan",
-            # General Upland / Steep Terms
-            "bukid", "mountain", "hinterland", "tungason", "upland", "steep"
-        ]
-        is_hinterland = (
-            bool(data.get("is_hinterland", False))
-            or any(k in full_addr for k in hinterland_keywords)
-            or is_hinterland_route(p_addr, d_addr, "", p_lat, p_lng, d_lat, d_lng)
-        )
+        is_large_store = False if is_passenger_svc else bool(data.get("is_large_store", False))
+        try:
+            extra_stores_count = 0 if is_passenger_svc else max(0, int(data.get("extra_stores_count") or 0))
+        except (ValueError, TypeError):
+            extra_stores_count = 0
+        is_bulky = False if is_passenger_svc else bool(data.get("is_bulky_or_high_value", False))
 
         if (not p_lat or not p_lng) and p_addr:
             geo_p = geocode_camiguin_location(p_addr)
@@ -719,17 +737,23 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             if geo_d:
                 d_lat, d_lng = geo_d["lat"], geo_d["lng"]
 
+        is_hinterland = (
+            bool(data.get("is_hinterland", False))
+            or is_hinterland_route(p_addr, d_addr, "", p_lat, p_lng, d_lat, d_lng)
+        )
+
         client_road_km = None
+        raw_rkm = data.get("road_km")
         try:
-            if data.get("road_km"):
-                client_road_km = float(data.get("road_km"))
+            if raw_rkm is not None and str(raw_rkm).strip() != "":
+                client_road_km = float(raw_rkm)
         except (ValueError, TypeError):
             client_road_km = None
 
         road_coords = None
         route_source = None
         if p_lat and p_lng and d_lat and d_lng:
-            if client_road_km and client_road_km > 0:
+            if client_road_km is not None and client_road_km >= 0:
                 km = round(client_road_km, 2)
             else:
                 road_km, road_coords, route_source = calculate_road_km_with_source(p_lat, p_lng, d_lat, d_lng)
@@ -937,21 +961,57 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @app.get("/verify/rider/<int:rider_id>")
     def verify_rider_public_page(rider_id: int):
         conn = get_db()
+        settings = get_settings(conn)
+        club_id_str = f"CCRC-{rider_id:04d}-R"
         rider = get_rider_by_id(conn, rider_id)
         if not rider:
-            return render_template("verify_rider.html", rider=None, error="Wala makit-i ang rider account."), 404
+            return render_template(
+                "verify_rider.html",
+                rider=None,
+                rider_card=None,
+                requested_club_id=club_id_str,
+                error="Wala makit-i ang rider account.",
+            ), 404
 
-        raw_license = rider.get("license_no") or ""
+        raw_license = (rider.get("license_no") or "").strip()
         if len(raw_license) >= 6:
             masked_license = f"{raw_license[:3]}-••-•••{raw_license[-3:]}"
-        else:
+        elif raw_license:
             masked_license = "VERIFIED-LIC"
+        else:
+            masked_license = ""
+
+        rev_row = conn.execute("SELECT COUNT(*) AS cnt FROM reviews WHERE rider_id = ?", (rider_id,)).fetchone()
+        review_count = int(rev_row["cnt"] or 0) if rev_row else 0
+        status_low = (rider.get("status") or "").strip().lower()
+        rider_card = {
+            "club_name": settings.get("club_name", "Camiguin Centric Riders Club"),
+            "club_id": club_id_str,
+            "is_verified": status_low == "active",
+            "status": status_low,
+            "avatar_url": rider.get("avatar_url") or "",
+            "name": rider.get("name") or "CCRC Rider",
+            "municipality": rider.get("municipality") or "Mambajao",
+            "rating_avg": float(rider.get("rating_avg") or 5.0),
+            "review_count": review_count,
+            "total_trips": int(rider.get("total_trips") or 0),
+            "is_online": bool(rider.get("is_online")),
+            "bike_model": rider.get("bike_model") or "Motorcycle",
+            "plate_number": rider.get("plate_number") or "N/A",
+            "has_license_on_file": bool(raw_license),
+            "license_no": masked_license or "Verified on File",
+            "member_since": str(rider.get("created_at") or "")[:10] or "2026",
+            "verified_at_pht": get_now_pht().strftime("%B %d, %Y - %I:%M %p PHT"),
+            "club_hotline": settings.get("hotline", "0917 555 0199"),
+        }
 
         return render_template(
             "verify_rider.html",
             rider=rider,
+            rider_card=rider_card,
+            requested_club_id=club_id_str,
             masked_license=masked_license,
-            verify_time=get_now_pht().strftime("%B %d, %Y - %I:%M %p PHT"),
+            verify_time=rider_card["verified_at_pht"],
         )
 
     @app.get("/api/rider/id-card")
@@ -1013,44 +1073,113 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @app.get("/api/customer/active-booking")
     def api_customer_active_booking():
         conn = get_db()
-        code = (request.args.get("code") or session.get("active_booking_code") or "").strip()
-        phone = (session.get("customer_phone") or "").strip()
+        req_code = (request.args.get("code") or "").strip()
+        req_phone = (request.args.get("phone") or "").strip()
+        sess_code = (session.get("active_booking_code") or "").strip()
+        sess_phone = (session.get("customer_phone") or "").strip()
+
+        def _scrub_if_not_participant(b_obj: dict[str, Any]) -> dict[str, Any]:
+            if _is_booking_participant(b_obj):
+                return b_obj
+            return {k: v for k, v in b_obj.items() if k != "customer_phone"}
+
+        code = req_code or ("" if req_phone else sess_code)
         booking = None
+        grp_bookings: list[dict[str, Any]] = []
         if code:
             booking = get_booking_by_code(conn, code)
-        elif phone:
-            digits = "".join(filter(str.isdigit, phone))
+            if not booking:
+                grp_bookings = get_bookings_by_group_code(conn, code)
+                if grp_bookings:
+                    active_slots = [gb for gb in grp_bookings if gb.get("status") in ("broadcast", "accepted", "in_progress")]
+                    booking = attach_group_metadata(conn, active_slots[0] if active_slots else grp_bookings[0])
+            elif booking.get("group_code"):
+                booking = attach_group_metadata(conn, booking)
+                grp_bookings = get_bookings_by_group_code(conn, booking["group_code"])
+        elif req_phone or sess_phone:
+            target_phone = req_phone or sess_phone
+            can_lookup_phone = _admin_ok() or (
+                bool(sess_phone) and normalize_ph_phone(sess_phone) == normalize_ph_phone(target_phone)
+            )
+            if not can_lookup_phone:
+                return jsonify({"active": False, "booking": None, "active_trips": []})
+            digits = "".join(filter(str.isdigit, target_phone))
             last10 = digits[-10:] if len(digits) >= 10 else digits
-            cur = conn.execute("""
-                SELECT b.*,
-                       r.name AS rider_name, r.phone AS rider_phone, r.bike_model AS rider_bike,
-                       r.plate_number AS rider_plate, r.color AS rider_color, r.last_lat AS rider_lat,
-                       r.last_lng AS rider_lng, r.rating_avg AS rider_rating,
-                       r.avatar_url AS rider_avatar
-                FROM bookings b
-                LEFT JOIN riders r ON b.rider_id = r.id
-                WHERE (b.customer_phone = ? OR b.customer_phone LIKE ? OR b.customer_phone LIKE ?)
-                  AND b.status IN ('broadcast', 'accepted', 'in_progress')
-                ORDER BY b.id DESC LIMIT 1
-            """, (phone, f"%{last10}", f"0{last10}"))
+            norm_p = normalize_ph_phone(target_phone) or target_phone
+            if len(digits) >= 10:
+                cur = conn.execute("""
+                    SELECT b.*,
+                           r.name AS rider_name, r.phone AS rider_phone, r.bike_model AS rider_bike,
+                           r.plate_number AS rider_plate, r.color AS rider_color, r.last_lat AS rider_lat,
+                           r.last_lng AS rider_lng, r.rating_avg AS rider_rating,
+                           r.avatar_url AS rider_avatar
+                    FROM bookings b
+                    LEFT JOIN riders r ON b.rider_id = r.id
+                    WHERE (b.customer_phone = ? OR b.customer_phone = ? OR b.customer_phone LIKE ? OR b.customer_phone LIKE ?)
+                      AND b.status IN ('broadcast', 'accepted', 'in_progress')
+                    ORDER BY b.id DESC LIMIT 1
+                """, (target_phone, norm_p, f"%{last10}", f"0{last10}"))
+            else:
+                cur = conn.execute("""
+                    SELECT b.*,
+                           r.name AS rider_name, r.phone AS rider_phone, r.bike_model AS rider_bike,
+                           r.plate_number AS rider_plate, r.color AS rider_color, r.last_lat AS rider_lat,
+                           r.last_lng AS rider_lng, r.rating_avg AS rider_rating,
+                           r.avatar_url AS rider_avatar
+                    FROM bookings b
+                    LEFT JOIN riders r ON b.rider_id = r.id
+                    WHERE (b.customer_phone = ? OR b.customer_phone = ?)
+                      AND b.status IN ('broadcast', 'accepted', 'in_progress')
+                    ORDER BY b.id DESC LIMIT 1
+                """, (target_phone, norm_p))
             row = cur.fetchone()
             if row:
-                booking = dict(row)
+                booking = attach_group_metadata(conn, dict(row))
+                if booking.get("group_code"):
+                    grp_bookings = get_bookings_by_group_code(conn, booking["group_code"])
 
-        if booking and booking.get("status") in ("broadcast", "accepted", "in_progress"):
-            session["active_booking_code"] = booking["booking_code"]
+        active_trips: list[dict[str, Any]] = []
+        if sess_phone:
+            active_trips = [
+                _scrub_if_not_participant(t)
+                for t in get_customer_active_bookings(conn, phone=sess_phone, limit=20)
+            ]
+
+        grp_summary = build_booking_group_summary(grp_bookings) if len(grp_bookings) > 1 else None
+        is_grp = bool(grp_summary and booking and booking.get("group_code"))
+        grp_code_val = (booking.get("group_code") or "") if is_grp else ""
+        has_active_group = bool(grp_summary and int(grp_summary.get("active_count") or 0) > 0)
+
+        if booking and (booking.get("status") in ("broadcast", "accepted", "in_progress") or has_active_group):
+            safe_booking = _scrub_if_not_participant(booking)
+            track_ref = grp_code_val if is_grp else safe_booking["booking_code"]
             return jsonify({
                 "active": True,
-                "booking": booking,
-                "tracking_url": f"/track/{booking['booking_code']}",
+                "booking": safe_booking,
+                "is_group": is_grp,
+                "group_code": grp_code_val,
+                "group_summary": grp_summary,
+                "active_trips": active_trips,
+                "tracking_url": f"/track/{track_ref}",
             })
 
         if booking:
-            session.pop("active_booking_code", None)
-            return jsonify({"active": False, "booking": booking, "status": booking.get("status")})
+            if sess_code and sess_code.upper() in ((booking.get("booking_code") or "").upper(), (booking.get("group_code") or "").upper()):
+                session.pop("active_booking_code", None)
+            safe_booking = _scrub_if_not_participant(booking)
+            return jsonify({
+                "active": False,
+                "booking": safe_booking,
+                "status": safe_booking.get("status"),
+                "is_group": is_grp,
+                "group_code": grp_code_val,
+                "group_summary": grp_summary,
+                "active_trips": active_trips,
+            })
 
-        session.pop("active_booking_code", None)
-        return jsonify({"active": False, "booking": None})
+        if sess_code and (not req_code or req_code.upper() == sess_code.upper()):
+            session.pop("active_booking_code", None)
+        return jsonify({"active": False, "booking": None, "active_trips": active_trips})
 
     @app.post("/api/customer/register")
     def api_customer_register():
@@ -1068,29 +1197,38 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
         if not name:
             return jsonify({"success": False, "error": "Please enter your full name."}), 400
-        if not phone or len(phone) < 7:
+        clean_phone = normalize_ph_phone(phone)
+        if not clean_phone or len(clean_phone) < 7:
             return jsonify({"success": False, "error": "Please provide a valid Philippine phone number."}), 400
         if not email or "@" not in email:
             return jsonify({"success": False, "error": "Please enter a valid email address (e.g. maria@gmail.com)."}), 400
         if not password or len(password) < 6:
             return jsonify({"success": False, "error": "Password must be at least 6 characters long."}), 400
 
+        existing_c = get_customer_by_phone(conn, clean_phone)
+        if existing_c and ((existing_c.get("password_hash") or "").strip() or existing_c.get("is_verified")):
+            return jsonify({"success": False, "error": "This phone number is already registered. Please log in instead."}), 409
+        existing_e = get_customer_by_phone(conn, email)
+        if existing_e and (not existing_c or existing_e.get("id") != existing_c.get("id")) and ((existing_e.get("password_hash") or "").strip() or existing_e.get("is_verified")):
+            return jsonify({"success": False, "error": "This email address is already registered. Please log in instead."}), 409
+
         avatar_url = ""
         if avatar_b64 and "," in avatar_b64:
             try:
                 raw_bytes, mimetype, _ext = _decode_image(avatar_b64, 5 * 1024 * 1024)
-                safe_p = "".join(c for c in phone if c.isalnum()) or "cust"
+                safe_p = "".join(c for c in clean_phone if c.isalnum()) or "cust"
                 ts = int(datetime.now().timestamp())
                 fname = f"cust_{safe_p}_{ts}.jpg"
                 avatar_url = save_uploaded_media(conn, fname, raw_bytes, mimetype)
+            except ValueError as e:
+                return jsonify({"success": False, "error": str(e)}), 400
             except Exception as e:
                 print("Failed to save customer avatar:", e)
                 try:
                     conn.rollback()
                 except Exception:
                     pass
-                if len(avatar_b64) < 120000:
-                    avatar_url = avatar_b64
+                return jsonify({"success": False, "error": "Failed to save profile photo."}), 500
 
         try:
             cust = register_customer(conn, name=name, phone=phone, password=password, barangay=barangay, email=email, avatar_url=avatar_url)
@@ -1141,6 +1279,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         session.pop("customer_name", None)
         session.pop("customer_id", None)
         session.pop("customer_avatar", None)
+        session.pop("active_booking_code", None)
+        session.pop("last_completed_code", None)
         return jsonify({"success": True, "message": "Logged out successfully."})
 
     @app.post("/api/customer/forgot-password")
@@ -1172,15 +1312,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         matches = False
         if cust_email and cust_email == email:
             matches = True
-        elif not cust_email:
-            if name_input and name_input == cust_name:
-                matches = True
-            elif "@" in email:
-                matches = True
-                try:
-                    conn.execute("UPDATE customers SET email = ? WHERE id = ?", (email, cust["id"]))
-                except Exception:
-                    pass
+        elif not cust_email and name_input and cust_name and name_input == cust_name:
+            matches = True
 
         if not matches:
             return jsonify({
@@ -1231,6 +1364,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "total_rides": len(history),
                 "total_spent": sum(float(b.get("fare_amount") or 0) for b in history if b.get("status") == "completed")
             }
+        if customer and isinstance(customer, dict):
+            customer = {k: v for k, v in customer.items() if k != "password_hash"}
         return jsonify({
             "success": True,
             "customer": customer,
@@ -1462,16 +1597,17 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 dropoff_lat, dropoff_lng = geo_d["lat"], geo_d["lng"]
 
         client_road_km = None
+        raw_rkm = data.get("road_km")
         try:
-            if data.get("road_km"):
-                client_road_km = float(data.get("road_km"))
+            if raw_rkm is not None and str(raw_rkm).strip() != "":
+                client_road_km = float(raw_rkm)
         except (ValueError, TypeError):
             client_road_km = None
 
         if service_type == "tour_guide":
             km = 0.0
         elif pickup_lat and pickup_lng and dropoff_lat and dropoff_lng:
-            if client_road_km and client_road_km > 0:
+            if client_road_km is not None and client_road_km >= 0:
                 km = round(client_road_km, 2)
             else:
                 km, _ = calculate_road_km(pickup_lat, pickup_lng, dropoff_lat, dropoff_lng)
@@ -1484,38 +1620,17 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         except (ValueError, TypeError):
             estimated_budget = 0.0
 
-        is_large_store = False if service_type == "tour_guide" else bool(data.get("is_large_store", False))
-        extra_stores_count = 0 if service_type == "tour_guide" else int(data.get("extra_stores_count") or 0)
-        is_bulky = False if service_type == "tour_guide" else (bool(data.get("is_bulky_or_high_value", False)) or (estimated_budget >= 2000.0))
+        no_errand_extras = service_type in ("tour_guide", "pahatud", "pakuha")
+        is_large_store = False if no_errand_extras else bool(data.get("is_large_store", False))
+        try:
+            extra_stores_count = 0 if no_errand_extras else max(0, int(data.get("extra_stores_count") or 0))
+        except (ValueError, TypeError):
+            extra_stores_count = 0
+        is_bulky = False if no_errand_extras else (bool(data.get("is_bulky_or_high_value", False)) or (estimated_budget >= 2000.0))
 
-        full_addr = f"{pickup_address} {dropoff_address} {item_notes}".lower()
-        hinterland_keywords = [
-            # Mambajao Uplands & Steep Routes
-            "phivolcs", "observatory", "volcano observatory", "quiboro", "quipasa",
-            "ardent", "esperanza", "tagdo", "timogsay", "timugsay", "cogon", "sibato",
-            "katobli", "kaolyong", "sorosoro", "sorosro", "soro'soro", "soro-soro", "soro soro",
-            "highland", "utopia", "binunsaran", "nanaw", "granelandia", "itum", "volcano house",
-            "km 11", "hibok-hibok", "hibok hibok", "katibawasan", "sa-ay", "sa ay", "saay",
-            "upper pandan", "kanangkaan", "maubog", "pandayan", "litican", "upper balbagon",
-            "tinago", "upper lakas", "upper anito", "upper magting", "benhaan", "macao",
-            "bas-iao", "basiao", "upper yumbing", "upper naasag",
-            # Catarman Uplands & Steep Routes
-            "tuasan", "mainit", "santo nino", "santo niño", "sto. nino", "sto. niño", "sto nino", "sto niño",
-            "manduao", "mandawa", "bura", "soda water", "liloan", "licoan",
-            "vulcan", "walkway", "old volcano", "stations of the cross", "piyakong", "tres marias", "tresmarias",
-            # Mahinog Uplands & Steep Routes
-            "owakan", "puntod", "san isidro", "san miguel", "tubod", "tupsan pequeno", "tupsan pequeño",
-            # Sagay Uplands & Steep Routes
-            "binangawan", "mantalaga", "cuna", "cuña", "kital-is", "kitalis", "bacnit", "bugang", "bug-ang", "mayana", "upper sagay",
-            # Guinsiliban Uplands & Steep Routes
-            "butay", "cabuan", "upper cantaan", "ibabaw cantaan",
-            # General Upland / Steep Terms
-            "bukid", "mountain", "hinterland", "tungason", "upland", "steep"
-        ]
         is_hinterland = False if service_type == "tour_guide" else (
             bool(data.get("is_hinterland", False))
-            or any(k in full_addr for k in hinterland_keywords)
-            or is_hinterland_route(pickup_address, dropoff_address, item_notes, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng)
+            or is_hinterland_route(pickup_address, dropoff_address, "", pickup_lat, pickup_lng, dropoff_lat, dropoff_lng)
         )
 
         if is_hinterland and "hinterland" not in item_notes.lower() and "bukid" not in item_notes.lower():
@@ -1560,44 +1675,67 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if payment_method not in ("cash", "gcash", "maya"):
             payment_method = "cash"
 
+        try:
+            riders_count = max(1, min(10, int(data.get("riders_count") or data.get("group_size") or 1)))
+        except (ValueError, TypeError):
+            riders_count = 1
+
         scheduled_at = (data.get("scheduled_at") or "").strip() or None
         promo_code = (data.get("promo_code") or "").strip().upper() if _promos_on() else ""
         discount_amount = 0.0
+        promo_code_id = None
 
         if promo_code:
-            promo_res = validate_promo_code(conn, promo_code, fare_amount)
-            if promo_res["valid"]:
+            group_base_total = round(fare_amount * riders_count, 2)
+            promo_res = validate_promo_code(conn, promo_code, group_base_total)
+            if promo_res["valid"] and apply_promo_code(conn, promo_code):
                 discount_amount = promo_res["discount_amount"]
-                fare_amount = promo_res["new_fare"]
-                apply_promo_code(conn, promo_code)
+                promo_code_id = promo_res.get("promo_id")
 
         customer_password = (data.get("customer_password") or "").strip()
         customer_barangay = (data.get("customer_barangay") or "").strip()
-        is_authenticated = bool(session.get("customer_phone") and session.get("customer_phone") == customer_phone)
+        norm_cust_phone = normalize_ph_phone(customer_phone) or customer_phone
+        is_authenticated = bool(
+            session.get("customer_phone")
+            and normalize_ph_phone(session.get("customer_phone") or "") == norm_cust_phone
+        )
 
         if not app.config.get("TESTING") and not is_authenticated and not customer_password:
             return jsonify({
                 "error": "Kinahanglan mo-Sign In o mag-Register una aron ma-verify ang imong account sa dili pa mo-broadcast sa mga riders."
             }), 401
 
-        if customer_password or customer_barangay:
-            try:
-                cust = register_customer(conn, customer_name, customer_phone, customer_password, customer_barangay)
+        if not is_authenticated and customer_password:
+            if len(customer_password) < 6:
+                return jsonify({"error": "Password must be at least 6 characters long."}), 400
+            existing_c = get_customer_by_phone(conn, norm_cust_phone)
+            if existing_c and (existing_c.get("password_hash") or "").strip():
+                if not check_password_hash(existing_c["password_hash"], customer_password):
+                    return jsonify({"error": "This phone number is already registered. Please Sign In with your password."}), 401
+                session["customer_id"] = existing_c["id"]
+                session["customer_phone"] = existing_c["phone"]
+                session["customer_name"] = existing_c["name"]
+                session["customer_avatar"] = existing_c.get("avatar_url", "")
+            else:
+                cust = register_customer(conn, customer_name, norm_cust_phone, customer_password, customer_barangay)
                 session["customer_id"] = cust["id"]
                 session["customer_phone"] = cust["phone"]
                 session["customer_name"] = cust["name"]
-            except Exception:
-                pass
+                session["customer_avatar"] = cust.get("avatar_url", "")
+        elif is_authenticated:
+            if customer_barangay and session.get("customer_id"):
+                try:
+                    conn.execute(
+                        "UPDATE customers SET barangay = COALESCE(NULLIF(barangay, ''), ?) WHERE id = ?",
+                        (customer_barangay, int(session["customer_id"])),
+                    )
+                except Exception:
+                    pass
         else:
             try:
-                get_or_create_customer(conn, customer_phone, customer_name)
+                get_or_create_customer(conn, norm_cust_phone, customer_name)
             except Exception:
                 pass
-
-        try:
-            riders_count = max(1, min(10, int(data.get("riders_count") or data.get("group_size") or 1)))
-        except (ValueError, TypeError):
-            riders_count = 1
 
         group_code, created_bookings = create_booking_group(
             conn=conn,
@@ -1617,6 +1755,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             payment_method=payment_method,
             scheduled_at=scheduled_at,
             promo_code=promo_code,
+            promo_code_id=promo_code_id,
             total_discount=discount_amount,
             riders_count=riders_count,
         )
@@ -1626,7 +1765,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         group_summary = build_booking_group_summary(created_bookings) if len(created_bookings) > 1 else None
 
         if booking:
-            session["active_booking_code"] = booking["booking_code"]
+            session["active_booking_code"] = group_code if (group_code and riders_count > 1) else booking["booking_code"]
             session["customer_phone"] = booking["customer_phone"]
             session["customer_name"] = booking["customer_name"]
 
@@ -1636,6 +1775,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             else "Your booking has been broadcasted to all active riders!"
         )
 
+        track_ref = group_code if (group_code and riders_count > 1) else (booking["booking_code"] if booking else "")
+        per_rider_out = group_summary["per_rider_fare"] if group_summary else (booking["fare_amount"] if booking else fare_amount)
+        total_fare_out = group_summary["total_fare"] if group_summary else (booking["fare_amount"] if booking else fare_amount)
+
         return jsonify({
             "success": True,
             "message": msg_text,
@@ -1643,9 +1786,11 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "bookings": created_bookings,
             "group_code": group_code,
             "group_summary": group_summary,
+            "per_rider_fare": per_rider_out,
+            "total_fare": total_fare_out,
             "riders_count": riders_count,
             "breakdown": breakdown,
-            "tracking_url": f"/track/{booking['booking_code']}" if booking else "/",
+            "tracking_url": f"/track/{track_ref}" if track_ref else "/",
         }), 201
 
     # -------------------------------------------------------------------------
@@ -1661,10 +1806,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             booking = get_booking_by_code(conn, code_or_id)
         if not booking:
             return jsonify({"error": "Booking not found."}), 404
-        if code_or_id.isdigit() and not _is_booking_participant(booking):
+        if not _is_booking_participant(booking):
             return jsonify({"error": "Not allowed."}), 403
 
-        after_id = int(request.args.get("after") or 0)
+        try:
+            after_id = int(request.args.get("after") or 0)
+        except (ValueError, TypeError):
+            after_id = 0
         messages = get_booking_messages(conn, booking["id"], after_id=after_id)
         return jsonify({
             "success": True,
@@ -1684,7 +1832,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if not booking:
             return jsonify({"error": "Booking not found."}), 404
 
-        if code_or_id.isdigit() and not _is_booking_participant(booking):
+        if not _is_booking_participant(booking):
             return jsonify({"error": "Not allowed."}), 403
         limited = _throttle("chat", _client_ip(), 120, 600)
         if limited:
@@ -1697,14 +1845,20 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         _rid = _rider_id_from_session()
         sender_role = "rider" if (_rid and booking.get("rider_id") == _rid) else "customer"
 
-        sender_name = (data.get("sender_name") or "").strip()
-        if not sender_name:
-            sender_name = "Kuya Rider" if sender_role == "rider" else booking["customer_name"]
+        if sender_role == "rider":
+            sender_name = booking.get("rider_name") or "Kuya Rider"
+        elif _admin_ok() and not _is_booking_customer(booking):
+            sender_name = "CCRC Admin"
+        else:
+            sender_name = booking.get("customer_name") or "Passenger"
 
         new_msg = add_booking_message(conn, booking["id"], sender_role, sender_name, text)
         conn.commit()
 
-        after_id = int(request.args.get("after") or 0)
+        try:
+            after_id = int(request.args.get("after") or 0)
+        except (ValueError, TypeError):
+            after_id = 0
         messages = get_booking_messages(conn, booking["id"], after_id=after_id)
         return jsonify({
             "success": True,
@@ -1985,14 +2139,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 booking = next((gb for gb in grp_list if (gb.get("booking_code") or "").upper() == req_slot), grp_list[0])
         if not booking:
             return render_template("track.html", booking=None, error="Booking not found."), 404
-        if booking.get("status") in ("broadcast", "accepted", "in_progress"):
-            session["active_booking_code"] = booking["booking_code"]
-        else:
-            if booking.get("status") == "completed":
-                session["last_completed_code"] = booking["booking_code"]
+        if booking.get("status") not in ("broadcast", "accepted", "in_progress"):
             if session.get("active_booking_code") == booking["booking_code"]:
                 session.pop("active_booking_code", None)
-        return render_template("track.html", booking=booking, active_nav="track")
+        if _is_booking_participant(booking):
+            safe_booking = booking
+        else:
+            safe_booking = {k: v for k, v in booking.items() if k not in ("customer_phone",)}
+        return render_template("track.html", booking=safe_booking, active_nav="track")
 
     @app.get("/api/bookings/track/<booking_code>")
     def api_track_booking(booking_code: str):
@@ -2274,13 +2428,18 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @app.get("/api/rider/co-riders")
     def get_rider_co_riders():
         conn = get_db()
-        riders = get_online_riders(conn)
-        live_statuses = get_rider_live_statuses(conn, recent_completed_minutes=15)
         current_rider_id = _rider_id_from_session()
         if not current_rider_id:
-            q_rid = request.args.get("rider_id", type=int)
-            if q_rid and get_rider_by_id(conn, q_rid):
-                current_rider_id = q_rid
+            return jsonify({
+                "success": False,
+                "error": "Rider login required.",
+                "total_online": 0,
+                "available_count": 0,
+                "status_counts": {},
+                "co_riders": [],
+            }), 401
+        riders = get_online_riders(conn)
+        live_statuses = get_rider_live_statuses(conn, recent_completed_minutes=15)
 
         status_label_map = {
             "accepted": "Accepted Booking",
@@ -2319,7 +2478,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "plate_number": r["plate_number"],
                 "municipality": r.get("municipality") or "Mambajao",
                 "avatar_url": r.get("avatar_url") or "",
-                "license_no": r.get("license_no") or "",
                 "rating_avg": r.get("rating_avg") or 5.0,
                 "last_lat": r.get("last_lat"),
                 "last_lng": r.get("last_lng"),
@@ -2596,24 +2754,15 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
         txns = get_rider_transactions(conn, r_id, limit=50)
         now_pht_str = get_now_pht().strftime("%Y-%m-%d")
+        summary = get_rider_transaction_summary(conn, r_id, now_pht_str)
 
-        today_earnings = sum(
-            float(t["amount"])
-            for t in txns
-            if t["status"] == "completed" and str(t["created_at"]).startswith(now_pht_str)
-        )
-        all_time_earnings = sum(
-            float(t["amount"])
-            for t in txns
-            if t["status"] == "completed"
-        )
         return jsonify({
             "success": True,
             "rider_id": r_id,
             "transactions": txns,
-            "today_earnings": today_earnings,
-            "all_time_earnings": all_time_earnings,
-            "total_transactions": len(txns),
+            "today_earnings": summary["today_earnings"],
+            "all_time_earnings": summary["all_time_earnings"],
+            "total_transactions": summary["total_transactions"],
         })
 
     # -------------------------------------------------------------------------
@@ -2720,11 +2869,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         transactions = get_all_transactions(conn, limit=200)
         customers = get_all_customers(conn)
         fin_summary = get_financial_summary(conn)
+        booking_counts = get_booking_summary_counts(conn)
 
         stats = {
-            "total_bookings": len(recent_bookings),
-            "completed": sum(1 for b in recent_bookings if b["status"] == "completed"),
-            "active_now": sum(1 for b in recent_bookings if b["status"] in ("broadcast", "accepted", "in_progress")),
+            "total_bookings": booking_counts["total_bookings"],
+            "completed": booking_counts["completed"],
+            "active_now": booking_counts["active_now"],
             "online_riders": sum(1 for r in riders if r["is_online"] == 1 and r["status"] == "active"),
             "pending_riders": sum(1 for r in riders if r["status"] == "pending"),
             "total_riders": len(riders),

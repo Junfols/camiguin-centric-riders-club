@@ -185,6 +185,8 @@
       const data = await res.json();
       if (data && data.logged_in && data.customer) {
         setStoredCustomer(data.customer, { silent: true });
+      } else if (data && data.logged_in === false) {
+        setStoredCustomer(null);
       }
     } catch (_) {}
   }
@@ -388,8 +390,10 @@
           return;
         }
 
-        resetBtn.disabled = true;
-        resetBtn.textContent = "Verifying and saving...";
+        if (resetBtn) {
+          resetBtn.disabled = true;
+          resetBtn.textContent = "Verifying and saving...";
+        }
 
         try {
           const res = await fetch("/api/customer/forgot-password", {
@@ -401,13 +405,18 @@
               new_password: newPwd,
             }),
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Failed to reset password.");
+          const rawText = await res.text();
+          let data = null;
+          try { data = rawText ? JSON.parse(rawText) : null; } catch (_) {}
+          if (!res.ok) throw new Error((data && data.error) || `Failed to reset password (${res.status}).`);
+          if (!data) throw new Error("Invalid server response.");
 
           forgotMsg.style.background = "#dcfce7";
           forgotMsg.style.color = "#166534";
           forgotMsg.style.border = "1px solid #86efac";
-          forgotMsg.innerHTML = "✅ <strong>Success!</strong> " + (data.message || "Your password has been reset.") + "<br><small>Redirecting you to Log In...</small>";
+          forgotMsg.innerHTML = "✅ <strong>Success!</strong> <span id=\"c-forgot-msg-body\"></span><br><small>Redirecting you to Log In...</small>";
+          const forgotMsgBody = document.getElementById("c-forgot-msg-body");
+          if (forgotMsgBody) forgotMsgBody.textContent = data.message || "Your password has been reset.";
           forgotMsg.classList.remove("hidden");
 
           const loginPhoneInput = document.getElementById("c-login-phone");
@@ -426,8 +435,10 @@
           forgotMsg.textContent = err.message;
           forgotMsg.classList.remove("hidden");
         } finally {
-          resetBtn.disabled = false;
-          resetBtn.textContent = "Save New Password →";
+          if (resetBtn) {
+            resetBtn.disabled = false;
+            resetBtn.textContent = "Save New Password →";
+          }
         }
       });
     }
@@ -451,8 +462,11 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ phone, password }),
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Login failed");
+          const rawText = await res.text();
+          let data = null;
+          try { data = rawText ? JSON.parse(rawText) : null; } catch (_) {}
+          if (!res.ok) throw new Error((data && data.error) || `Login failed (${res.status}).`);
+          if (!data || !data.customer) throw new Error("Invalid server response.");
 
           setStoredCustomer(data.customer);
           closeModal();
@@ -609,10 +623,12 @@
     document.addEventListener("DOMContentLoaded", function () {
       bindAuthHandlers();
       syncUI();
+      refreshProfileFromServer();
     });
   } else {
     bindAuthHandlers();
     syncUI();
+    refreshProfileFromServer();
   }
   window.addEventListener("pageshow", syncUI);
   window.addEventListener("storage", syncUI);

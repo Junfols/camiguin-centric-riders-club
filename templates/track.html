@@ -156,7 +156,7 @@
     </div>
 
     <div class="rider-actions-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">
-      <button type="button" id="rider-call-btn" onclick="if(window.CCRCVoiceCall){window.CCRCVoiceCall.startCall();}" class="btn btn-primary" style="text-align:center;background:#16a34a;border-color:#16a34a;font-weight:700;cursor:pointer;">
+      <button type="button" id="rider-call-btn" class="btn btn-primary" style="text-align:center;background:#16a34a;border-color:#16a34a;font-weight:700;cursor:pointer;">
         🔊 Free In-App Call
       </button>
       <a id="rider-sms-btn" href="sms:{{ booking.rider_phone }}" class="btn btn-outline" style="text-align:center;">
@@ -389,7 +389,7 @@
       {% endif %}
       <div class="trip-detail-item">
         <span class="detail-label">Customer:</span>
-        <span>{{ booking.customer_name }} ({{ booking.customer_phone }})</span>
+        <span>{{ booking.customer_name }}{% if booking.customer_phone %} ({{ booking.customer_phone }}){% endif %}</span>
       </div>
 
       <div id="track-purchase-box" class="trip-detail-item {% if not (booking.purchase_amount and booking.purchase_amount > 0) %}hidden{% endif %}" style="display:block;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:12px;margin-top:10px;">

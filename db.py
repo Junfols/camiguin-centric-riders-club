@@ -3408,11 +3408,15 @@ def calculate_haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -
     r = 6371.0  # Earth radius in kilometers
     d_lat = math.radians(lat2 - lat1)
     d_lng = math.radians(lng2 - lng1)
-    a = (
-        math.sin(d_lat / 2.0) ** 2
-        + math.cos(math.radians(lat1))
-        * math.cos(math.radians(lat2))
-        * math.sin(d_lng / 2.0) ** 2
+    a = min(
+        1.0,
+        max(
+            0.0,
+            math.sin(d_lat / 2.0) ** 2
+            + math.cos(math.radians(lat1))
+            * math.cos(math.radians(lat2))
+            * math.sin(d_lng / 2.0) ** 2,
+        ),
     )
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
     return round(r * c, 2)
@@ -3754,13 +3758,8 @@ HINTERLAND_ROUTE_KEYWORDS: tuple[str, ...] = (
     "nanaw",
     "tuasan",
     "binangawan",
-    "benhaan",
     "upper pandan",
     "pandan upland",
-    "kanangkaan",
-    "maubog",
-    "pandayan",
-    "litican",
     "upper balbagon",
     "sitio tinago",
     "tinago balbagon",
@@ -3777,8 +3776,6 @@ HINTERLAND_ROUTE_KEYWORDS: tuple[str, ...] = (
     "basiao",
     "upper yumbing",
     "upper naasag",
-    "katobli",
-    "kaolyong",
     "sibato reservoir",
     "volcano house",
     "km 11 itum",
@@ -3788,13 +3785,7 @@ HINTERLAND_ROUTE_KEYWORDS: tuple[str, ...] = (
     "sto. niño",
     "sto nino",
     "sto niño",
-    "mainit",
-    "manduao",
-    "mandawa",
-    "bura",
     "soda water",
-    "liloan",
-    "licoan",
     "mount vulcan",
     "mt. vulcan",
     "mt vulcan",
@@ -3802,29 +3793,18 @@ HINTERLAND_ROUTE_KEYWORDS: tuple[str, ...] = (
     "walkway to old volcano",
     "old volcano",
     "stations of the cross",
-    "piyakong",
     "tres marias",
-    "owakan",
-    "puntod",
     "san isidro",
     "san miguel",
-    "tubod",
     "tupsan pequeno",
     "tupsan pequeño",
     "tupsan mahinog",
-    "cuna",
     "cuña",
     "kital-is",
     "kitalis",
     "upper cuna",
-    "bacnit",
-    "bugang",
     "bug-ang",
-    "mayana",
-    "mantalaga",
     "upper sagay",
-    "butay",
-    "cabuan",
     "upper cantaan",
     "cantaan upland",
     "ibabaw cantaan",
@@ -3952,7 +3932,7 @@ def is_hinterland_route(
     ('tungason' / hinterland) areas so +₱30 surcharge applies consistently for ALL services.
     Checks both place names/keywords and resolved pickup/dropoff coordinates.
     """
-    full_addr = f"{pickup_address or ''} {dropoff_address or ''} {item_notes or ''}".lower()
+    full_addr = f"{pickup_address or ''} {dropoff_address or ''}".lower()
     if any(k in full_addr for k in HINTERLAND_ROUTE_KEYWORDS):
         return True
     if _HINTERLAND_BOUNDARY_RE.search(full_addr):
@@ -4032,7 +4012,7 @@ def calculate_fare(
     service_add = 0.0
     if st == "pabili":
         service_add = _num("pabili_service_fee", 20.0)
-    elif st in ("pasugo", "pabayad", "delivery", "courier", "errand", "cargo"):
+    elif st in ("pasugo", "pabayad", "padala", "delivery", "courier", "errand", "cargo"):
         service_add = _num("pasugo_service_fee", _num("pabili_service_fee", 20.0))
 
     # 3. Queuing / Large store fee (+₱30 default)
@@ -4148,11 +4128,13 @@ class DatabaseConnection:
         self._raw.rollback()
 
     def close(self) -> None:
-        if self.backend == "postgresql" and getattr(self, "_pool_url", None):
+        pool_url = getattr(self, "_pool_url", None)
+        if self.backend == "postgresql" and pool_url:
+            self._pool_url = None
             try:
                 if not self._raw.closed:
                     self._raw.rollback()
-                    _PG_POOLS.setdefault(self._pool_url, queue.Queue(maxsize=10)).put_nowait(self._raw)
+                    _PG_POOLS.setdefault(pool_url, queue.Queue(maxsize=10)).put_nowait(self._raw)
                     return
             except Exception:
                 pass
@@ -4205,6 +4187,7 @@ def init_db(conn: DatabaseConnection) -> None:
         _create_postgres_schema(conn)
         for migration in [
             "ALTER TABLE riders ADD COLUMN IF NOT EXISTS license_no VARCHAR(64) DEFAULT ''",
+            "ALTER TABLE riders ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN IF NOT EXISTS email VARCHAR(160) DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN IF NOT EXISTS gcash_number VARCHAR(32) DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN IF NOT EXISTS gcash_qr_url TEXT DEFAULT ''",
@@ -4246,6 +4229,7 @@ def init_db(conn: DatabaseConnection) -> None:
         _create_sqlite_schema(conn)
         for migration in [
             "ALTER TABLE riders ADD COLUMN license_no TEXT DEFAULT ''",
+            "ALTER TABLE riders ADD COLUMN avatar_url TEXT DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN email TEXT DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN gcash_number TEXT DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN gcash_qr_url TEXT DEFAULT ''",
@@ -4976,7 +4960,8 @@ def _seed_initial_data(conn: DatabaseConnection) -> None:
         if not existing_txns or existing_txns["c"] == 0:
             now_iso = get_now_pht().isoformat(timespec="seconds")
             bookings_rows = conn.execute("SELECT * FROM bookings ORDER BY id ASC").fetchall()
-            for b in bookings_rows:
+            for raw_b in bookings_rows:
+                b = dict(raw_b)
                 r_id = b.get("rider_id")
                 r_name = ""
                 if r_id:
@@ -5055,11 +5040,10 @@ def get_rider_by_phone(conn: DatabaseConnection, identifier: str) -> dict[str, A
         return None
     ident = str(identifier).strip()
 
-    # 1. Search by email if it looks like an email or as direct match
+    # 1. Search by email strictly when input looks like an email (never fall through to digit extraction)
     if "@" in ident:
         row = conn.execute("SELECT * FROM riders WHERE LOWER(TRIM(email)) = LOWER(?)", (ident,)).fetchone()
-        if row:
-            return dict(row)
+        return dict(row) if row else None
 
     clean = normalize_ph_phone(ident)
     unspaced = ident.replace(" ", "").replace("-", "")
@@ -5483,7 +5467,7 @@ def create_booking(
             code,
             service_type,
             customer_name.strip(),
-            customer_phone.strip(),
+            normalize_ph_phone(customer_phone) or customer_phone.strip(),
             pickup_address.strip(),
             pickup_lat,
             pickup_lng,
@@ -6110,8 +6094,17 @@ def accept_booking(conn: DatabaseConnection, booking_id: int, rider_id: int) -> 
         UPDATE bookings
         SET status = 'accepted', rider_id = ?, accepted_at = ?
         WHERE id = ? AND status = 'broadcast' AND rider_id IS NULL
+          AND (
+            COALESCE(group_code, '') = ''
+            OR NOT EXISTS (
+              SELECT 1 FROM bookings b2
+              WHERE UPPER(b2.group_code) = UPPER(bookings.group_code)
+                AND b2.rider_id = ?
+                AND b2.status IN ('accepted', 'in_progress')
+            )
+          )
         """,
-        (rider_id, now, booking_id),
+        (rider_id, now, booking_id, rider_id),
     )
     # Check if row was updated
     rowcount = cur.rowcount if hasattr(cur, "rowcount") else 0
@@ -6453,29 +6446,40 @@ def update_booking_status(conn: DatabaseConnection, booking_id: int, new_status:
         extra_params.append(now)
 
     params = [new_status] + extra_params + [booking_id, new_status]
-    cur = conn.execute(f"UPDATE bookings SET status = ?{extra_col} WHERE id = ? AND status != ?", tuple(params))
+    cur = conn.execute(
+        f"UPDATE bookings SET status = ?{extra_col} WHERE id = ? AND status != ? AND status NOT IN ('completed', 'cancelled')",
+        tuple(params),
+    )
     rowcount = cur.rowcount if hasattr(cur, "rowcount") else 0
     if rowcount == 0:
         return False
 
-    if new_status == "completed" and existing.get("rider_id"):
-        conn.execute("UPDATE riders SET total_trips = COALESCE(total_trips, 0) + 1 WHERE id = ?", (existing["rider_id"],))
+    b = get_booking_by_id(conn, booking_id) or existing
+    if new_status == "completed" and b.get("rider_id"):
+        conn.execute("UPDATE riders SET total_trips = COALESCE(total_trips, 0) + 1 WHERE id = ?", (b["rider_id"],))
 
     if new_status in ("completed", "cancelled"):
         try:
             end_open_booking_calls(conn, booking_id, end_reason=f"Booking {new_status}")
         except Exception:
-            pass
+            if conn.backend == "postgresql":
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
 
     # Synchronize transaction and customer stats
     try:
-        b = get_booking_by_id(conn, booking_id)
         if b:
             record_transaction(conn, b, status=new_status, notes=f"Trip status: {new_status}")
             if new_status == "completed":
                 update_customer_stats(conn, b.get("customer_phone", ""), b.get("fare_amount", 0.0))
     except Exception:
-        pass
+        if conn.backend == "postgresql":
+            try:
+                conn.rollback()
+            except Exception:
+                pass
 
     return True
 
@@ -6730,14 +6734,21 @@ def get_booking_messages(
 # -----------------------------------------------------------------------------
 # In-App Voice Call (WebRTC Signaling Functions via Persistent DB)
 # -----------------------------------------------------------------------------
-def _parse_pht_iso(ts_str: str | None) -> datetime | None:
-    raw = (ts_str or "").strip()
+def _parse_pht_iso(ts_str: Any) -> datetime | None:
+    if isinstance(ts_str, datetime):
+        dt = ts_str
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(PHT).replace(tzinfo=None)
+        return dt
+    raw = str(ts_str or "").strip()
     if not raw:
         return None
     try:
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
         dt = datetime.fromisoformat(raw)
         if dt.tzinfo is not None:
-            dt = dt.replace(tzinfo=None)
+            dt = dt.astimezone(PHT).replace(tzinfo=None)
         return dt
     except Exception:
         return None
@@ -7439,25 +7450,34 @@ def export_full_backup(conn: DatabaseConnection) -> dict[str, Any]:
     """
     import base64
 
+    def _row_to_json_dict(row: Any) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for k, v in dict(row).items():
+            if isinstance(v, datetime):
+                out[k] = (v.astimezone(PHT) if v.tzinfo is not None else v).isoformat()
+            else:
+                out[k] = v
+        return out
+
     # 1. Settings
     settings_rows = conn.execute("SELECT key, value FROM settings").fetchall()
     settings_data = [{"key": str(r["key"]), "value": str(r["value"])} for r in settings_rows]
 
     # 2. Riders
     riders_rows = conn.execute("SELECT * FROM riders ORDER BY id ASC").fetchall()
-    riders_data = [dict(r) for r in riders_rows]
+    riders_data = [_row_to_json_dict(r) for r in riders_rows]
 
     # 3. Bookings
     bookings_rows = conn.execute("SELECT * FROM bookings ORDER BY id ASC").fetchall()
-    bookings_data = [dict(r) for r in bookings_rows]
+    bookings_data = [_row_to_json_dict(r) for r in bookings_rows]
 
     # 4. Booking Messages
     messages_rows = conn.execute("SELECT * FROM booking_messages ORDER BY id ASC").fetchall()
-    messages_data = [dict(r) for r in messages_rows]
+    messages_data = [_row_to_json_dict(r) for r in messages_rows]
 
     # 5. Reviews
     reviews_rows = conn.execute("SELECT * FROM reviews ORDER BY id ASC").fetchall()
-    reviews_data = [dict(r) for r in reviews_rows]
+    reviews_data = [_row_to_json_dict(r) for r in reviews_rows]
 
     # 6. Uploaded Media (convert bytea/blob to base64 string)
     media_rows = conn.execute("SELECT filename, mimetype, created_at, data FROM uploaded_media").fetchall()
@@ -7477,19 +7497,19 @@ def export_full_backup(conn: DatabaseConnection) -> dict[str, Any]:
 
     # 7. Tracking Logs (latest 1000)
     tracking_rows = conn.execute("SELECT * FROM tracking_logs ORDER BY id DESC LIMIT 1000").fetchall()
-    tracking_data = [dict(r) for r in reversed(tracking_rows)]
+    tracking_data = [_row_to_json_dict(r) for r in reversed(tracking_rows)]
 
     # 8. Customers
     customers_rows = conn.execute("SELECT * FROM customers ORDER BY id ASC").fetchall()
-    customers_data = [dict(r) for r in customers_rows]
+    customers_data = [_row_to_json_dict(r) for r in customers_rows]
 
     # 9. Promo Codes
     promos_rows = conn.execute("SELECT * FROM promo_codes ORDER BY id ASC").fetchall()
-    promos_data = [dict(r) for r in promos_rows]
+    promos_data = [_row_to_json_dict(r) for r in promos_rows]
 
     # 10. Transactions
     txns_rows = conn.execute("SELECT * FROM transactions ORDER BY id ASC").fetchall()
-    txns_data = [dict(r) for r in txns_rows]
+    txns_data = [_row_to_json_dict(r) for r in txns_rows]
 
     now_iso = datetime.now(timezone.utc).isoformat()
     return {
@@ -7562,6 +7582,10 @@ def restore_full_backup(
     try:
         if wipe_existing:
             # Wipe existing records in reverse dependency order
+            conn.execute("DELETE FROM call_signals")
+            conn.execute("DELETE FROM call_sessions")
+            conn.execute("DELETE FROM rider_call_signals")
+            conn.execute("DELETE FROM rider_call_sessions")
             conn.execute("DELETE FROM transactions")
             conn.execute("DELETE FROM tracking_logs")
             conn.execute("DELETE FROM booking_messages")
@@ -7686,12 +7710,13 @@ def restore_full_backup(
                         customer_phone, pickup_address, pickup_lat, pickup_lng,
                         dropoff_address, dropoff_lat, dropoff_lng, item_notes,
                         estimated_budget, estimated_km, fare_amount, payment_method,
-                        payment_status, payment_ref, payment_sent_at, payment_confirmed_at,
+                        payment_status, receipt_url, purchase_amount,
+                        payment_ref, payment_sent_at, payment_confirmed_at,
                         rider_id, accepted_at, pickup_time, completed_at,
                         cancelled_reason, scheduled_at, promo_code_id, promo_code,
                         discount_amount, transferred_from_rider_id, transfer_reason,
                         transfer_count, group_code, rider_slot, group_size, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         b_id,
@@ -7712,6 +7737,8 @@ def restore_full_backup(
                         float(b.get("fare_amount") or 0.0),
                         b.get("payment_method", "cash"),
                         b.get("payment_status") or "pending",
+                        b.get("receipt_url") or "",
+                        float(b.get("purchase_amount") or 0.0),
                         b.get("payment_ref") or "",
                         b.get("payment_sent_at"),
                         b.get("payment_confirmed_at"),
@@ -7741,12 +7768,13 @@ def restore_full_backup(
                         customer_phone, pickup_address, pickup_lat, pickup_lng,
                         dropoff_address, dropoff_lat, dropoff_lng, item_notes,
                         estimated_budget, estimated_km, fare_amount, payment_method,
-                        payment_status, payment_ref, payment_sent_at, payment_confirmed_at,
+                        payment_status, receipt_url, purchase_amount,
+                        payment_ref, payment_sent_at, payment_confirmed_at,
                         rider_id, accepted_at, pickup_time, completed_at,
                         cancelled_reason, scheduled_at, promo_code_id, promo_code,
                         discount_amount, transferred_from_rider_id, transfer_reason,
                         transfer_count, group_code, rider_slot, group_size, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         code,
@@ -7766,6 +7794,8 @@ def restore_full_backup(
                         float(b.get("fare_amount") or 0.0),
                         b.get("payment_method", "cash"),
                         b.get("payment_status") or "pending",
+                        b.get("receipt_url") or "",
+                        float(b.get("purchase_amount") or 0.0),
                         b.get("payment_ref") or "",
                         b.get("payment_sent_at"),
                         b.get("payment_confirmed_at"),
@@ -7957,7 +7987,10 @@ def restore_full_backup(
             if not c_phone:
                 continue
             if not wipe_existing:
-                conn.execute("DELETE FROM customers WHERE phone = ?", (c_phone,))
+                if c_id is not None:
+                    conn.execute("DELETE FROM customers WHERE id = ? OR phone = ?", (c_id, c_phone))
+                else:
+                    conn.execute("DELETE FROM customers WHERE phone = ?", (c_phone,))
             if c_id is not None:
                 conn.execute(
                     """
@@ -7998,24 +8031,43 @@ def restore_full_backup(
 
         # 9. Restore promo_codes
         for p in tables.get("promo_codes", []):
+            p_id = p.get("id")
             p_code = (p.get("code") or "").strip().upper()
             if not p_code:
                 continue
             if not wipe_existing:
-                conn.execute("DELETE FROM promo_codes WHERE code = ?", (p_code,))
-            conn.execute(
-                """
-                INSERT INTO promo_codes (
-                    code, discount_amount, min_fare, max_uses, uses_count, is_active, expires_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    p_code, float(p.get("discount_amount") or 0.0), float(p.get("min_fare") or 0.0),
-                    int(p.get("max_uses") or 100), int(p.get("uses_count") or 0),
-                    int(p.get("is_active") if p.get("is_active") is not None else 1),
-                    p.get("expires_at"), p.get("created_at") or get_now_pht().isoformat(),
-                ),
-            )
+                if p_id is not None:
+                    conn.execute("DELETE FROM promo_codes WHERE id = ? OR code = ?", (p_id, p_code))
+                else:
+                    conn.execute("DELETE FROM promo_codes WHERE code = ?", (p_code,))
+            if p_id is not None:
+                conn.execute(
+                    """
+                    INSERT INTO promo_codes (
+                        id, code, discount_amount, min_fare, max_uses, uses_count, is_active, expires_at, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        p_id, p_code, float(p.get("discount_amount") or 0.0), float(p.get("min_fare") or 0.0),
+                        int(p.get("max_uses") or 100), int(p.get("uses_count") or 0),
+                        int(p.get("is_active") if p.get("is_active") is not None else 1),
+                        p.get("expires_at"), p.get("created_at") or get_now_pht().isoformat(),
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO promo_codes (
+                        code, discount_amount, min_fare, max_uses, uses_count, is_active, expires_at, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        p_code, float(p.get("discount_amount") or 0.0), float(p.get("min_fare") or 0.0),
+                        int(p.get("max_uses") or 100), int(p.get("uses_count") or 0),
+                        int(p.get("is_active") if p.get("is_active") is not None else 1),
+                        p.get("expires_at"), p.get("created_at") or get_now_pht().isoformat(),
+                    ),
+                )
             restored_summary["promo_codes"] += 1
 
         # 10. Restore transactions
@@ -8045,15 +8097,20 @@ def restore_full_backup(
             )
             restored_summary["transactions"] += 1
 
-        # If Postgres backend, synchronize sequence values
+        # If Postgres backend, synchronize sequence values cleanly
         if conn.backend == "postgresql":
             for seq_tbl in ("riders", "customers", "promo_codes", "bookings", "transactions", "booking_messages", "reviews", "tracking_logs"):
                 try:
+                    conn.execute("SAVEPOINT sp_seq_sync")
                     conn.execute(
-                        f"SELECT setval(pg_get_serial_sequence('{seq_tbl}', 'id'), COALESCE((SELECT MAX(id) FROM {seq_tbl}), 1));"
+                        f"SELECT setval(pg_get_serial_sequence('{seq_tbl}', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM {seq_tbl}), 0), 1), (SELECT MAX(id) FROM {seq_tbl}) IS NOT NULL);"
                     )
+                    conn.execute("RELEASE SAVEPOINT sp_seq_sync")
                 except Exception:
-                    pass
+                    try:
+                        conn.execute("ROLLBACK TO SAVEPOINT sp_seq_sync")
+                    except Exception:
+                        pass
 
     finally:
         if conn.backend == "sqlite":
@@ -8220,8 +8277,11 @@ def register_customer(
     barangay: str = "",
     email: str = "",
     avatar_url: str = "",
+    allow_overwrite: bool = False,
 ) -> dict[str, Any]:
     clean_phone = normalize_ph_phone(phone)
+    if not clean_phone or len(clean_phone) < 7:
+        raise ValueError("Please provide a valid Philippine mobile phone number.")
     name = (name or "").strip()
     barangay = (barangay or "").strip()
     email = (email or "").strip().lower()
@@ -8232,6 +8292,9 @@ def register_customer(
 
     cust = get_customer_by_phone(conn, clean_phone)
     if cust:
+        has_existing_auth = bool((cust.get("password_hash") or "").strip()) or bool(cust.get("is_verified"))
+        if has_existing_auth and not allow_overwrite:
+            raise ValueError("This phone number is already registered. Please log in instead.")
         conn.execute(
             """
             UPDATE customers
@@ -8311,11 +8374,10 @@ def get_customer_by_phone(conn: DatabaseConnection, identifier: str) -> dict[str
         return None
     ident = str(identifier).strip()
 
-    # 1. Search by email if it looks like an email or direct match
+    # 1. Search by email strictly when input looks like an email (never fall through to digit extraction)
     if "@" in ident:
         row = conn.execute("SELECT * FROM customers WHERE LOWER(TRIM(email)) = LOWER(?)", (ident,)).fetchone()
-        if row:
-            return dict(row)
+        return dict(row) if row else None
 
     clean_p = normalize_ph_phone(ident)
     unspaced = ident.replace(" ", "").replace("-", "")
@@ -8385,7 +8447,7 @@ def get_customer_ride_history(conn: DatabaseConnection, phone: str, limit: int =
     last10 = digits[-10:] if len(digits) >= 10 else digits
     norm_p = normalize_ph_phone(clean_p) or clean_p
 
-    if len(last10) >= 7:
+    if len(digits) >= 10:
         rows = conn.execute(
             f"""
             SELECT b.*, r.name AS rider_name, r.bike_model AS rider_bike, r.phone AS rider_phone
@@ -8438,7 +8500,7 @@ def get_customer_active_bookings(
         norm_p = normalize_ph_phone(clean_p) or clean_p
         digits = "".join(filter(str.isdigit, clean_p))
         last10 = digits[-10:] if len(digits) >= 10 else digits
-        if len(last10) >= 7:
+        if len(digits) >= 10:
             clauses.append("(b.customer_phone = ? OR b.customer_phone = ? OR b.customer_phone LIKE ? OR b.customer_phone LIKE ?)")
             params.extend([clean_p, norm_p, f"%{last10}", f"0{last10}"])
         else:
@@ -8700,10 +8762,15 @@ def validate_promo_code(conn: DatabaseConnection, code: str, current_fare: float
     if row["max_uses"] and row["uses_count"] >= row["max_uses"]:
         return {"valid": False, "error": "This promo code has reached its maximum redemptions."}
     if row["expires_at"]:
-        exp_str = str(row["expires_at"]).strip().replace(" ", "T")[:19]
-        now_str = get_now_pht().strftime("%Y-%m-%dT%H:%M:%S")
-        if exp_str < now_str:
-            return {"valid": False, "error": "This promo code has already expired."}
+        exp_dt = _parse_pht_iso(row["expires_at"])
+        if exp_dt is not None:
+            if exp_dt < get_now_pht():
+                return {"valid": False, "error": "This promo code has already expired."}
+        else:
+            exp_str = str(row["expires_at"]).strip().replace(" ", "T")[:19]
+            now_str = get_now_pht().strftime("%Y-%m-%dT%H:%M:%S")
+            if exp_str < now_str:
+                return {"valid": False, "error": "This promo code has already expired."}
     if row["min_fare"] and current_fare < float(row["min_fare"]):
         return {"valid": False, "error": f"Minimum fare of ₱{row['min_fare']:.0f} required to use this voucher."}
     

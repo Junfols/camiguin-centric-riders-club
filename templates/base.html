@@ -58,7 +58,8 @@
   {% block head %}{% endblock %}
   <style>
     #ccrc-call-modal:not(.hidden),
-    #ccrc-share-qr-modal:not(.hidden) {
+    #ccrc-share-qr-modal:not(.hidden),
+    #ccrc-install-modal:not(.hidden) {
       display: flex !important;
     }
     .ccrc-call-avatar-ring {
@@ -176,7 +177,7 @@
           </div>
         {% endif %}
 
-        <button type="button" id="install-app-btn" class="btn btn-install" title="Install App on Phone">
+        <button type="button" id="install-app-btn" class="btn btn-install ccrc-install-btn" onclick="if(window.ccrcTriggerInstallApp){window.ccrcTriggerInstallApp();}" title="Install App on Android, iOS &amp; PC">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3v12"/>
             <path d="m7 10 5 5 5-5"/>
@@ -494,64 +495,166 @@
         });
     };
 
-    function isAppAlreadyInstalled() {
-      if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
-        return true;
-      }
-      if (localStorage.getItem("pwa_installed") === "true") {
-        return true;
-      }
+    function isRunningStandalone() {
+      try {
+        if (window.matchMedia && (
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches
+        )) {
+          return true;
+        }
+        if (window.navigator.standalone === true) return true;
+        if (document.referrer && document.referrer.startsWith("android-app://")) return true;
+      } catch (_) {}
       return false;
     }
 
-    let deferredPrompt;
-    const installBtn = document.getElementById("install-app-btn");
+    let deferredPrompt = null;
+    let installedInThisSession = false;
 
-    if (isAppAlreadyInstalled() && installBtn) {
-      installBtn.style.display = "none";
-      installBtn.classList.remove("visible");
+    function detectInstallPlatform() {
+      const ua = navigator.userAgent || "";
+      const isInApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|BytedanceWebview|\bwv\)/i.test(ua);
+      const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      const isMacSafari = !isIOS && /Macintosh/i.test(ua) && /Safari/i.test(ua) && !/Chrome|CriOS|Edg|Firefox|OPR/i.test(ua);
+      const platform = isIOS ? "ios" : (isAndroid ? "android" : "pc");
+      return { platform, isIOS, isAndroid, isInApp, isMacSafari };
     }
+
+    function syncInstallButtonsUI() {
+      const hideAll = installedInThisSession || isRunningStandalone();
+      const ready = Boolean(deferredPrompt);
+      document.querySelectorAll(".ccrc-install-btn").forEach((btn) => {
+        if (hideAll) {
+          btn.style.display = "none";
+          btn.classList.remove("visible", "is-ready");
+        } else {
+          btn.style.display = "inline-flex";
+          btn.classList.add("visible");
+          btn.classList.toggle("is-ready", ready);
+        }
+      });
+      const directCard = document.getElementById("ccrc-install-direct-box");
+      if (directCard) {
+        directCard.classList.toggle("hidden", !ready || hideAll);
+      }
+    }
+
+    window.switchCcrcInstallTab = function(tabKey) {
+      const key = (tabKey === "ios" || tabKey === "pc") ? tabKey : "android";
+      ["android", "ios", "pc"].forEach((k) => {
+        const tabBtn = document.getElementById("ccrc-inst-tab-" + k);
+        const panel = document.getElementById("ccrc-inst-panel-" + k);
+        const active = k === key;
+        if (tabBtn) {
+          tabBtn.setAttribute("aria-selected", active ? "true" : "false");
+          tabBtn.style.background = active ? "#ea580c" : "#f8fafc";
+          tabBtn.style.color = active ? "#ffffff" : "#334155";
+          tabBtn.style.borderColor = active ? "#ea580c" : "#cbd5e1";
+        }
+        if (panel) {
+          panel.classList.toggle("hidden", !active);
+        }
+      });
+    };
+
+    window.openCcrcInstallModal = function(preferredTab) {
+      const modal = document.getElementById("ccrc-install-modal");
+      if (!modal) return;
+      const env = detectInstallPlatform();
+      const inAppWarn = document.getElementById("ccrc-install-inapp-warn");
+      if (inAppWarn) {
+        inAppWarn.classList.toggle("hidden", !env.isInApp);
+      }
+      const macNote = document.getElementById("ccrc-pc-safari-note");
+      if (macNote) {
+        macNote.classList.toggle("hidden", !env.isMacSafari);
+      }
+      const fb = document.getElementById("ccrc-install-feedback");
+      if (fb) fb.textContent = "";
+      window.switchCcrcInstallTab(preferredTab || env.platform);
+      syncInstallButtonsUI();
+      modal.classList.remove("hidden");
+    };
+
+    window.closeCcrcInstallModal = function() {
+      const modal = document.getElementById("ccrc-install-modal");
+      if (modal) modal.classList.add("hidden");
+    };
+
+    window.copyCcrcInstallUrl = async function() {
+      const fb = document.getElementById("ccrc-install-feedback");
+      const urlToCopy = window.location.origin + "/";
+      try {
+        await navigator.clipboard.writeText(urlToCopy);
+        if (fb) fb.textContent = "✅ Na-copy na ang link! I-paste kini sa Chrome (Android/PC) o Safari (iPhone).";
+      } catch (_) {
+        if (fb) fb.textContent = urlToCopy;
+      }
+    };
+
+    window.ccrcPromptNativeInstall = async function() {
+      if (!deferredPrompt) return false;
+      const promptEv = deferredPrompt;
+      deferredPrompt = null;
+      syncInstallButtonsUI();
+      try {
+        promptEv.prompt();
+        const choice = await promptEv.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          installedInThisSession = true;
+          syncInstallButtonsUI();
+          window.closeCcrcInstallModal();
+          if (window.ccrcNotify) {
+            window.ccrcNotify("Centric Riders App Installed", "Open the app from your Home Screen or Apps menu anytime!");
+          }
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    };
+
+    window.ccrcTriggerInstallApp = async function() {
+      if (isRunningStandalone()) {
+        return;
+      }
+      if (deferredPrompt) {
+        await window.ccrcPromptNativeInstall();
+        return;
+      }
+      window.openCcrcInstallModal();
+    };
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
-      if (isAppAlreadyInstalled()) {
-        if (installBtn) {
-          installBtn.style.display = "none";
-          installBtn.classList.remove("visible");
-        }
-        return;
-      }
+      if (isRunningStandalone()) return;
       deferredPrompt = e;
-      if (installBtn) {
-        installBtn.classList.add("visible");
-      }
+      syncInstallButtonsUI();
     });
 
     window.addEventListener("appinstalled", () => {
-      localStorage.setItem("pwa_installed", "true");
-      if (installBtn) {
-        installBtn.classList.remove("visible");
-        installBtn.style.display = "none";
-      }
+      installedInThisSession = true;
       deferredPrompt = null;
+      syncInstallButtonsUI();
+      window.closeCcrcInstallModal();
     });
 
-    if (installBtn) {
-      installBtn.addEventListener("click", async () => {
-        if (!deferredPrompt) {
-          localStorage.setItem("pwa_installed", "true");
-          installBtn.style.display = "none";
-          return;
+    if (window.matchMedia) {
+      try {
+        window.matchMedia('(display-mode: standalone)').addEventListener("change", syncInstallButtonsUI);
+      } catch (_) {}
+    }
+
+    syncInstallButtonsUI();
+    if (navigator.getInstalledRelatedApps && !isRunningStandalone()) {
+      navigator.getInstalledRelatedApps().then((apps) => {
+        if (Array.isArray(apps) && apps.length > 0) {
+          installedInThisSession = true;
+          syncInstallButtonsUI();
         }
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === "accepted") {
-          localStorage.setItem("pwa_installed", "true");
-          installBtn.classList.remove("visible");
-          installBtn.style.display = "none";
-        }
-        deferredPrompt = null;
-      });
+      }).catch(() => {});
     }
   </script>
 
@@ -1102,7 +1205,7 @@
         _qrLogoPromise = new Promise((resolve) => {
           const img = new Image();
           img.onload = () => { _qrLogo = img; resolve(img); };
-          img.onerror = () => resolve(null);
+          img.onerror = () => { _qrLogoPromise = null; resolve(null); };
           img.src = "/static/icons/logo.png?v=3";
         });
         return _qrLogoPromise;
@@ -1360,10 +1463,108 @@
       };
 
       document.addEventListener("keydown", function(ev) {
-        if (ev.key === "Escape") window.closeCcrcQrModal();
+        if (ev.key === "Escape") {
+          window.closeCcrcQrModal();
+          if (window.closeCcrcInstallModal) window.closeCcrcInstallModal();
+        }
       });
     })();
   </script>
+
+  <!-- Universal Cross-Device Install App Modal (Android, iOS & PC) -->
+  <div id="ccrc-install-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ccrc-install-modal-heading"
+       onclick="if(event.target===this && window.closeCcrcInstallModal) window.closeCcrcInstallModal()"
+       style="position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:10045;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(3px);">
+    <div class="modal-card modal-md" style="width:100%;max-width:440px;max-height:90vh;overflow-y:auto;background:#ffffff;color:#0f172a;border-radius:18px;box-shadow:0 24px 48px rgba(0,0,0,0.35);border:1px solid #e2e8f0;padding:18px 18px 16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="/static/icons/logo.png?v=3" alt="CCRC" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid #f97316;">
+          <div>
+            <h3 id="ccrc-install-modal-heading" style="margin:0;font-size:1.05rem;color:#0f172a;line-height:1.2;">📲 Install Centric Riders App</h3>
+            <div style="font-size:0.75rem;color:#64748b;">Compatible sa Android, iPhone/iPad (iOS), ug PC</div>
+          </div>
+        </div>
+        <button type="button" id="close-ccrc-install-modal-btn" onclick="window.closeCcrcInstallModal()" aria-label="Close install popup"
+                style="background:#f1f5f9;color:#334155;border:none;border-radius:50%;width:32px;height:32px;font-size:1.25rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">&times;</button>
+      </div>
+
+      <!-- Direct 1-Click Native Prompt Banner (Shown automatically when browser allows direct prompt) -->
+      <div id="ccrc-install-direct-box" class="hidden" style="margin-top:12px;background:#ecfdf5;border:1.5px solid #34d399;border-radius:12px;padding:12px;text-align:center;">
+        <div style="font-size:0.84rem;font-weight:700;color:#065f46;margin-bottom:8px;">
+          ✅ Andam na ang Direct One-Click Install sa imong device!
+        </div>
+        <button type="button" id="ccrc-install-modal-direct-btn" onclick="window.ccrcPromptNativeInstall()"
+                class="btn btn-primary btn-block" style="background:linear-gradient(135deg,#059669,#047857);border-color:#047857;font-weight:800;border-radius:10px;padding:10px;">
+          ⚡ Install App Now (One Click)
+        </button>
+      </div>
+
+      <!-- In-App Browser Notice (Messenger, Facebook, Instagram, TikTok) -->
+      <div id="ccrc-install-inapp-warn" class="hidden" style="margin-top:12px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:11px 12px;font-size:0.8rem;color:#78350f;line-height:1.45;">
+        <strong>⚠️ Gi-open sa Messenger / Facebook Browser?</strong><br>
+        I-tap ang <strong>⋮</strong> o <strong>⋯</strong> sa taas/ubos ug pilia ang <strong>"Open in Chrome"</strong> o <strong>"Open in Safari"</strong>, o i-copy ang link sa ubos:
+        <button type="button" onclick="window.copyCcrcInstallUrl()" class="btn btn-sm btn-outline" style="margin-top:8px;width:100%;font-weight:700;background:#ffffff;border-color:#f59e0b;color:#92400e;">
+          📋 Copy App Link
+        </button>
+      </div>
+
+      <!-- Platform Switcher Tabs -->
+      <div role="tablist" aria-label="Device type" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:12px;">
+        <button type="button" id="ccrc-inst-tab-android" role="tab" aria-selected="true" onclick="window.switchCcrcInstallTab('android')"
+                style="padding:7px 6px;border-radius:10px;font-size:0.78rem;font-weight:700;cursor:pointer;border:1.5px solid #ea580c;background:#ea580c;color:#ffffff;">
+          🤖 Android
+        </button>
+        <button type="button" id="ccrc-inst-tab-ios" role="tab" aria-selected="false" onclick="window.switchCcrcInstallTab('ios')"
+                style="padding:7px 6px;border-radius:10px;font-size:0.78rem;font-weight:700;cursor:pointer;border:1.5px solid #cbd5e1;background:#f8fafc;color:#334155;">
+          🍎 iPhone / iOS
+        </button>
+        <button type="button" id="ccrc-inst-tab-pc" role="tab" aria-selected="false" onclick="window.switchCcrcInstallTab('pc')"
+                style="padding:7px 6px;border-radius:10px;font-size:0.78rem;font-weight:700;cursor:pointer;border:1.5px solid #cbd5e1;background:#f8fafc;color:#334155;">
+          💻 PC / Mac
+        </button>
+      </div>
+
+      <!-- Android Instructions -->
+      <div id="ccrc-inst-panel-android" style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;font-size:0.84rem;color:#334155;line-height:1.55;">
+        <div style="font-weight:800;color:#0f172a;margin-bottom:6px;">🤖 Para sa Android (Chrome, Edge, Samsung Internet):</div>
+        <ol style="margin:0;padding-left:1.25rem;display:grid;gap:6px;">
+          <li>I-tap ang <strong>⋮</strong> (3 dots menu) sa taas nga tuo sa browser.</li>
+          <li>Pilia ang <strong>"Install app"</strong> o <strong>"Add to Home screen"</strong>.</li>
+          <li>I-tap ang <strong>"Install"</strong> — makita dayon ang CCRC icon sa imong Home Screen.</li>
+        </ol>
+      </div>
+
+      <!-- iOS Instructions -->
+      <div id="ccrc-inst-panel-ios" class="hidden" style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;font-size:0.84rem;color:#334155;line-height:1.55;">
+        <div style="font-weight:800;color:#0f172a;margin-bottom:6px;">🍎 Para sa iPhone / iPad (Safari &amp; iOS Chrome):</div>
+        <ol style="margin:0;padding-left:1.25rem;display:grid;gap:6px;">
+          <li>I-tap ang <strong>Share icon (⬆️)</strong> sa ubos nga tunga sa Safari (o sa address bar kung Chrome).</li>
+          <li>I-scroll paubos ug i-tap ang <strong>"Add to Home Screen" (➕)</strong>.</li>
+          <li>I-tap ang <strong>"Add"</strong> sa taas nga tuo aron ma-save ang CCRC App sa imong iPhone/iPad.</li>
+        </ol>
+      </div>
+
+      <!-- PC / Laptop Instructions -->
+      <div id="ccrc-inst-panel-pc" class="hidden" style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;font-size:0.84rem;color:#334155;line-height:1.55;">
+        <div style="font-weight:800;color:#0f172a;margin-bottom:6px;">💻 Para sa PC / Laptop (Windows, Mac, Linux):</div>
+        <ol style="margin:0;padding-left:1.25rem;display:grid;gap:6px;">
+          <li>Sa <strong>Chrome o Microsoft Edge</strong>: i-click ang <strong>Install icon (🖥️⬇️)</strong> sa tuo nga tumoy sa address bar, o open <strong>⋮ Menu &rarr; Cast, save, and share &rarr; Install Centric Riders</strong>.</li>
+          <li id="ccrc-pc-safari-note">Sa <strong>Mac Safari</strong>: i-click ang <strong>File &rarr; Add to Dock...</strong> (o Share &rarr; Add to Dock).</li>
+        </ol>
+      </div>
+
+      <div id="ccrc-install-feedback" style="margin-top:8px;font-size:0.78rem;color:#059669;font-weight:700;min-height:16px;text-align:center;"></div>
+
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button type="button" onclick="window.copyCcrcInstallUrl()" class="btn btn-outline btn-sm" style="flex:1;font-weight:700;border-radius:10px;">
+          🔗 Copy App Link
+        </button>
+        <button type="button" onclick="window.closeCcrcInstallModal()" class="btn btn-primary btn-sm" style="flex:1;font-weight:700;border-radius:10px;">
+          ✓ Close
+        </button>
+      </div>
+    </div>
+  </div>
 </body>
 
 </html>

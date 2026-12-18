@@ -418,8 +418,8 @@
                 {% else %}
                   <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;border:1px solid #16a34a;color:#16a34a;background:none;border-radius:4px;cursor:pointer;" onclick="setRiderStatus({{ r.id }}, 'active')">Approve ✅</button>
                 {% endif %}
-                <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:4px;cursor:pointer;margin-left:4px;" onclick="adminResetRiderPassword({{ r.id }}, '{{ r.name|replace('\'', '\\\'') }}')">Reset Pwd 🔑</button>
-                <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;cursor:pointer;margin-left:4px;" onclick="deleteRider({{ r.id }}, '{{ r.name|replace('\'', '\\\'') }}')">Delete 🗑️</button>
+                <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:4px;cursor:pointer;margin-left:4px;" data-name="{{ r.name }}" onclick="adminResetRiderPassword({{ r.id }}, this.dataset.name)">Reset Pwd 🔑</button>
+                <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;cursor:pointer;margin-left:4px;" data-name="{{ r.name }}" onclick="deleteRider({{ r.id }}, this.dataset.name)">Delete 🗑️</button>
               </td>
             </tr>
             {% else %}
@@ -475,8 +475,8 @@
             {% else %}
               <button type="button" class="btn btn-sm btn-outline" style="border-color:#16a34a;color:#16a34a;border-radius:6px;" onclick="setRiderStatus({{ r.id }}, 'active')">Approve ✅</button>
             {% endif %}
-            <button type="button" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;" onclick="adminResetRiderPassword({{ r.id }}, '{{ r.name|replace('\'', '\\\'') }}')">Reset Pwd 🔑</button>
-            <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;" onclick="deleteRider({{ r.id }}, '{{ r.name|replace('\'', '\\\'') }}')">Delete 🗑️</button>
+            <button type="button" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;" data-name="{{ r.name }}" onclick="adminResetRiderPassword({{ r.id }}, this.dataset.name)">Reset Pwd 🔑</button>
+            <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;" data-name="{{ r.name }}" onclick="deleteRider({{ r.id }}, this.dataset.name)">Delete 🗑️</button>
           </div>
         </div>
         {% else %}
@@ -879,10 +879,10 @@
                     Verify Legit ✓
                   </button>
                 {% endif %}
-                <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;cursor:pointer;margin-left:4px;" onclick="adminResetCustomerPassword({{ c.id }}, '{{ c.name|replace('\'', '\\\'') }}')">
+                <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;cursor:pointer;margin-left:4px;" data-name="{{ c.name }}" onclick="adminResetCustomerPassword({{ c.id }}, this.dataset.name)">
                   Reset Pwd 🔑
                 </button>
-                <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;cursor:pointer;margin-left:4px;" onclick="deleteCustomer({{ c.id }}, '{{ c.name|replace('\'', '\\\'') }}')">
+                <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;cursor:pointer;margin-left:4px;" data-name="{{ c.name }}" onclick="deleteCustomer({{ c.id }}, this.dataset.name)">
                   Delete 🗑️
                 </button>
               </td>
@@ -940,10 +940,10 @@
                 Verify Legit ✓
               </button>
             {% endif %}
-            <button type="button" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;" onclick="adminResetCustomerPassword({{ c.id }}, '{{ c.name|replace('\'', '\\\'') }}')">
+            <button type="button" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;" data-name="{{ c.name }}" onclick="adminResetCustomerPassword({{ c.id }}, this.dataset.name)">
               Reset Pwd 🔑
             </button>
-            <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;" onclick="deleteCustomer({{ c.id }}, '{{ c.name|replace('\'', '\\\'') }}')">
+            <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;" data-name="{{ c.name }}" onclick="deleteCustomer({{ c.id }}, this.dataset.name)">
               Delete 🗑️
             </button>
           </div>
@@ -2069,7 +2069,18 @@
         const serverData = await res.json().catch(() => null);
         if (res.ok && serverData && serverData.configured && serverData.success) {
           statusEl.className = "alert-success";
-          statusEl.innerHTML = `✅ ${serverData.message || 'Malampusong na-save sa Google Drive!'} <br><a href="${serverData.file_url}" target="_blank" style="color:#0369a1;font-weight:700;text-decoration:underline;margin-top:4px;display:inline-block;">🔗 Ablihi ang File sa Google Drive &rarr;</a>`;
+          statusEl.textContent = `✅ ${serverData.message || 'Malampusong na-save sa Google Drive!'} `;
+          const rawUrl = String(serverData.file_url || "");
+          if (/^(https?:\/\/|\/)/i.test(rawUrl)) {
+            statusEl.appendChild(document.createElement("br"));
+            const link = document.createElement("a");
+            link.href = rawUrl;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.style.cssText = "color:#0369a1;font-weight:700;text-decoration:underline;margin-top:4px;display:inline-block;";
+            link.textContent = "🔗 Ablihi ang File sa Google Drive →";
+            statusEl.appendChild(link);
+          }
           return;
         }
         throw new Error((serverData && serverData.error) || "Napakyas ang Google Drive webhook upload.");
