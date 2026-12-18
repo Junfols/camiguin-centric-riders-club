@@ -2837,6 +2837,8 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('id="hero-install-app-btn"', home_html)
         self.assertIn('id="ccrc-install-modal"', home_html)
         self.assertIn("ccrcTriggerInstallApp", home_html)
+        self.assertIn("__ccrcDeferredInstallPrompt", home_html)
+        self.assertIn("/static/css/style.css?v=37", home_html)
         self.assertIn('id="ccrc-inst-tab-android"', home_html)
         self.assertIn('id="ccrc-inst-tab-ios"', home_html)
         self.assertIn('id="ccrc-inst-tab-pc"', home_html)
@@ -2847,11 +2849,12 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('id="rider-auth-install-btn"', rider_html)
         self.assertIn('id="rider-install-app-btn"', rider_html)
 
-        # 4. CSS displays header Install button by default and hides .ccrc-install-btn in standalone mode
+        # 4. CSS displays header Install button by default (even label on mobile) and hides .ccrc-install-btn in standalone mode
         with self.client.get("/static/css/style.css") as c:
             css = c.get_data(as_text=True)
         self.assertIn(".site-header .btn-install {\n  display: inline-flex;", css.replace("\r\n", "\n"))
         self.assertIn(".ccrc-install-btn {\n    display: none !important;", css.replace("\r\n", "\n"))
+        self.assertNotIn(".site-header .btn-install span {\n    display: none;", css.replace("\r\n", "\n"))
 
 
 if __name__ == "__main__":

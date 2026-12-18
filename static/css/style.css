@@ -383,14 +383,26 @@ body {
 
 @media (max-width: 480px) {
   .site-header .btn-install {
-    padding: 6px;
-    width: 32px;
-    height: 32px;
+    padding: 5px 9px;
+    font-size: 0.72rem;
+    gap: 4px;
+    width: auto;
+    height: auto;
     justify-content: center;
   }
 
-  .site-header .btn-install span {
-    display: none;
+  .site-header .btn-install svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .site-header .header-profile-pill-btn {
+    max-width: 118px;
+  }
+
+  .header-pill-name {
+    max-width: 68px;
   }
 }
 

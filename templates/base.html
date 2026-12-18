@@ -22,9 +22,25 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=36">
+  <link rel="stylesheet" href="/static/css/style.css?v=37">
   <script>
     (function() {
+      window.__ccrcDeferredInstallPrompt = null;
+      window.__ccrcAppInstalled = false;
+      window.addEventListener("beforeinstallprompt", function(e) {
+        e.preventDefault();
+        window.__ccrcDeferredInstallPrompt = e;
+        if (typeof window.__ccrcOnBeforeInstallPrompt === "function") {
+          window.__ccrcOnBeforeInstallPrompt(e);
+        }
+      });
+      window.addEventListener("appinstalled", function() {
+        window.__ccrcDeferredInstallPrompt = null;
+        window.__ccrcAppInstalled = true;
+        if (typeof window.__ccrcOnAppInstalled === "function") {
+          window.__ccrcOnAppInstalled();
+        }
+      });
       try {
         if (localStorage.getItem("ccrc_rider_session")) {
           document.documentElement.classList.add("is-rider-session");
@@ -452,16 +468,14 @@
         swRegistration.update().catch(() => {});
       }
 
-      window.addEventListener("load", () => {
-        navigator.serviceWorker
-          .register("/sw.js", { updateViaCache: "none" })
-          .then((reg) => {
-            swRegistration = reg;
-            lastSwCheckTs = Date.now();
-            reg.update().catch(() => {});
-          })
-          .catch(console.error);
-      });
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          swRegistration = reg;
+          lastSwCheckTs = Date.now();
+          reg.update().catch(() => {});
+        })
+        .catch(console.error);
 
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
@@ -510,8 +524,8 @@
       return false;
     }
 
-    let deferredPrompt = null;
-    let installedInThisSession = false;
+    let deferredPrompt = window.__ccrcDeferredInstallPrompt || null;
+    let installedInThisSession = Boolean(window.__ccrcAppInstalled);
 
     function detectInstallPlatform() {
       const ua = navigator.userAgent || "";
@@ -596,15 +610,17 @@
     };
 
     window.ccrcPromptNativeInstall = async function() {
-      if (!deferredPrompt) return false;
-      const promptEv = deferredPrompt;
+      const promptEv = deferredPrompt || window.__ccrcDeferredInstallPrompt;
+      if (!promptEv) return false;
       deferredPrompt = null;
+      window.__ccrcDeferredInstallPrompt = null;
       syncInstallButtonsUI();
       try {
-        promptEv.prompt();
+        await promptEv.prompt();
         const choice = await promptEv.userChoice;
         if (choice && choice.outcome === "accepted") {
           installedInThisSession = true;
+          window.__ccrcAppInstalled = true;
           syncInstallButtonsUI();
           window.closeCcrcInstallModal();
           if (window.ccrcNotify) {
@@ -612,7 +628,12 @@
           }
           return true;
         }
-      } catch (_) {}
+        window.openCcrcInstallModal();
+        const fb = document.getElementById("ccrc-install-feedback");
+        if (fb) fb.textContent = "Na-cancel ang prompt — i-tap ang browser menu sa ubos kung gusto nimo i-install.";
+      } catch (_) {
+        window.openCcrcInstallModal();
+      }
       return false;
     };
 
@@ -620,26 +641,26 @@
       if (isRunningStandalone()) {
         return;
       }
-      if (deferredPrompt) {
+      if (deferredPrompt || window.__ccrcDeferredInstallPrompt) {
         await window.ccrcPromptNativeInstall();
         return;
       }
       window.openCcrcInstallModal();
     };
 
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
+    window.__ccrcOnBeforeInstallPrompt = function(e) {
       if (isRunningStandalone()) return;
       deferredPrompt = e;
       syncInstallButtonsUI();
-    });
+    };
 
-    window.addEventListener("appinstalled", () => {
+    window.__ccrcOnAppInstalled = function() {
       installedInThisSession = true;
       deferredPrompt = null;
+      window.__ccrcDeferredInstallPrompt = null;
       syncInstallButtonsUI();
       window.closeCcrcInstallModal();
-    });
+    };
 
     if (window.matchMedia) {
       try {
@@ -648,14 +669,6 @@
     }
 
     syncInstallButtonsUI();
-    if (navigator.getInstalledRelatedApps && !isRunningStandalone()) {
-      navigator.getInstalledRelatedApps().then((apps) => {
-        if (Array.isArray(apps) && apps.length > 0) {
-          installedInThisSession = true;
-          syncInstallButtonsUI();
-        }
-      }).catch(() => {});
-    }
   </script>
 
   <!-- Customer Account / Legit Verification Modal -->

@@ -1,9 +1,9 @@
-const CACHE_NAME = "ccrc-pwa-v27";
+const CACHE_NAME = "ccrc-pwa-v28";
 
 const PRECACHE_ASSETS = [
   "/offline",
   "/manifest.webmanifest?v=3",
-  "/static/css/style.css?v=36",
+  "/static/css/style.css?v=37",
   "/static/js/i18n.js?v=12",
   "/static/js/auth.js?v=1",
   "/static/js/voice_call.js?v=2",
