@@ -6,6 +6,7 @@ On-Demand Island Express Riders: Pahatud, Pakuha, Pasugo & Pabili.
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import os
 import secrets
@@ -23,7 +24,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_from_directory,
     session,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -154,10 +154,44 @@ def _bootstrap_security(app: Flask, conn) -> None:
         print("=" * 60)
 
 
+def _compute_app_build_id(root_dir: str) -> str:
+    """Compute a deterministic short build ID across app, templates, and static assets."""
+    digest = hashlib.sha256()
+    render_commit = (os.environ.get("RENDER_GIT_COMMIT") or "").strip()
+    if render_commit:
+        digest.update(render_commit.encode("utf-8", "ignore"))
+    scan_dirs = [
+        os.path.join(root_dir, "templates"),
+        os.path.join(root_dir, "static", "css"),
+        os.path.join(root_dir, "static", "js"),
+    ]
+    files_to_hash: list[str] = []
+    for single in ("app.py", "db.py"):
+        fp = os.path.join(root_dir, single)
+        if os.path.isfile(fp):
+            files_to_hash.append(fp)
+    for d in scan_dirs:
+        if os.path.isdir(d):
+            for dirpath, _, filenames in os.walk(d):
+                for fn in sorted(filenames):
+                    files_to_hash.append(os.path.join(dirpath, fn))
+    for fp in sorted(set(files_to_hash)):
+        rel = os.path.relpath(fp, root_dir).replace("\\", "/")
+        digest.update(rel.encode("utf-8", "ignore"))
+        try:
+            with open(fp, "rb") as fh:
+                digest.update(fh.read())
+        except OSError:
+            pass
+    return digest.hexdigest()[:12]
+
+
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app = Flask(__name__, static_folder="static", template_folder="templates")
+    app_build_id = _compute_app_build_id(app.root_path)
     app.secret_key = os.environ.get("SECRET_KEY") or None
     app.config.update(
+        APP_BUILD_ID=app_build_id,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")) or os.environ.get("SESSION_COOKIE_SECURE") == "1",
@@ -392,6 +426,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         settings = get_settings(conn)
         advisory_data = _build_advisory_payload(settings)
         return {
+            "app_version": app_build_id,
             "csrf_token": _get_csrf_token(),
             "club": {
                 "name": settings.get("club_name", "Camiguin Centric Riders Club"),
@@ -538,10 +573,17 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def service_worker():
         sw_root_path = os.path.join(app.static_folder or "static", "sw.js")
         if os.path.isfile(sw_root_path):
-            response = send_from_directory(app.static_folder or "static", "sw.js")
+            sw_file = sw_root_path
         else:
-            response = send_from_directory(os.path.join(app.static_folder or "static", "js"), "sw.js")
-        response.headers["Content-Type"] = "application/javascript"
+            sw_file = os.path.join(app.static_folder or "static", "js", "sw.js")
+        with open(sw_file, "r", encoding="utf-8") as fh:
+            sw_body = fh.read()
+        sw_body = sw_body.replace(
+            'const CACHE_NAME = "ccrc-pwa-v28";',
+            f'const CACHE_NAME = "ccrc-pwa-v28-{app_build_id}";',
+            1,
+        )
+        response = Response(sw_body, mimetype="application/javascript")
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Service-Worker-Allowed"] = "/"
         return response
@@ -564,6 +606,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         resp = jsonify({
             "status": "ok",
             "backend": backend,
+            "version": app_build_id,
             "date": get_now_pht().date().isoformat(),
         })
         resp.headers["Cache-Control"] = "no-store"

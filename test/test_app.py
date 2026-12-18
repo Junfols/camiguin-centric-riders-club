@@ -2856,6 +2856,22 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn(".ccrc-install-btn {\n    display: none !important;", css.replace("\r\n", "\n"))
         self.assertNotIn(".site-header .btn-install span {\n    display: none;", css.replace("\r\n", "\n"))
 
+    def test_auto_update_build_version_sync_across_health_sw_and_html(self):
+        build_id = self.app.config.get("APP_BUILD_ID")
+        self.assertTrue(build_id and len(build_id) >= 8)
+
+        health = self.client.get("/api/health").get_json()
+        self.assertEqual(health.get("version"), build_id)
+
+        with self.client.get("/sw.js") as s:
+            sw_body = s.get_data(as_text=True)
+        self.assertIn(f'ccrc-pwa-v28-{build_id}', sw_body)
+
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn(f'<meta name="app-version" content="{build_id}">', home_html)
+        self.assertIn(f'/static/css/style.css?v=37&amp;b={build_id}', home_html)
+        self.assertIn("checkForAppUpdate", home_html)
+
 
 if __name__ == "__main__":
     unittest.main()
