@@ -286,7 +286,7 @@
     if (!riderMarker) {
       riderMarker = L.marker([lat, lng], { icon: bikeIcon, zIndexOffset: 1000 })
         .addTo(map)
-        .bindPopup(`<strong>${escapeHtml(riderName || "Club Rider")}</strong><br>Padung sa lokasyon`);
+        .bindPopup(`<strong>${escapeHtml(riderName || "Club Rider")}</strong><br>Heading to location`);
     } else {
       riderMarker.setIcon(bikeIcon);
       riderMarker.setLatLng([lat, lng]);
@@ -551,10 +551,10 @@
         onceKey: `customer:${target.booking_code}:accepted`,
         variant: "accepted",
         badge: "BOOKING ACCEPTED • LIVE UPDATE",
-        title: "Heading to Destination na ang Rider!",
+        title: "Rider Is Heading to Destination!",
         message: riderName
-          ? `Gidawat na ni ${riderName}${bikeSuffix} ang imong booking! Padulong na ang rider sa imong pickup ug destinasyon.`
-          : "Naa nay rider nga midawat sa imong booking! Padulong na ang rider sa imong pickup ug destinasyon.",
+          ? `${riderName}${bikeSuffix} accepted your booking and is now heading to your pickup & destination.`
+          : "A Club Rider accepted your booking and is now heading to your pickup & destination.",
         avatarUrl: target.rider_avatar || "",
         personLabel: "Assigned Rider",
         personName: riderName || "Club Rider",
@@ -563,7 +563,7 @@
         dropoff: target.dropoff_address || "",
         bookingCode: target.booking_code || "",
         fareText,
-        ctaLabel: "OK, Tan-awa sa Mapa",
+        ctaLabel: "OK, View Live Map",
         onPrimary: function() {
           const recenterBtn = document.getElementById("track-recenter-btn");
           if (recenterBtn) recenterBtn.click();
@@ -574,10 +574,10 @@
         onceKey: `customer:${target.booking_code}:in_progress`,
         variant: "in_progress",
         badge: "IN TRANSIT • HEADING TO DESTINATION",
-        title: "Heading to Destination na ang Rider!",
+        title: "Rider Is Heading to Destination!",
         message: riderName
-          ? `Na-pick up na! Padulong na si ${riderName} diretso sa imong destinasyon.`
-          : "Na-pick up na! Padulong na ang rider diretso sa imong destinasyon.",
+          ? `Picked up! ${riderName} is now heading directly to your destination.`
+          : "Picked up! Your rider is now heading directly to your destination.",
         avatarUrl: target.rider_avatar || "",
         personLabel: "Assigned Rider",
         personName: riderName || "Club Rider",
@@ -817,7 +817,7 @@
     const wrap = document.createElement("div");
     wrap.className = `chat-bubble-wrap ${isSelf ? "self" : "other"}`;
 
-    const sender = isSelf ? "You" : (msg.sender_name || "Kuya Rider");
+    const sender = isSelf ? "You" : (msg.sender_name || "Club Rider");
     const roleIcon = isSelf ? "👤" : "🛵";
     const timeStr = msg.created_at ? msg.created_at.slice(11, 16) : "";
 
@@ -1108,10 +1108,10 @@
   };
 
   const COMPLIMENT_CHIPS = [
-    { label: "😊 Buotan kaayo", text: "Buotan ug matinahuron kaayo! 😊" },
-    { label: "🛵 Safe mo-drive", text: "Safe ug maayo mo-drive! 🛵" },
-    { label: "⚡ Paspas niabot", text: "Paspas niabot sa pickup! ⚡" },
-    { label: "✨ Limpyo ang motor", text: "Limpyo ug komportable ang motor! ✨" }
+    { label: "😊 Polite & Respectful", text: "Very polite and respectful! 😊" },
+    { label: "🛵 Safe Driver", text: "Safe and smooth driver! 🛵" },
+    { label: "⚡ Fast Pickup", text: "Arrived quickly at pickup! ⚡" },
+    { label: "✨ Clean Bike", text: "Clean and comfortable motorcycle! ✨" }
   ];
 
   function getSlotStorageKey(slot) {
@@ -1237,20 +1237,20 @@
           </div>
 
           <div class="multi-star-picker" style="display:flex;justify-content:center;gap:8px;font-size:2.2rem;cursor:pointer;margin-bottom:4px;user-select:none;">
-            <span class="m-star-item" data-value="1" style="color:#f59e0b;transition:transform 0.1s;">★</span>
-            <span class="m-star-item" data-value="2" style="color:#f59e0b;transition:transform 0.1s;">★</span>
-            <span class="m-star-item" data-value="3" style="color:#f59e0b;transition:transform 0.1s;">★</span>
-            <span class="m-star-item" data-value="4" style="color:#f59e0b;transition:transform 0.1s;">★</span>
-            <span class="m-star-item" data-value="5" style="color:#f59e0b;transition:transform 0.1s;">★</span>
+            <span class="m-star-item" data-value="1" style="color:#cbd5e1;transition:transform 0.1s;">☆</span>
+            <span class="m-star-item" data-value="2" style="color:#cbd5e1;transition:transform 0.1s;">☆</span>
+            <span class="m-star-item" data-value="3" style="color:#cbd5e1;transition:transform 0.1s;">☆</span>
+            <span class="m-star-item" data-value="4" style="color:#cbd5e1;transition:transform 0.1s;">☆</span>
+            <span class="m-star-item" data-value="5" style="color:#cbd5e1;transition:transform 0.1s;">☆</span>
           </div>
-          <div class="multi-star-label" style="font-size:0.8rem;font-weight:700;color:#d97706;margin-bottom:8px;">★★★★★ Excellent Service!</div>
-          <input type="hidden" class="multi-selected-rating" name="${prefix}_rating_${escapeHtml(String(r.id))}" value="5">
+          <div class="multi-star-label" style="font-size:0.8rem;font-weight:600;color:#64748b;margin-bottom:8px;">Tap a star to rate (1–5 stars)</div>
+          <input type="hidden" class="multi-selected-rating" name="${prefix}_rating_${escapeHtml(String(r.id))}" value="0">
 
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-bottom:8px;">
             ${chipsHtml}
           </div>
 
-          <textarea class="multi-review-comment" rows="2" maxlength="500" placeholder="Feedback or compliment for ${escapeHtml(riderName)} (optional)..." style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:0.84rem;resize:none;box-sizing:border-box;background:#ffffff;"></textarea>
+          <textarea class="multi-review-comment" rows="2" maxlength="500" placeholder="Add feedback or compliment (optional)..." style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:0.84rem;resize:none;box-sizing:border-box;background:#ffffff;"></textarea>
         </div>
       `;
     }).join("");
@@ -1265,14 +1265,21 @@
       if (starEl) {
         const card = starEl.closest(".multi-rider-rating-card");
         if (!card) return;
-        const val = parseInt(starEl.getAttribute("data-value") || "5", 10);
+        const val = parseInt(starEl.getAttribute("data-value") || "0", 10);
         const hiddenInput = card.querySelector(".multi-selected-rating");
         const labelEl = card.querySelector(".multi-star-label");
         if (hiddenInput) hiddenInput.value = String(val);
-        if (labelEl) labelEl.textContent = STAR_LABELS[val] || "";
+        if (labelEl) {
+          labelEl.textContent = STAR_LABELS[val] || "";
+          labelEl.style.color = "#d97706";
+          labelEl.style.fontWeight = "700";
+        }
+        card.style.borderColor = "#fed7aa";
         card.querySelectorAll(".m-star-item").forEach((st) => {
           const v = parseInt(st.getAttribute("data-value") || "1", 10);
-          st.style.color = v <= val ? "#f59e0b" : "#cbd5e1";
+          const active = v <= val;
+          st.textContent = active ? "★" : "☆";
+          st.style.color = active ? "#f59e0b" : "#cbd5e1";
           st.style.transform = v === val ? "scale(1.16)" : "scale(1)";
         });
         return;
@@ -1305,7 +1312,8 @@
       const bookingCode = card.getAttribute("data-booking-code") || "";
       const riderId = parseInt(card.getAttribute("data-rider-id") || "0", 10);
       const riderName = card.getAttribute("data-rider-name") || "Club Rider";
-      const rating = parseInt(card.querySelector(".multi-selected-rating")?.value || "5", 10);
+      const rawVal = parseInt(card.querySelector(".multi-selected-rating")?.value || "0", 10);
+      const rating = (rawVal >= 1 && rawVal <= 5) ? rawVal : 0;
       const comment = (card.querySelector(".multi-review-comment")?.value || "").trim();
       if (bookingId && riderId) {
         items.push({
@@ -1313,8 +1321,9 @@
           booking_code: bookingCode,
           rider_id: riderId,
           rider_name: riderName,
-          rating: Math.max(1, Math.min(5, rating || 5)),
+          rating: rating,
           comment: comment,
+          cardEl: card,
           customer_name: latestPrimaryBooking.customer_name || booking.customer_name || "Passenger"
         });
       }
@@ -1389,9 +1398,9 @@
       if (inlineSubmitBtn) inlineSubmitBtn.style.display = "none";
       if (inlineReviewFeedback) {
         const backBtnHtml = pendingInTransit.length === 0
-          ? `<div style="margin-top:10px;"><a href="/" class="btn btn-sm btn-primary" style="background:#16a34a;border:none;padding:8px 18px;border-radius:8px;font-weight:700;text-decoration:none;display:inline-block;color:white;">← Balik sa Dashboard</a></div>`
+          ? `<div style="margin-top:10px;"><a href="/" class="btn btn-sm btn-primary" style="background:#16a34a;border:none;padding:8px 18px;border-radius:8px;font-weight:700;text-decoration:none;display:inline-block;color:white;">← Back to Dashboard</a></div>`
           : "";
-        inlineReviewFeedback.innerHTML = `✓ Salamat kaayo! All completed rider ratings have been saved.${backBtnHtml}`;
+        inlineReviewFeedback.innerHTML = `✓ Thank you! All completed rider ratings have been saved.${backBtnHtml}`;
         inlineReviewFeedback.classList.remove("hidden");
       }
     }
@@ -1427,12 +1436,12 @@
     const modalSub = document.getElementById("modal-rate-subtitle");
     if (unreviewed.length > 1) {
       if (modalTitle) modalTitle.textContent = `Trip Completed! Rate All ${unreviewed.length} Riders`;
-      if (modalSub) modalSub.textContent = "Palihug i-rate ang tagsa-tagsa ka rider sa imong group ride:";
+      if (modalSub) modalSub.textContent = "Please rate each rider from your group ride below:";
     } else {
       const onlyRider = unreviewed[0];
       if (modalTitle) modalTitle.textContent = "Trip Completed! Rate Your Rider";
       if (modalSub) {
-        modalSub.innerHTML = `How was your trip with <strong id="modal-rate-rider-name">${escapeHtml(onlyRider.rider_name || "Kuya Rider")}</strong>?`;
+        modalSub.innerHTML = `How was your trip with <strong id="modal-rate-rider-name">${escapeHtml(onlyRider.rider_name || "Club Rider")}</strong>?`;
       }
     }
 
@@ -1504,6 +1513,34 @@
       alert("No completed rider available to rate yet.");
       return;
     }
+    const missingStars = items.filter((it) => !it.rating || it.rating < 1 || it.rating > 5);
+    if (missingStars.length > 0) {
+      missingStars.forEach((it) => {
+        if (it.cardEl) {
+          it.cardEl.style.borderColor = "#ef4444";
+          const lbl = it.cardEl.querySelector(".multi-star-label");
+          if (lbl) {
+            lbl.textContent = "⚠️ Please tap 1 to 5 stars first";
+            lbl.style.color = "#dc2626";
+            lbl.style.fontWeight = "700";
+          }
+        }
+      });
+      if (feedbackEl) {
+        feedbackEl.textContent = items.length > 1
+          ? `Please select a star rating (1–5 stars) for ${missingStars.map((m) => m.rider_name).join(", ")}.`
+          : "Please select a star rating (1–5 stars) before submitting.";
+        feedbackEl.style.color = "#b91c1c";
+        feedbackEl.style.background = "#fef2f2";
+        feedbackEl.style.borderColor = "#fecaca";
+        feedbackEl.classList.remove("hidden");
+      }
+      return;
+    }
+
+    if (feedbackEl) {
+      feedbackEl.classList.add("hidden");
+    }
 
     const origBtnText = submitBtnEl ? submitBtnEl.textContent : "Submit Rating ⭐ →";
     if (submitBtnEl) {
@@ -1553,10 +1590,13 @@
 
         const { pendingInTransit } = getRatingPartition(latestPrimaryBooking);
         const savedMsg = items.length > 1
-          ? `✓ Salamat kaayo! Saved ratings for all ${items.length} riders.`
+          ? `✓ Thank you! Saved ratings for all ${items.length} riders.`
           : `✓ Thank you! Your ${items[0].rating}-Star rating for ${escapeHtml(items[0].rider_name)} has been saved.`;
 
         if (feedbackEl) {
+          feedbackEl.style.color = "#15803d";
+          feedbackEl.style.background = "#f0fdf4";
+          feedbackEl.style.borderColor = "#86efac";
           const actionHtml = pendingInTransit.length === 0
             ? `<div style="margin-top:12px;"><a href="/" class="btn btn-sm btn-primary" style="background:#ea580c;border:none;padding:9px 20px;border-radius:10px;font-weight:700;text-decoration:none;display:inline-block;color:white;">🏠 Back to Dashboard</a></div>`
             : `<div style="margin-top:10px;font-size:0.8rem;color:#9a3412;">We will notify you to rate the remaining rider as soon as they arrive.</div>`;

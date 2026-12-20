@@ -5906,10 +5906,10 @@
             onceKey: `customer:${b.booking_code}:${b.status}`,
             variant: b.status === "in_progress" ? "in_progress" : "accepted",
             badge: b.status === "in_progress" ? "IN TRANSIT • HEADING TO DESTINATION" : "BOOKING ACCEPTED • LIVE UPDATE",
-            title: "Heading to Destination na ang Rider!",
+            title: "Rider Is Heading to Destination!",
             message: b.status === "in_progress"
-              ? (riderName ? `Na-pick up na! Padulong na si ${riderName} diretso sa imong destinasyon.` : "Na-pick up na! Padulong na ang rider diretso sa imong destinasyon.")
-              : (riderName ? `Gidawat na ni ${riderName}${bikeSuffix} ang imong booking! Padulong na ang rider sa imong pickup ug destinasyon.` : "Naa nay rider nga midawat sa imong booking! Padulong na ang rider sa imong pickup ug destinasyon."),
+              ? (riderName ? `Picked up! ${riderName} is now heading directly to your destination.` : "Picked up! Your rider is now heading directly to your destination.")
+              : (riderName ? `${riderName}${bikeSuffix} accepted your booking and is now heading to your pickup & destination.` : "A Club Rider accepted your booking and is now heading to your pickup & destination."),
             avatarUrl: b.rider_avatar || "",
             personLabel: "Assigned Rider",
             personName: riderName || "Club Rider",
@@ -5960,8 +5960,8 @@
                   onceKey: `customer:${completedCandidate.booking_code}:completed`,
                   variant: "accepted",
                   badge: "TRIP COMPLETED • RECEIPT READY",
-                  title: "Nahuman na ang Imong Biyahe!",
-                  message: "Andam na ang imong Official Digital Receipt — ablihi aron ma-download (.PNG) o ma-screenshot.",
+                  title: "Your Trip Is Completed!",
+                  message: "Your Official Digital Receipt is ready — open it to download (.PNG) or take a screenshot.",
                   avatarUrl: completedCandidate.rider_avatar || "",
                   personLabel: "Club Rider",
                   personName: completedCandidate.rider_name || "Club Rider",

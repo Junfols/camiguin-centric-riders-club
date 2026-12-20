@@ -389,7 +389,7 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         track_html_resp = self.client.get(f"/track/{code}")
         self.assertEqual(track_html_resp.status_code, 200)
         t_page = track_html_resp.get_data(as_text=True)
-        self.assertIn("Balik sa Dashboard", t_page)
+        self.assertIn("Back to Dashboard", t_page)
         self.assertIn("Delivered! Thank you for using CCRC", t_page)
 
     def test_rider_registration_and_login(self):
@@ -1449,7 +1449,7 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         tr = self.client.get(f"/api/bookings/track/{code}").get_json()
         self.assertEqual(tr["booking"]["purchase_amount"], 275.0)
         page = self.client.get(f"/track/{code}").get_data(as_text=True)
-        self.assertIn("Total nga Bayronon", page)
+        self.assertIn("Total Amount Due", page)
         msgs = self.client.get(f"/api/chat/{code}/messages").get_json()["messages"]
         self.assertTrue(any("275" in m["message"] for m in msgs))
 
@@ -1489,7 +1489,7 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         page = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
         self.assertIn("Rider Receipt", page)
         self.assertIn("Plate No.", page)
-        self.assertIn("Pinalit (gi-input sa rider)", page)
+        self.assertIn("Purchased Items (Rider Input)", page)
         self.assertIn('id="modal-total-fare"', page)
         self.assertNotIn("09170000031", page.split('id="receipt-modal"', 1)[1].split("modal-receipt-img-wrap", 1)[0])
     def test_promo_codes_are_disabled_by_default(self):
@@ -2300,7 +2300,7 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         home_html = self.client.get("/").get_data(as_text=True)
         modal_start = home_html.index('id="ccrc-how-to-book-modal"')
         modal_html = home_html[modal_start:]
-        self.assertIn("UNSAON PAG-BOOK (4 EASY STEPS)", modal_html)
+        self.assertIn("HOW TO BOOK (4 EASY STEPS)", modal_html)
         self.assertIn("Full-Screen Map Window", modal_html)
         self.assertIn("Confirm Pin &amp; Done", modal_html)
         self.assertIn("Passenger +1 (×2 Fare)", modal_html)
@@ -2929,18 +2929,18 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         with self.client.get("/static/js/track.js") as t:
             track_js = t.get_data(as_text=True)
         self.assertIn("function maybeShowCustomerTripPopup", track_js)
-        self.assertIn("Heading to Destination na ang Rider!", track_js)
+        self.assertIn("Rider Is Heading to Destination!", track_js)
 
         with self.client.get("/static/js/app.js") as a:
             app_js = a.get_data(as_text=True)
         self.assertIn("window.ccrcShowTripStatusPopup", app_js)
-        self.assertIn("Heading to Destination na ang Rider!", app_js)
+        self.assertIn("Rider Is Heading to Destination!", app_js)
 
         with self.client.get("/static/js/rider.js") as r:
             rider_js = r.get_data(as_text=True)
         self.assertIn("function showRiderTripStatusPopup", rider_js)
         self.assertIn("Booking Accepted — Heading to Destination!", rider_js)
-        self.assertIn("Heading to Destination na Ka!", rider_js)
+        self.assertIn("You Are Heading to Destination!", rider_js)
         self.assertIn("Accepted • Heading to Destination", rider_js)
 
         with self.client.get("/static/css/style.css") as c:
@@ -3050,6 +3050,35 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIsNotNone(own_resp.get("recent_completed_booking"))
         self.assertEqual(own_resp["recent_completed_booking"]["booking_code"], bk["booking_code"])
         self.assertEqual(own_resp["recent_completed_booking"]["status"], "completed")
+
+    def test_english_defaults_and_zero_preselected_rating_stars(self):
+        # 1. i18n engine defaults to English and includes Cebuano translations for new strings
+        i18n_js = self.client.get("/static/js/i18n.js").get_data(as_text=True)
+        self.assertIn('return "en";', i18n_js)
+        self.assertIn("Tap a star to rate (1–5 stars)", i18n_js)
+        self.assertIn("Rider Is Heading to Destination!", i18n_js)
+
+        # 2. Track rating UI starts with 0 stars (empty gray ☆, value="0"), blocks 0-star submit, and uses English chips
+        track_js = self.client.get("/static/js/track.js").get_data(as_text=True)
+        self.assertIn('value="0"', track_js)
+        self.assertIn("Tap a star to rate (1–5 stars)", track_js)
+        self.assertIn("Please select a star rating (1–5 stars) before submitting.", track_js)
+        self.assertIn("⚠️ Please tap 1 to 5 stars first", track_js)
+        for chip in ("😊 Polite & Respectful", "🛵 Safe Driver", "⚡ Fast Pickup", "✨ Clean Bike"):
+            self.assertIn(chip, track_js)
+
+        # 3. History page inline rating card starts with 0 stars (empty gray ☆, value="0")
+        history_html = self.client.get("/history").get_data(as_text=True)
+        self.assertIn('id="history-rating-val-${b.id}" value="0"', history_html)
+        self.assertIn("Tap 1–5 stars to rate", history_html)
+        self.assertIn("⚠️ Please tap 1 to 5 stars to rate your rider.", history_html)
+
+        # 4. Shared layout, receipts, and popups default cleanly to English
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('<html lang="en">', home_html)
+        self.assertIn("Rider Is Heading to Destination!", home_html)
+        self.assertIn("OK, Got It", home_html)
+        self.assertIn("Thank you for riding with Camiguin Centric Riders Club!", home_html)
 
 
 if __name__ == "__main__":

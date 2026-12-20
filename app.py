@@ -1356,14 +1356,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         password = (data.get("password") or "").strip()
 
         if not identifier or not password:
-            return jsonify({"success": False, "error": "Palihug ibutang ang imong Phone Number o Email ug Password."}), 400
+            return jsonify({"success": False, "error": "Please enter your Phone Number or Email and Password."}), 400
 
         _lim2 = _throttle("cust-login-id", identifier.lower(), 8, 900)
         if _lim2:
             return _lim2
         cust = authenticate_customer(conn, identifier, password)
         if not cust:
-            return jsonify({"success": False, "error": "Incorrect phone number/email or password. Palihug susiha ang imong phone number/email ug password."}), 401
+            return jsonify({"success": False, "error": "Incorrect phone number/email or password. Please check your credentials and try again."}), 401
 
         conn.commit()
         session["customer_phone"] = cust["phone"]
@@ -1394,15 +1394,15 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         new_password = (data.get("new_password") or "").strip()
 
         if not phone:
-            return jsonify({"success": False, "error": "Palihug ibutang ang imong rehistradong mobile phone number."}), 400
+            return jsonify({"success": False, "error": "Please enter your registered mobile phone number."}), 400
         if not email:
-            return jsonify({"success": False, "error": "Palihug ibutang ang imong rehistradong email address para sa verification."}), 400
+            return jsonify({"success": False, "error": "Please enter your registered email address for verification."}), 400
         if not new_password or len(new_password) < 6:
-            return jsonify({"success": False, "error": "Ang bag-ong password kinahanglan labing menos 6 ka characters."}), 400
+            return jsonify({"success": False, "error": "New password must be at least 6 characters."}), 400
 
         cust = get_customer_by_phone(conn, phone)
         if not cust:
-            return jsonify({"success": False, "error": "Wala makit-i ang customer account alang niining numero."}), 404
+            return jsonify({"success": False, "error": "No customer account found for this phone number."}), 404
 
         cust_email = (cust.get("email") or "").strip().lower()
         name_input = (data.get("name") or "").strip().lower()
@@ -1417,14 +1417,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if not matches:
             return jsonify({
                 "success": False,
-                "error": "Wala motukma ang Email Address alang niining account. Palihug susiha o kontaka ang Admin."
+                "error": "Email address does not match this account. Please check or contact Admin."
             }), 400
 
         pwd_hash = generate_password_hash(new_password)
         update_customer_password(conn, cust["id"], pwd_hash)
         return jsonify({
             "success": True,
-            "message": "Malampusong na-reset ang imong passenger password! Pwede na ka mag-login."
+            "message": "Your passenger password has been reset! You can now log in."
         })
 
     @app.get("/api/customer/me")
@@ -1945,7 +1945,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         sender_role = "rider" if (_rid and booking.get("rider_id") == _rid) else "customer"
 
         if sender_role == "rider":
-            sender_name = booking.get("rider_name") or "Kuya Rider"
+            sender_name = booking.get("rider_name") or "Club Rider"
         elif _admin_ok() and not _is_booking_customer(booking):
             sender_name = "CCRC Admin"
         else:
@@ -2384,28 +2384,28 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         password = (data.get("password") or "").strip()
 
         if not identifier or not password:
-            return jsonify({"error": "Palihug ibutang ang imong Mobile Phone Number o Email ug Password."}), 400
+            return jsonify({"error": "Please enter your Mobile Phone Number or Email and Password."}), 400
 
         _lim2 = _throttle("rider-login-id", identifier.lower(), 8, 900)
         if _lim2:
             return _lim2
         rider = get_rider_by_phone(conn, identifier)
         if not rider:
-            return jsonify({"error": "Wala makit-i ang rider account nga adunay maong Phone Number o Email. Palihug pagsusi o pag-register."}), 404
+            return jsonify({"error": "No rider account found with that Phone Number or Email. Please check or register."}), 404
 
         if not check_password_hash(rider["password_hash"], password):
-            return jsonify({"error": "Incorrect password. Sayop ang imong password."}), 401
+            return jsonify({"error": "Incorrect password. Please try again."}), 401
 
         status = (rider.get("status") or "").lower()
         if status == "pending":
             return jsonify({
-                "error": "Ang imong account anaa pa sa PENDING APPROVAL. Palihug bisitaha ang CCRC Club Admin sa personal dala ang imong Driver's License, OR/CR, ug motorsiklo aron ma-inspeksyon, ma-verify ug ma-activate ang imong account.",
+                "error": "Your account is still PENDING APPROVAL. Please visit the CCRC Club Admin in person with your Driver's License, OR/CR, and motorcycle for inspection, verification, and activation.",
                 "pending": True,
             }), 403
 
         if status in ("suspended", "rejected"):
             return jsonify({
-                "error": "Ang imong account nasuspenso o gibalibaran sa Club Admin. Palihug pakigkita sa CCRC Admin.",
+                "error": "Your account has been suspended or declined by the Club Admin. Please contact the CCRC Admin.",
                 "suspended": True,
             }), 403
 
@@ -2429,15 +2429,15 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         new_password = (data.get("new_password") or "").strip()
 
         if not phone:
-            return jsonify({"success": False, "error": "Palihug ibutang ang imong rehistradong mobile phone number."}), 400
+            return jsonify({"success": False, "error": "Please enter your registered mobile phone number."}), 400
         if not identifier:
-            return jsonify({"success": False, "error": "Palihug ibutang ang imong Plate Number o Driver's License Number para sa verification."}), 400
+            return jsonify({"success": False, "error": "Please enter your Plate Number or Driver's License Number for verification."}), 400
         if not new_password or len(new_password) < 6:
-            return jsonify({"success": False, "error": "Ang bag-ong password kinahanglan labing menos 6 ka characters."}), 400
+            return jsonify({"success": False, "error": "New password must be at least 6 characters."}), 400
 
         rider = get_rider_by_phone(conn, phone)
         if not rider:
-            return jsonify({"success": False, "error": "Wala makit-i ang rider account alang niining numero."}), 404
+            return jsonify({"success": False, "error": "No rider account found for this phone number."}), 404
 
         clean_input = identifier.replace(" ", "").replace("-", "").upper()
         clean_plate = (rider.get("plate_number") or "").replace(" ", "").replace("-", "").upper()
@@ -2446,14 +2446,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if clean_input != clean_plate and clean_input != clean_license:
             return jsonify({
                 "success": False,
-                "error": "Wala motukma ang Plate Number o Driver's License Number alang niining account. Palihug susiha o kontaka ang Admin."
+                "error": "Plate Number or Driver's License Number does not match this account. Please check or contact Admin."
             }), 400
 
         pwd_hash = generate_password_hash(new_password)
         update_rider_password(conn, rider["id"], pwd_hash)
         return jsonify({
             "success": True,
-            "message": "Malampusong na-reset ang imong rider password! Pwede na ka mag-login."
+            "message": "Your rider password has been reset! You can now log in."
         })
 
     @app.post("/api/rider/register")
@@ -2521,7 +2521,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "success": True,
             "pending": True,
             "rider": clean_rider,
-            "message": f"✅ Malampusong napasa ang imong Rider Application, {name}! Ang imong account anaa pa sa PENDING APPROVAL. Palihug bisitaha ang CCRC Club Admin sa personal dala ang imong Driver's License, OR/CR, ug motor aron ma-inspeksyon, ma-verify ug ma-activate ang imong account."
+            "message": f"✅ Your Rider Application has been submitted, {name}! Status: PENDING APPROVAL. Please visit the CCRC Club Admin in person with your Driver's License, OR/CR, and motorcycle for inspection, verification, and activation."
         }), 201
 
     @app.get("/api/rider/co-riders")
@@ -2752,7 +2752,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             conn.execute("UPDATE bookings SET receipt_url = ? WHERE id = ?", (receipt_url, booking_id))
             booking_row = get_booking_by_id(conn, booking_id)
             sender_role = "rider" if (_rider_id_from_session() and booking_row and booking_row.get("rider_id") == _rider_id_from_session()) else "customer"
-            sender_name = "Kuya Rider" if sender_role == "rider" else (booking_row.get("customer_name") if booking_row else "Passenger")
+            sender_name = "Club Rider" if sender_role == "rider" else (booking_row.get("customer_name") if booking_row else "Passenger")
             add_booking_message(
                 conn,
                 booking_id,
@@ -2765,7 +2765,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             return jsonify({
                 "success": True,
                 "receipt_url": receipt_url,
-                "message": "Malampusong na-upload ang litrato sa resibo!",
+                "message": "Receipt photo uploaded successfully!",
             })
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
@@ -2805,11 +2805,11 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         total_due = round(fare + amount, 2)
 
         conn.execute("UPDATE bookings SET purchase_amount = ? WHERE id = ?", (amount, booking_id))
-        note = f"🧾 Pinalit nga gibayran sa rider: ₱{amount:,.2f} + Delivery fare ₱{fare:,.0f} = Total bayronon ₱{total_due:,.2f}"
+        note = f"🧾 Purchased items paid by rider: ₱{amount:,.2f} + Delivery fare ₱{fare:,.0f} = Total amount due ₱{total_due:,.2f}"
         if previous > 0 and abs(previous - amount) > 0.001:
-            note += f" (giusab gikan sa ₱{previous:,.2f})"
+            note += f" (updated from ₱{previous:,.2f})"
         if budget > 0 and amount > budget:
-            note += f" ⚠️ Lapas sa budget nga ₱{budget:,.0f}"
+            note += f" ⚠️ Exceeds estimated budget of ₱{budget:,.0f}"
         add_booking_message(conn, booking_id, "system", "CCRC", note)
         conn.commit()
         return jsonify({

@@ -231,14 +231,15 @@
                     ⭐ Rate Your Rider (${rider || 'Club Rider'})
                   </div>
                   <div class="history-star-picker" data-booking-id="${b.id}" style="display:inline-flex;gap:4px;font-size:1.45rem;cursor:pointer;user-select:none;">
-                    <span class="hist-star" data-val="1" style="color:#f59e0b;">★</span>
-                    <span class="hist-star" data-val="2" style="color:#f59e0b;">★</span>
-                    <span class="hist-star" data-val="3" style="color:#f59e0b;">★</span>
-                    <span class="hist-star" data-val="4" style="color:#f59e0b;">★</span>
-                    <span class="hist-star" data-val="5" style="color:#f59e0b;">★</span>
+                    <span class="hist-star" data-val="1" style="color:#cbd5e1;">☆</span>
+                    <span class="hist-star" data-val="2" style="color:#cbd5e1;">☆</span>
+                    <span class="hist-star" data-val="3" style="color:#cbd5e1;">☆</span>
+                    <span class="hist-star" data-val="4" style="color:#cbd5e1;">☆</span>
+                    <span class="hist-star" data-val="5" style="color:#cbd5e1;">☆</span>
                   </div>
                 </div>
-                <input type="hidden" id="history-rating-val-${b.id}" value="5">
+                <div id="history-rating-hint-${b.id}" style="font-size:0.74rem;color:#64748b;margin-top:4px;text-align:right;">Tap 1–5 stars to rate</div>
+                <input type="hidden" id="history-rating-val-${b.id}" value="0">
                 <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
                   <input type="text" id="history-rating-comment-${b.id}" placeholder="Write a compliment or feedback (optional)..." maxlength="250" style="flex:1;min-width:170px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;">
                   <button type="button" class="btn btn-sm btn-primary history-submit-review-btn" data-booking-id="${b.id}" data-rider-id="${b.rider_id}" data-customer-name="${escapeHtml(b.customer_name || 'Passenger')}" data-rider-name="${rider || 'Club Rider'}" style="padding:7px 14px;font-size:0.8rem;font-weight:700;white-space:nowrap;">
@@ -313,12 +314,21 @@
       const picker = starEl.closest(".history-star-picker");
       if (!picker) return;
       const bId = picker.getAttribute("data-booking-id");
-      const val = parseInt(starEl.getAttribute("data-val") || "5", 10);
+      const val = parseInt(starEl.getAttribute("data-val") || "0", 10);
       const hiddenInput = document.getElementById(`history-rating-val-${bId}`);
       if (hiddenInput) hiddenInput.value = String(val);
+      const hintEl = document.getElementById(`history-rating-hint-${bId}`);
+      if (hintEl) {
+        const labels = { 1: "★ Poor", 2: "★★ Fair", 3: "★★★ Good", 4: "★★★★ Very Good", 5: "★★★★★ Excellent Service!" };
+        hintEl.textContent = labels[val] || "";
+        hintEl.style.color = "#d97706";
+        hintEl.style.fontWeight = "700";
+      }
       picker.querySelectorAll(".hist-star").forEach((s) => {
         const sv = parseInt(s.getAttribute("data-val") || "1", 10);
-        s.style.color = sv <= val ? "#f59e0b" : "#cbd5e1";
+        const active = sv <= val;
+        s.textContent = active ? "★" : "☆";
+        s.style.color = active ? "#f59e0b" : "#cbd5e1";
       });
       return;
     }
@@ -329,9 +339,18 @@
       const rId = parseInt(submitBtn.getAttribute("data-rider-id") || "0", 10);
       const cName = submitBtn.getAttribute("data-customer-name") || "Passenger";
       const rName = submitBtn.getAttribute("data-rider-name") || "Club Rider";
-      const ratingVal = parseInt(document.getElementById(`history-rating-val-${bId}`)?.value || "5", 10);
+      const ratingVal = parseInt(document.getElementById(`history-rating-val-${bId}`)?.value || "0", 10);
       const commentVal = (document.getElementById(`history-rating-comment-${bId}`)?.value || "").trim();
       if (!bId || !rId) return;
+      if (!ratingVal || ratingVal < 1 || ratingVal > 5) {
+        const hintEl = document.getElementById(`history-rating-hint-${bId}`);
+        if (hintEl) {
+          hintEl.textContent = "⚠️ Please tap 1 to 5 stars to rate your rider.";
+          hintEl.style.color = "#dc2626";
+          hintEl.style.fontWeight = "700";
+        }
+        return;
+      }
 
       const origText = submitBtn.textContent;
       submitBtn.disabled = true;

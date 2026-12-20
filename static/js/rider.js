@@ -139,13 +139,13 @@
         forgotStatusMsg.style.background = "#fee2e2";
         forgotStatusMsg.style.color = "#991b1b";
         forgotStatusMsg.style.border = "1px solid #fca5a5";
-        forgotStatusMsg.textContent = "Dili pareho ang bag-ong password ug ang confirmation password.";
+        forgotStatusMsg.textContent = "New password and confirmation password do not match.";
         forgotStatusMsg.classList.remove("hidden");
         return;
       }
 
       resetBtn.disabled = true;
-      resetBtn.textContent = "Ginasusi ug gina-save...";
+      resetBtn.textContent = "Verifying and saving...";
 
       try {
         const res = await fetch("/api/rider/forgot-password", {
@@ -165,7 +165,7 @@
         forgotStatusMsg.style.background = "#dcfce7";
         forgotStatusMsg.style.color = "#166534";
         forgotStatusMsg.style.border = "1px solid #86efac";
-        forgotStatusMsg.innerHTML = "✅ <strong>Malampuson!</strong> " + (data.message || "Na-reset na ang imong password.") + "<br><small>Ibalik na tika sa Log In...</small>";
+        forgotStatusMsg.innerHTML = "✅ <strong>Success!</strong> " + (data.message || "Your password has been reset.") + "<br><small>Returning to Log In...</small>";
         forgotStatusMsg.classList.remove("hidden");
 
         const loginPhoneInput = document.getElementById("login-phone");
@@ -186,7 +186,7 @@
         forgotStatusMsg.classList.remove("hidden");
       } finally {
         resetBtn.disabled = false;
-        resetBtn.textContent = "I-save ang Bag-ong Password →";
+        resetBtn.textContent = "Save New Password →";
       }
     });
   }
@@ -215,7 +215,7 @@
             loginErrorMsg.style.color = "#854d0e";
             loginErrorMsg.style.backgroundColor = "#fef9c3";
             loginErrorMsg.style.borderColor = "#facc15";
-            loginErrorMsg.innerHTML = "⏳ <strong>ACCOUNT PENDING APPROVAL</strong><br>" + (data.error || "Palihug bisitaha ang CCRC Club Admin sa personal dala ang imong Driver's License, OR/CR, ug motor aron ma-inspeksyon ug ma-activate ang imong account.");
+            loginErrorMsg.innerHTML = "⏳ <strong>ACCOUNT PENDING APPROVAL</strong><br>" + (data.error || "Please visit the CCRC Club Admin in person with your Driver's License, OR/CR, and motorcycle for inspection and account activation.");
             loginErrorMsg.classList.remove("hidden");
             return;
           }
@@ -329,7 +329,7 @@
         if (!res.ok) throw new Error(data.error || "Registration failed");
 
         if (data.pending) {
-          alert("✅ Malampusong napasa ang imong Rider Application!\n\nStatus: PENDING APPROVAL\n\nPalihug bisitaha ang CCRC Club Admin sa personal dala ang imong:\n1. Driver's License\n2. OR/CR sa Motor\n3. Imong Motorsiklo para sa physical inspection\n\nInig ma-aprobahan na sa Admin, pwede na ka maka-log in dinhi.");
+          alert("✅ Your Rider Application was submitted successfully!\n\nStatus: PENDING APPROVAL\n\nPlease visit the CCRC Club Admin in person with your:\n1. Driver's License\n2. Motorcycle OR/CR\n3. Your motorcycle for physical inspection\n\nOnce approved by Admin, you can log in here.");
           registerForm.classList.add("hidden");
           loginForm.classList.remove("hidden");
           const loginPhoneInput = document.getElementById("login-phone");
@@ -340,7 +340,7 @@
             loginErrorMsg.style.color = "#854d0e";
             loginErrorMsg.style.backgroundColor = "#fef9c3";
             loginErrorMsg.style.borderColor = "#facc15";
-            loginErrorMsg.innerHTML = "⏳ <strong>Application Submitted (PENDING APPROVAL)</strong><br>Palihug bisitaha ang CCRC Club Admin sa personal dala ang imong Driver's License, OR/CR, ug motor aron ma-inspeksyon ug ma-activate.";
+            loginErrorMsg.innerHTML = "⏳ <strong>Application Submitted (PENDING APPROVAL)</strong><br>Please visit the CCRC Club Admin in person with your Driver's License, OR/CR, and motorcycle for inspection and activation.";
             loginErrorMsg.classList.remove("hidden");
           }
           return;
@@ -575,7 +575,7 @@
       wakelockBar.style.color = "#475569";
       if (wakelockIcon) wakelockIcon.textContent = "ℹ️";
       if (wakelockStatusLabel) {
-        wakelockStatusLabel.innerHTML = "<strong>Screen Timeout:</strong> Gamita ang device display settings (Never / 10 mins) aron dili mapalong samtang nagdagan.";
+        wakelockStatusLabel.innerHTML = "<strong>Screen Timeout:</strong> Use your device display settings (Never / 10 mins) to keep the screen on while riding.";
       }
       if (wakelockToggleBtn) wakelockToggleBtn.style.display = "none";
       return;
@@ -868,7 +868,7 @@
         <div class="rider-3d-wrap">
           <div class="rider-radar-pulse"></div>
           <div class="rider-heading-cone" style="transform: rotate(${currentRiderBearing}deg);"></div>
-          <div class="rider-3d-avatar" title="${escapeHtml(currentRider?.name || 'Ikaw (Rider)')}">
+          <div class="rider-3d-avatar" title="${escapeHtml(currentRider?.name || 'You (Rider)')}">
             <span>🏍️</span>
           </div>
           ${speedDisplay ? `<span class="rider-speed-badge">${speedDisplay}</span>` : ''}
@@ -881,7 +881,7 @@
     if (!riderJobRiderMarker) {
       riderJobRiderMarker = L.marker([lat, lng], { icon: bikeIcon, zIndexOffset: 1000 })
         .addTo(riderJobMap)
-        .bindPopup(`<strong>🛵 ${escapeHtml(currentRider?.name || 'Ikaw (Rider)')}</strong><br>Imong live GPS lokasyon`);
+        .bindPopup(`<strong>🛵 ${escapeHtml(currentRider?.name || 'You (Rider)')}</strong><br>Your live GPS location`);
     } else {
       riderJobRiderMarker.setIcon(bikeIcon);
       riderJobRiderMarker.setLatLng([lat, lng]);
@@ -940,10 +940,10 @@
       if (!riderJobPickupMarker) {
         riderJobPickupMarker = L.marker([job.pickup_lat, job.pickup_lng], { icon: greenIcon })
           .addTo(riderJobMap)
-          .bindPopup(`<strong>🟢 Pickup / Tindahan:</strong><br>${escapeHtml(job.pickup_address)}`);
+          .bindPopup(`<strong>🟢 Pickup / Store:</strong><br>${escapeHtml(job.pickup_address)}`);
       } else {
         riderJobPickupMarker.setLatLng([job.pickup_lat, job.pickup_lng]);
-        riderJobPickupMarker.setPopupContent(`<strong>🟢 Pickup / Tindahan:</strong><br>${escapeHtml(job.pickup_address)}`);
+        riderJobPickupMarker.setPopupContent(`<strong>🟢 Pickup / Store:</strong><br>${escapeHtml(job.pickup_address)}`);
       }
     }
 
@@ -957,10 +957,10 @@
       if (!riderJobDropoffMarker) {
         riderJobDropoffMarker = L.marker([job.dropoff_lat, job.dropoff_lng], { icon: redIcon })
           .addTo(riderJobMap)
-          .bindPopup(`<strong>🏁 Dropoff / Destinasyon:</strong><br>${escapeHtml(job.dropoff_address)}`);
+          .bindPopup(`<strong>🏁 Dropoff / Destination:</strong><br>${escapeHtml(job.dropoff_address)}`);
       } else {
         riderJobDropoffMarker.setLatLng([job.dropoff_lat, job.dropoff_lng]);
-        riderJobDropoffMarker.setPopupContent(`<strong>🏁 Dropoff / Destinasyon:</strong><br>${escapeHtml(job.dropoff_address)}`);
+        riderJobDropoffMarker.setPopupContent(`<strong>🏁 Dropoff / Destination:</strong><br>${escapeHtml(job.dropoff_address)}`);
       }
     }
 
@@ -1003,7 +1003,7 @@
           if (distInfo) {
             const km = Number(distKm).toFixed(1);
             const mins = Math.max(2, Math.round((distKm / 30) * 60));
-            distInfo.textContent = `📍 ${km} km (~${mins} mins biyahe)`;
+            distInfo.textContent = `📍 ${km} km (~${mins} mins trip)`;
           }
         }
       };
@@ -1194,7 +1194,7 @@
     const fare = Number(job.fare_amount) || 0;
     const bought = Number(job.purchase_amount) || 0;
     activeJobFare.textContent = bought > 0
-      ? `Total to Collect: ₱${Math.round(fare + bought)} (Fare ₱${Math.round(fare)} + Pinalit ₱${bought.toFixed(2)})`
+      ? `Total to Collect: ₱${Math.round(fare + bought)} (Fare ₱${Math.round(fare)} + Items ₱${bought.toFixed(2)})`
       : `Fare to Collect: ₱${Math.round(fare)}`;
   }
 
@@ -1227,9 +1227,9 @@
     if (pNote) {
       const b = Number(job.estimated_budget) || 0;
       pNote.textContent = (Number(job.purchase_amount) > 0
-        ? `Na-send na: ₱${Number(job.purchase_amount).toFixed(2)}. Pwede nimo usbon kung sayop.`
-        : "Makita kini sa customer ug i-add sa total nga bayronon.")
-        + (b > 0 ? ` Budget sa customer: ₱${Math.round(b)}.` : "");
+        ? `Sent: ₱${Number(job.purchase_amount).toFixed(2)}. You can update this amount if needed.`
+        : "Visible to the customer and automatically added to the total amount due.")
+        + (b > 0 ? ` Customer budget: ₱${Math.round(b)}.` : "");
     }
 
     if (job.receipt_url) {
@@ -1280,7 +1280,7 @@
         if ("vibrate" in navigator) {
           try { navigator.vibrate([150, 80, 150]); } catch (_) {}
         }
-        alert("✅ Malampusong na-upload ang litrato sa resibo / proof of purchase!");
+        alert("✅ Receipt / proof of purchase photo uploaded successfully!");
       } catch (err) {
         alert("Error uploading receipt: " + err.message);
       } finally {
@@ -1344,7 +1344,7 @@
               idleBanner.classList.remove("hidden");
             }
             if (jobsFeedList) {
-              jobsFeedList.innerHTML = `<div class="empty-state">Na-offline ka awtomatiko tungod kay walay GPS update sulod sa 15 minutos.<br><strong style="color:#d97706;">I-on pag-usab ang switch sa ibabaw</strong> kung andam na ka modawat og booking.</div>`;
+              jobsFeedList.innerHTML = `<div class="empty-state">You were automatically set offline due to 15 minutes without a GPS update.<br><strong style="color:#d97706;">Turn the switch above back ON</strong> when you are ready to accept bookings.</div>`;
               if (jobsCountPill) jobsCountPill.textContent = "0";
             }
           }
@@ -1486,10 +1486,10 @@
       force: true,
       variant: isTransit ? "in_progress" : "accepted",
       badge: isTransit ? "IN TRANSIT • HEADING TO DESTINATION" : "BOOKING ACCEPTED • HEADING NOW",
-      title: isTransit ? "Heading to Destination na Ka!" : "Booking Accepted — Heading to Destination!",
+      title: isTransit ? "You Are Heading to Destination!" : "Booking Accepted — Heading to Destination!",
       message: isTransit
-        ? `Updated na ang status sa customer — padulong na ka diretso sa destinasyon ni ${custName}.`
-        : `Nadawat na nimo ang booking ni ${custName}! Heading to pickup ug destinasyon na ang imong status ug na-notify na ang customer.`,
+        ? `Customer status updated — you are now heading directly to ${custName}'s destination.`
+        : `You accepted ${custName}'s booking! Your status is now set to heading to pickup & destination, and the customer has been notified.`,
       avatarUrl: job.customer_avatar || "",
       personLabel: "Passenger",
       personName: custName,
@@ -1498,7 +1498,7 @@
       dropoff: job.dropoff_address || "",
       bookingCode: job.booking_code || "",
       fareText,
-      ctaLabel: isTransit ? "OK, Padayon sa Biyahe" : "OK, Sugdan ang Biyahe",
+      ctaLabel: isTransit ? "OK, Continue Trip" : "OK, Start Trip",
       chime: false,
       onPrimary: function() {
         if (activeJobBox && !activeJobBox.classList.contains("hidden")) {
@@ -1774,14 +1774,14 @@
       }
       const amount = parseFloat(riderPurchaseInput.value);
       if (!isFinite(amount) || amount < 0) {
-        alert("Ibutang ang saktong amount (pananglitan 275).");
+        alert("Please enter a valid amount (for example: 275).");
         return;
       }
       const budget = Number(activeJob.estimated_budget) || 0;
-      if (budget > 0 && amount > budget && !confirm(`Mas taas ang ₱${amount.toFixed(2)} kaysa budget sa customer (₱${Math.round(budget)}). Ipadayon?`)) {
+      if (budget > 0 && amount > budget && !confirm(`₱${amount.toFixed(2)} exceeds the customer's estimated budget (₱${Math.round(budget)}). Continue?`)) {
         return;
       }
-      if (!confirm(`I-send ang ₱${amount.toFixed(2)} isip pinalit sa customer?`)) return;
+      if (!confirm(`Send ₱${amount.toFixed(2)} as the purchased items total to the customer?`)) return;
       riderPurchaseBtn.disabled = true;
       try {
         const res = await fetch(`/api/bookings/${activeJob.id}/purchase`, {
@@ -1794,7 +1794,7 @@
         activeJob.purchase_amount = data.purchase_amount;
         renderRiderReceiptSection(activeJob);
         updateRiderFareLabel(activeJob);
-        alert(`✅ Na-send na sa customer. Total bayronon: ₱${Math.round(data.total_due)}`);
+        alert(`✅ Sent to customer. Total amount due: ₱${Math.round(data.total_due)}`);
       } catch (err) {
         alert(err.message || "Failed to send amount.");
       } finally {
@@ -2239,7 +2239,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sender_role: "rider",
-          sender_name: currentRider ? currentRider.name : "Kuya Rider",
+          sender_name: currentRider ? currentRider.name : "Club Rider",
           message: msgText,
         }),
       });
