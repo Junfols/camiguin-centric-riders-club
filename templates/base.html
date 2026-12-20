@@ -1922,6 +1922,350 @@
       });
     })();
   </script>
+
+  <!-- Shared Official Digital Receipt PNG Generator (Customer & Rider) -->
+  <script>
+    (function() {
+      window.ccrcFormatReceiptDateTime = function(isoStr) {
+        try {
+          let raw = String(isoStr || "").trim();
+          if (raw && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(raw) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+            raw = raw.replace(" ", "T") + "+08:00";
+          }
+          const d = raw ? new Date(raw) : new Date();
+          if (isNaN(d.getTime())) return new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+          return d.toLocaleString("en-PH", {
+            timeZone: "Asia/Manila",
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit"
+          });
+        } catch (_) {
+          return String(isoStr || "").slice(0, 16).replace("T", " ");
+        }
+      };
+
+      function _wrapCanvasLines(ctx, text, maxWidth, maxLines) {
+        const words = String(text || "—").trim().split(/\s+/);
+        const lines = [];
+        let cur = "";
+        for (let i = 0; i < words.length; i++) {
+          const test = cur ? (cur + " " + words[i]) : words[i];
+          if (ctx.measureText(test).width > maxWidth && cur) {
+            lines.push(cur);
+            cur = words[i];
+            if (maxLines && lines.length >= maxLines - 1) {
+              const rest = words.slice(i).join(" ");
+              let trimmed = rest;
+              while (trimmed.length > 3 && ctx.measureText(trimmed + "…").width > maxWidth) {
+                trimmed = trimmed.slice(0, -1);
+              }
+              lines.push(trimmed === rest ? rest : (trimmed + "…"));
+              return lines;
+            }
+          } else {
+            cur = test;
+          }
+        }
+        if (cur) lines.push(cur);
+        return lines.length ? lines : ["—"];
+      }
+
+      function _roundRect(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      }
+
+      function _loadImage(src) {
+        return new Promise((resolve) => {
+          if (!src) return resolve(null);
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      window.ccrcDownloadReceiptPng = async function(data, feedbackEl) {
+        const d = data || {};
+        const fb = typeof feedbackEl === "string" ? document.getElementById(feedbackEl) : feedbackEl;
+        if (fb) {
+          fb.textContent = "⏳ Naga-andam sa official receipt image...";
+          fb.style.color = "#0369a1";
+          fb.classList.remove("hidden");
+        }
+
+        const W = 920;
+        const padX = 56;
+        const innerW = W - padX * 2;
+        const measureCanvas = document.createElement("canvas");
+        const mctx = measureCanvas.getContext("2d");
+        mctx.font = "600 24px 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
+
+        const pickupLines = _wrapCanvasLines(mctx, d.pickup || "Camiguin Island", innerW - 68, 3);
+        const dropoffLines = _wrapCanvasLines(mctx, d.dropoff || "Camiguin Island", innerW - 68, 3);
+
+        const fareN = Number(d.fareAmount || 0);
+        const boughtN = Number(d.purchaseAmount || 0);
+        const discountN = Number(d.discountAmount || 0);
+        const totalN = fareN + boughtN;
+        const fmtMoney = (n, dec) => "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+        const rows = [
+          { label: "Booking Code", value: String(d.bookingCode || "CCRC-0000"), mono: true },
+          { label: "Date & Time", value: d.dateTime || window.ccrcFormatReceiptDateTime(d.completedAt || d.createdAt) },
+          { label: "Passenger", value: String(d.customerName || "Passenger") },
+          { label: "Club Rider", value: String(d.riderName || "Club Rider") },
+        ];
+        if (d.riderPlate) rows.push({ label: "Plate Number", value: String(d.riderPlate), mono: true });
+        rows.push({ label: "Service", value: String(d.serviceLabel || "PAHATUD").toUpperCase() });
+        rows.push({ label: d.isTour ? "Package" : "Distance", value: d.isTour ? "1 Full Day (Fixed Package)" : (String(d.distanceKm || "0") + " km") });
+        if (d.extraPassenger) rows.push({ label: "Passengers", value: "Passenger +1 (×2 Fare)", accent: "#b45309" });
+        rows.push({ label: "Payment Method", value: String(d.paymentMethod || "CASH").toUpperCase() });
+        if (discountN > 0) rows.push({ label: d.promoCode ? ("Voucher (" + d.promoCode + ")") : "Voucher Discount", value: "-" + fmtMoney(discountN, 0), accent: "#15803d" });
+        if (boughtN > 0) {
+          rows.push({ label: "Delivery Fare", value: fmtMoney(fareN, 0) });
+          rows.push({ label: "Pinalit (Store Items)", value: fmtMoney(boughtN, 2) });
+        }
+
+        const routeBoxH = 56 + (pickupLines.length * 32) + 22 + (dropoffLines.length * 32) + 24;
+        const rowsH = rows.length * 46 + 16;
+        const totalH = 220 + 78 + routeBoxH + 26 + rowsH + 128 + 160;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = totalH;
+        const ctx = canvas.getContext("2d");
+
+        // Page background
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(0, 0, W, totalH);
+
+        // Receipt card body
+        const cardX = 24;
+        const cardY = 24;
+        const cardW = W - 48;
+        const cardH = totalH - 48;
+        ctx.save();
+        _roundRect(ctx, cardX, cardY, cardW, cardH, 28);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.stroke();
+        ctx.clip();
+
+        // Top dark branded header
+        const headH = 196;
+        const grad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headH);
+        grad.addColorStop(0, "#0f172a");
+        grad.addColorStop(1, "#1e293b");
+        ctx.fillStyle = grad;
+        ctx.fillRect(cardX, cardY, cardW, headH);
+
+        // Subtle burnt-orange accent bar along top edge
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(cardX, cardY, cardW, 8);
+
+        // Load CCRC logo
+        const logoImg = await _loadImage("/static/icons/logo.png?v=3");
+        const logoSize = 78;
+        const logoX = padX;
+        const logoY = cardY + 56;
+        if (logoImg) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(logoX + logoSize / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+          ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.arc(logoX + logoSize / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(255,255,255,0.35)";
+          ctx.stroke();
+        }
+
+        const textStartX = logoImg ? (logoX + logoSize + 22) : padX;
+        ctx.fillStyle = "#fdba74";
+        ctx.font = "800 18px system-ui, -apple-system, sans-serif";
+        ctx.fillText("OFFICIAL DIGITAL RECEIPT", textStartX, cardY + 78);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 32px system-ui, -apple-system, sans-serif";
+        ctx.fillText("CAMIGUIN CENTRIC RIDERS CLUB", textStartX, cardY + 118);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+        ctx.fillText("Verified Island Transport • Official Island Tariff", textStartX, cardY + 150);
+
+        // Status stamp strip
+        let y = cardY + headH + 26;
+        const isCompleted = String(d.status || "completed").toLowerCase() === "completed";
+        const pillText = isCompleted ? "✓  TRIP COMPLETED • PAID" : ("●  " + String(d.status || "ACTIVE TRIP").toUpperCase());
+        ctx.font = "800 21px system-ui, -apple-system, sans-serif";
+        const pillW = ctx.measureText(pillText).width + 44;
+        _roundRect(ctx, (W - pillW) / 2, y, pillW, 46, 23);
+        ctx.fillStyle = isCompleted ? "#ecfdf5" : "#fff7ed";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isCompleted ? "#6ee7b7" : "#fdba74";
+        ctx.stroke();
+        ctx.fillStyle = isCompleted ? "#047857" : "#c2410c";
+        ctx.textAlign = "center";
+        ctx.fillText(pillText, W / 2, y + 30);
+        ctx.textAlign = "left";
+
+        y += 72;
+
+        // Pickup & Destination route box
+        _roundRect(ctx, padX, y, innerW, routeBoxH, 16);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.stroke();
+
+        let ry = y + 28;
+        ctx.beginPath();
+        ctx.arc(padX + 24, ry + 6, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#10b981";
+        ctx.fill();
+        ctx.fillStyle = "#64748b";
+        ctx.font = "800 16px system-ui, -apple-system, sans-serif";
+        ctx.fillText("PICKUP LOCATION", padX + 46, ry + 11);
+        ry += 34;
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 23px system-ui, -apple-system, sans-serif";
+        pickupLines.forEach((line) => {
+          ctx.fillText(line, padX + 46, ry);
+          ry += 32;
+        });
+
+        ry += 8;
+        ctx.beginPath();
+        ctx.arc(padX + 24, ry + 6, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#ea580c";
+        ctx.fill();
+        ctx.fillStyle = "#64748b";
+        ctx.font = "800 16px system-ui, -apple-system, sans-serif";
+        ctx.fillText("DROP-OFF DESTINATION", padX + 46, ry + 11);
+        ry += 34;
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 23px system-ui, -apple-system, sans-serif";
+        dropoffLines.forEach((line) => {
+          ctx.fillText(line, padX + 46, ry);
+          ry += 32;
+        });
+
+        y += routeBoxH + 28;
+
+        // Itemized receipt rows
+        rows.forEach((row, idx) => {
+          ctx.fillStyle = "#64748b";
+          ctx.font = "600 21px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(row.label, padX + 4, y + 26);
+
+          ctx.fillStyle = row.accent || "#0f172a";
+          ctx.font = row.mono
+            ? "700 22px ui-monospace, SFMono-Regular, Menlo, monospace"
+            : "700 22px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(row.value, W - padX - 4, y + 26);
+          ctx.textAlign = "left";
+
+          if (idx < rows.length - 1) {
+            ctx.beginPath();
+            ctx.moveTo(padX, y + 40);
+            ctx.lineTo(W - padX, y + 40);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = "#f1f5f9";
+            ctx.stroke();
+          }
+          y += 46;
+        });
+
+        y += 18;
+
+        // Highlighted Total Bar
+        _roundRect(ctx, padX, y, innerW, 92, 16);
+        ctx.fillStyle = "#0f172a";
+        ctx.fill();
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+        ctx.fillText(d.totalLabel || (d.role === "rider" ? "TOTAL COLLECTED" : "TOTAL FARE PAID"), padX + 26, y + 54);
+        ctx.fillStyle = "#4ade80";
+        ctx.font = "800 40px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(fmtMoney(totalN, boughtN > 0 ? 2 : 0), W - padX - 26, y + 60);
+        ctx.textAlign = "left";
+
+        y += 118;
+
+        // Dashed footer
+        ctx.save();
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(padX, y);
+        ctx.lineTo(W - padX, y);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = "600 18px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Daghang salamat sa pagsalig sa Camiguin Centric Riders Club!", W / 2, y + 36);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "600 16px system-ui, -apple-system, sans-serif";
+        ctx.fillText("Safe Island Rides & Express Deliveries • Camiguin Province", W / 2, y + 64);
+        ctx.restore();
+
+        const safeCode = String(d.bookingCode || "TRIP").replace(/[^A-Za-z0-9_-]/g, "");
+        const filename = `CCRC_Receipt_${safeCode}.png`;
+
+        try {
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+          if (!blob) throw new Error("Could not generate receipt PNG.");
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = dlUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            a.remove();
+            URL.revokeObjectURL(dlUrl);
+          }, 1200);
+          if (fb) {
+            fb.textContent = `✅ Na-download na ang ${filename} — pwede pud i-screenshot!`;
+            fb.style.color = "#047857";
+            fb.classList.remove("hidden");
+          }
+          return { ok: true, filename };
+        } catch (err) {
+          if (fb) {
+            fb.textContent = "📸 Pwede nimo i-screenshot kining resibo o gamiton ang Print / Save PDF.";
+            fb.style.color = "#b45309";
+            fb.classList.remove("hidden");
+          }
+          return { ok: false, error: err && err.message ? err.message : String(err) };
+        }
+      };
+    })();
+  </script>
 </body>
 
 </html>

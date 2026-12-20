@@ -237,6 +237,9 @@
       Ang imong booking malampusong nahuman. Daghang salamat sa pagsalig sa Camiguin Centric Riders Club!
     </p>
     <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+      <button type="button" id="delivered-open-receipt-btn" onclick="if(window.openCustomerReceiptModal){window.openCustomerReceiptModal(true);}else{document.getElementById('receipt-modal')?.classList.remove('hidden');}" class="btn btn-primary" style="padding:10px 20px;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:#0f172a;border-color:#0f172a;color:#ffffff;cursor:pointer;">
+        <span>🧾</span> View / Download Receipt
+      </button>
       <a href="/" class="btn btn-primary" style="padding:10px 22px;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:#16a34a;border-color:#16a34a;text-decoration:none;color:white;">
         <span>🏠</span> Balik sa Dashboard
       </a>
@@ -314,53 +317,104 @@
   </div>
 
   <!-- Digital Receipt Modal -->
-  <div id="receipt-modal" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')" role="dialog" aria-modal="true">
-    <div class="modal-card modal-md">
-      <div class="modal-header" style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;">
-        <h3 style="margin:0;font-size:1.1rem;">🧾 Digital Ride Receipt</h3>
-        <button type="button" id="close-receipt-btn" onclick="document.getElementById('receipt-modal')?.classList.add('hidden')" style="background:none;border:none;font-size:1.4rem;cursor:pointer;">&times;</button>
+  <div id="receipt-modal" class="modal-backdrop hidden" onclick="if(event.target===this && window.closeCustomerReceiptModal){window.closeCustomerReceiptModal();}else if(event.target===this){this.classList.add('hidden');}" role="dialog" aria-modal="true" aria-labelledby="customer-receipt-heading">
+    <div class="modal-card modal-md ccrc-receipt-modal-card">
+      <div class="modal-header ccrc-receipt-modal-header">
+        <h3 id="customer-receipt-heading" style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:6px;">🧾 Digital Ride Receipt</h3>
+        <button type="button" id="close-receipt-btn" onclick="if(window.closeCustomerReceiptModal){window.closeCustomerReceiptModal();}else{document.getElementById('receipt-modal')?.classList.add('hidden');}" class="ccrc-receipt-close-x" aria-label="Close receipt">&times;</button>
       </div>
-      <div class="modal-body" style="padding:18px;">
-        <div style="text-align:center;border-bottom:1px dashed #cbd5e1;padding-bottom:12px;margin-bottom:12px;">
-          <h2 style="margin:0;font-size:1.2rem;color:var(--primary);">CAMIGUIN CENTRIC RIDERS CLUB</h2>
-          <small class="text-muted">Verified Island Transport &bull; Official Island Tariff</small>
-        </div>
-        <div style="font-size:0.88rem;display:grid;gap:6px;">
-          <div style="display:flex;justify-content:space-between;"><span>Booking Code:</span><strong>{{ booking.booking_code }}</strong></div>
-          <div style="display:flex;justify-content:space-between;"><span>Passenger:</span><span>{{ booking.customer_name }}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span>Rider:</span><span id="modal-rider-name">{{ booking.rider_name or '—' }}</span></div>
-          <div id="modal-rider-plate-row" class="{% if not booking.rider_plate %}hidden{% endif %}" style="display:flex;justify-content:space-between;"><span>Plate No.:</span><span id="modal-rider-plate">{{ booking.rider_plate or '' }}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span>Service:</span><span style="text-transform:uppercase;">{{ booking.service_type | service_label }}</span></div>
-          {% if booking.service_type in ('tour_guide', 'tour') %}
-          <div style="display:flex;justify-content:space-between;"><span>Package:</span><span>🏝️ 1 Full Day (Fixed Rate)</span></div>
-          {% else %}
-          <div style="display:flex;justify-content:space-between;"><span>Distance:</span><span>{{ booking.estimated_km }} km</span></div>
-          {% if booking.item_notes and 'passenger +1' in booking.item_notes|lower %}
-          <div style="display:flex;justify-content:space-between;color:#92400e;font-weight:700;"><span>Passengers:</span><span>👥 Passenger +1 (×2 Fare)</span></div>
-          {% endif %}
-          {% endif %}
-          <div style="display:flex;justify-content:space-between;"><span>Payment:</span><span style="text-transform:uppercase;">{{ booking.payment_method or 'CASH' }}</span></div>
-          {% if booking.promo_code %}
-          <div style="display:flex;justify-content:space-between;color:#16a34a;"><span>Voucher ({{ booking.promo_code }}):</span><span>-₱{{ '{:,.0f}'.format(booking.discount_amount or 0) }}</span></div>
-          {% endif %}
-          {% set bought = (booking.purchase_amount or 0) %}
-          <div id="modal-fare-row" class="{% if not bought > 0 %}hidden{% endif %}" style="display:flex;justify-content:space-between;"><span>Delivery Fare:</span><span>₱<span id="modal-fare-only">{{ '{:,.0f}'.format(booking.fare_amount) }}</span></span></div>
-          <div id="modal-purchase-row" class="{% if not bought > 0 %}hidden{% endif %}" style="display:flex;justify-content:space-between;"><span>Pinalit (gi-input sa rider):</span><span>₱<span id="modal-purchase-amount">{{ '{:,.2f}'.format(bought) }}</span></span></div>
-          <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:700;border-top:2px solid #1e293b;padding-top:8px;margin-top:6px;">
-            <span>{{ 'Package Total:' if booking.service_type in ('tour_guide', 'tour') else 'Total Fare:' }}</span>
-            <span>₱<span id="modal-total-fare">{{ '{:,.0f}'.format((booking.fare_amount or 0) + bought) if not bought > 0 else '{:,.2f}'.format((booking.fare_amount or 0) + bought) }}</span></span>
+      <div class="modal-body" style="padding:14px 16px 18px;">
+        <div class="ccrc-receipt-paper" id="customer-receipt-paper">
+          <div class="ccrc-receipt-brand-top">
+            <img src="/static/icons/logo.png?v=3" alt="CCRC" class="ccrc-receipt-logo">
+            <div class="ccrc-receipt-brand-copy">
+              <span class="ccrc-receipt-eyebrow">Official Digital Receipt</span>
+              <h2 class="ccrc-receipt-club-name">CAMIGUIN CENTRIC RIDERS CLUB</h2>
+              <small class="ccrc-receipt-club-sub">Verified Island Transport &bull; Official Island Tariff</small>
+            </div>
+          </div>
+
+          <div class="ccrc-receipt-stamp-row">
+            <span id="modal-receipt-status-pill" class="ccrc-receipt-status-pill {% if booking.status == 'completed' %}is-completed{% else %}is-live{% endif %}">
+              {% if booking.status == 'completed' %}
+                ✓ TRIP COMPLETED &bull; PAID
+              {% else %}
+                ● LIVE TRIP RECEIPT
+              {% endif %}
+            </span>
+            <span id="modal-receipt-datetime" class="ccrc-receipt-dt">
+              {{ (booking.completed_at or booking.created_at or '')|string|truncate(16, True, '') }}
+            </span>
+          </div>
+
+          <div class="ccrc-receipt-route-box">
+            <div class="ccrc-receipt-route-row">
+              <span class="ccrc-receipt-route-dot is-pickup" aria-hidden="true"></span>
+              <div>
+                <span class="ccrc-receipt-route-lbl">Pickup</span>
+                <div id="modal-receipt-pickup" class="ccrc-receipt-route-val">{{ booking.pickup_address }}</div>
+              </div>
+            </div>
+            <div class="ccrc-receipt-route-row">
+              <span class="ccrc-receipt-route-dot is-dropoff" aria-hidden="true"></span>
+              <div>
+                <span class="ccrc-receipt-route-lbl">Destination</span>
+                <div id="modal-receipt-dropoff" class="ccrc-receipt-route-val">{{ booking.dropoff_address }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ccrc-receipt-rows">
+            <div class="ccrc-receipt-row"><span>Booking Code:</span><strong class="ccrc-receipt-mono">{{ booking.booking_code }}</strong></div>
+            <div class="ccrc-receipt-row"><span>Passenger:</span><strong>{{ booking.customer_name }}</strong></div>
+            <div class="ccrc-receipt-row"><span>Rider:</span><strong id="modal-rider-name">{{ booking.rider_name or '—' }}</strong></div>
+            <div id="modal-rider-plate-row" class="ccrc-receipt-row {% if not booking.rider_plate %}hidden{% endif %}"><span>Plate No.:</span><strong id="modal-rider-plate" class="ccrc-receipt-mono">{{ booking.rider_plate or '' }}</strong></div>
+            <div class="ccrc-receipt-row"><span>Service:</span><span style="text-transform:uppercase;font-weight:700;">{{ booking.service_type | service_label }}</span></div>
+            {% if booking.service_type in ('tour_guide', 'tour') %}
+            <div class="ccrc-receipt-row"><span>Package:</span><span>🏝️ 1 Full Day (Fixed Rate)</span></div>
+            {% else %}
+            <div class="ccrc-receipt-row"><span>Distance:</span><span>{{ booking.estimated_km }} km</span></div>
+            {% if booking.item_notes and 'passenger +1' in booking.item_notes|lower %}
+            <div class="ccrc-receipt-row" style="color:#92400e;font-weight:700;"><span>Passengers:</span><span>👥 Passenger +1 (×2 Fare)</span></div>
+            {% endif %}
+            {% endif %}
+            <div class="ccrc-receipt-row"><span>Payment:</span><span style="text-transform:uppercase;font-weight:700;">{{ booking.payment_method or 'CASH' }}</span></div>
+            {% if booking.promo_code %}
+            <div class="ccrc-receipt-row" style="color:#16a34a;"><span>Voucher ({{ booking.promo_code }}):</span><strong>-₱{{ '{:,.0f}'.format(booking.discount_amount or 0) }}</strong></div>
+            {% endif %}
+            {% set bought = (booking.purchase_amount or 0) %}
+            <div id="modal-fare-row" class="ccrc-receipt-row {% if not bought > 0 %}hidden{% endif %}"><span>Delivery Fare:</span><span>₱<span id="modal-fare-only">{{ '{:,.0f}'.format(booking.fare_amount) }}</span></span></div>
+            <div id="modal-purchase-row" class="ccrc-receipt-row {% if not bought > 0 %}hidden{% endif %}"><span>Pinalit (gi-input sa rider):</span><span>₱<span id="modal-purchase-amount">{{ '{:,.2f}'.format(bought) }}</span></span></div>
+          </div>
+
+          <div class="ccrc-receipt-total-bar">
+            <span>{{ 'Package Total' if booking.service_type in ('tour_guide', 'tour') else 'Total Fare' }}</span>
+            <span class="ccrc-receipt-total-amt">₱<span id="modal-total-fare">{{ '{:,.0f}'.format((booking.fare_amount or 0) + bought) if not bought > 0 else '{:,.2f}'.format((booking.fare_amount or 0) + bought) }}</span></span>
+          </div>
+
+          <div id="modal-receipt-img-wrap" class="{% if not booking.receipt_url %}hidden{% endif %}" style="margin-top:12px;border-top:1px dashed #cbd5e1;padding-top:10px;text-align:center;">
+            <strong style="display:block;font-size:0.8rem;margin-bottom:6px;color:#334155;">Store Official Receipt / Photo Proof:</strong>
+            <a id="modal-receipt-img-link" href="{{ booking.receipt_url or '#' }}" target="_blank" rel="noopener">
+              <img id="modal-receipt-img" src="{{ booking.receipt_url or '' }}" alt="Resibo" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;">
+            </a>
           </div>
         </div>
 
-        <div id="modal-receipt-img-wrap" class="{% if not booking.receipt_url %}hidden{% endif %}" style="margin-top:14px;border-top:1px dashed #cbd5e1;padding-top:12px;text-align:center;">
-          <strong style="display:block;font-size:0.85rem;margin-bottom:6px;color:#334155;">Store Official Receipt / Photo Proof:</strong>
-          <a id="modal-receipt-img-link" href="{{ booking.receipt_url or '#' }}" target="_blank" rel="noopener">
-            <img id="modal-receipt-img" src="{{ booking.receipt_url or '' }}" alt="Resibo" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;">
-          </a>
+        <div class="ccrc-receipt-screenshot-hint">
+          📸 Pwede i-screenshot kining resibo o pindota ang <strong>Download Receipt (PNG)</strong> aron ma-save sa imong cellphone.
         </div>
+        <div id="customer-receipt-dl-feedback" class="ccrc-receipt-dl-feedback hidden"></div>
 
-        <button type="button" onclick="window.print()" class="btn btn-outline btn-block" style="margin-top:16px;">🖨️ Print / Save PDF</button>
-      <button type="button" onclick="document.getElementById('receipt-modal')?.classList.add('hidden')" class="btn btn-block" style="margin-top:10px;background:#1e293b;color:#ffffff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">✕ Close</button>
+        <div class="ccrc-receipt-actions">
+          <button type="button" id="customer-download-receipt-btn" class="btn btn-primary btn-block ccrc-receipt-btn-dl">
+            ⬇️ Download Receipt (PNG)
+          </button>
+          <div class="ccrc-receipt-actions-row">
+            <button type="button" onclick="window.print()" class="btn btn-outline ccrc-receipt-btn-sub">🖨️ Print / PDF</button>
+            <button type="button" id="receipt-open-rate-btn" class="btn btn-outline ccrc-receipt-btn-rate hidden">⭐ Rate Rider</button>
+          </div>
+          <button type="button" onclick="if(window.closeCustomerReceiptModal){window.closeCustomerReceiptModal();}else{document.getElementById('receipt-modal')?.classList.add('hidden');}" class="btn btn-block ccrc-receipt-btn-close">✕ Close</button>
+        </div>
       </div>
     </div>
   </div>

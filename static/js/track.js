@@ -692,7 +692,6 @@
       renderAllAcceptedRiderCards(latestGroupBookings);
       renderSingleAssignedRiderCard(activeSlotBooking);
       syncCustomerVoiceCall(activeSlotBooking);
-      syncMultiRiderReviewUI(b);
 
       const focusRider = activeSlotBooking.rider_id ? activeSlotBooking : b;
       if (focusRider.rider_lat && focusRider.rider_lng) {
@@ -733,6 +732,21 @@
         const plateRow = document.getElementById("modal-rider-plate-row");
         if (plateRow) plateRow.classList.remove("hidden");
       }
+      if (b.pickup_address) setT("modal-receipt-pickup", b.pickup_address);
+      if (b.dropoff_address) setT("modal-receipt-dropoff", b.dropoff_address);
+      {
+        const dtStr = typeof window.ccrcFormatReceiptDateTime === "function"
+          ? window.ccrcFormatReceiptDateTime(b.completed_at || b.updated_at || b.created_at)
+          : String(b.completed_at || b.created_at || "").slice(0, 16).replace("T", " ");
+        setT("modal-receipt-datetime", dtStr);
+        const stampPill = document.getElementById("modal-receipt-status-pill");
+        if (stampPill) {
+          const isComp = b.status === "completed" || (anyCompletedSlot && !hasAnyOngoingSlot);
+          stampPill.textContent = isComp ? "✓ TRIP COMPLETED • PAID" : "● LIVE TRIP RECEIPT";
+          stampPill.classList.toggle("is-completed", isComp);
+          stampPill.classList.toggle("is-live", !isComp);
+        }
+      }
       {
         const fareN = Number(b.fare_amount) || 0;
         const boughtN = Number(b.purchase_amount) || 0;
@@ -758,6 +772,11 @@
         setTxt("track-purchase-total", fmt(fareVal + purchaseVal, 2));
         purchaseBox.classList.remove("hidden");
       }
+
+      if (anyCompletedSlot && !hasAnyOngoingSlot) {
+        maybeAutoOpenCustomerReceipt(b);
+      }
+      syncMultiRiderReviewUI(b);
     } catch (_) {}
   }
 
@@ -923,11 +942,122 @@
   const openReceiptBtn = document.getElementById("view-receipt-btn");
   const closeReceiptBtn = document.getElementById("close-receipt-btn");
   const receiptModal = document.getElementById("receipt-modal");
+  const customerDownloadReceiptBtn = document.getElementById("customer-download-receipt-btn");
+  const receiptOpenRateBtn = document.getElementById("receipt-open-rate-btn");
+  let pendingRateAfterReceipt = false;
+
+  function _isReceiptModalOpen() {
+    return Boolean(receiptModal && !receiptModal.classList.contains("hidden"));
+  }
+
+  function _syncReceiptRateButton() {
+    if (!receiptOpenRateBtn) return;
+    try {
+      const part = getRatingPartition(latestPrimaryBooking || booking);
+      receiptOpenRateBtn.classList.toggle("hidden", part.unreviewed.length === 0);
+    } catch (_) {
+      receiptOpenRateBtn.classList.add("hidden");
+    }
+  }
+
+  window.openCustomerReceiptModal = function(isAuto) {
+    if (!receiptModal) return;
+    if (isAuto && typeof window.ccrcCloseTripStatusPopup === "function") {
+      window.ccrcCloseTripStatusPopup();
+    }
+    const fb = document.getElementById("customer-receipt-dl-feedback");
+    if (fb) fb.classList.add("hidden");
+    _syncReceiptRateButton();
+    receiptModal.classList.remove("hidden");
+  };
+
+  window.closeCustomerReceiptModal = function(openRatingNow) {
+    if (!receiptModal) return;
+    receiptModal.classList.add("hidden");
+    const shouldPromptRate = Boolean(openRatingNow || pendingRateAfterReceipt);
+    pendingRateAfterReceipt = false;
+    if (shouldPromptRate) {
+      try {
+        openRatingPopup(latestPrimaryBooking || booking, { manual: Boolean(openRatingNow) });
+      } catch (_) {}
+    }
+  };
+
+  function maybeAutoOpenCustomerReceipt(b) {
+    if (!b || !receiptModal) return;
+    const key = `ccrc_receipt_popup_seen_${b.booking_code || b.id}`;
+    try {
+      if (sessionStorage.getItem(key) === "1") return;
+      sessionStorage.setItem(key, "1");
+    } catch (_) {}
+    pendingRateAfterReceipt = true;
+    window.openCustomerReceiptModal(true);
+    if (typeof window.playDispatchChime === "function") {
+      try { window.playDispatchChime(); } catch (_) {}
+    }
+    if ("vibrate" in navigator) {
+      try { navigator.vibrate([150, 70, 150]); } catch (_) {}
+    }
+  }
+
   if (openReceiptBtn && receiptModal) {
-    openReceiptBtn.addEventListener("click", () => receiptModal.classList.remove("hidden"));
+    openReceiptBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      window.openCustomerReceiptModal(false);
+    });
   }
   if (closeReceiptBtn && receiptModal) {
-    closeReceiptBtn.addEventListener("click", () => receiptModal.classList.add("hidden"));
+    closeReceiptBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      window.closeCustomerReceiptModal(false);
+    });
+  }
+  if (receiptOpenRateBtn) {
+    receiptOpenRateBtn.addEventListener("click", () => {
+      window.closeCustomerReceiptModal(true);
+    });
+  }
+  if (customerDownloadReceiptBtn) {
+    customerDownloadReceiptBtn.addEventListener("click", () => {
+      const ref = latestPrimaryBooking || booking;
+      if (!ref || typeof window.ccrcDownloadReceiptPng !== "function") {
+        window.print();
+        return;
+      }
+      const svcRaw = String(ref.service_type || "pahatud").toLowerCase();
+      const isTour = svcRaw === "tour_guide" || svcRaw === "tour";
+      const extraPax = String(ref.item_notes || "").toLowerCase().includes("passenger +1");
+      const svcLabels = {
+        pahatud: "PAHATUD (PASSENGER)",
+        padala: "PADALA (COURIER)",
+        pabili: "PABILI (BUY-FOR-ME)",
+        pasugo: "PASUGO (ERRAND)",
+        tour_guide: "1-DAY TOUR GUIDE",
+        tour: "1-DAY TOUR GUIDE",
+      };
+      window.ccrcDownloadReceiptPng({
+        role: "customer",
+        status: ref.status || "completed",
+        bookingCode: ref.booking_code || "",
+        createdAt: ref.created_at || "",
+        completedAt: ref.completed_at || ref.updated_at || "",
+        customerName: ref.customer_name || "Passenger",
+        riderName: ref.rider_name || "Club Rider",
+        riderPlate: ref.rider_plate || "",
+        serviceLabel: svcLabels[svcRaw] || svcRaw.toUpperCase(),
+        isTour,
+        distanceKm: ref.estimated_km || 0,
+        extraPassenger: extraPax,
+        paymentMethod: ref.payment_method || "CASH",
+        promoCode: ref.promo_code || "",
+        discountAmount: Number(ref.discount_amount || 0),
+        fareAmount: Number(ref.fare_amount || 0),
+        purchaseAmount: Number(ref.purchase_amount || 0),
+        pickup: ref.pickup_address || "",
+        dropoff: ref.dropoff_address || "",
+        totalLabel: isTour ? "PACKAGE TOTAL PAID" : "TOTAL FARE PAID",
+      }, "customer-receipt-dl-feedback");
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1343,6 +1473,11 @@
 
   function syncMultiRiderReviewUI(primaryBooking) {
     renderInlineReviewSection(primaryBooking, false);
+    _syncReceiptRateButton();
+    if (_isReceiptModalOpen()) {
+      pendingRateAfterReceipt = true;
+      return;
+    }
     openRatingPopup(primaryBooking, { manual: false });
   }
 

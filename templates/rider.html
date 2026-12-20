@@ -713,43 +713,83 @@
 </div>
 
 <!-- Digital Receipt Modal for Rider -->
-<div id="rider-receipt-modal" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')" role="dialog" aria-modal="true">
-  <div class="modal-card modal-md">
-    <div class="modal-header" style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;">
-      <h3 style="margin:0;font-size:1.1rem;">🧾 Digital Ride Receipt</h3>
-      <button type="button" id="close-rider-receipt-btn" onclick="document.getElementById('rider-receipt-modal')?.classList.add('hidden')" style="background:none;border:none;font-size:1.4rem;cursor:pointer;">&times;</button>
+<div id="rider-receipt-modal" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')" role="dialog" aria-modal="true" aria-labelledby="rider-receipt-heading">
+  <div class="modal-card modal-md ccrc-receipt-modal-card">
+    <div class="modal-header ccrc-receipt-modal-header">
+      <h3 id="rider-receipt-heading" style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:6px;">🧾 Digital Ride Receipt</h3>
+      <button type="button" id="close-rider-receipt-btn" onclick="document.getElementById('rider-receipt-modal')?.classList.add('hidden')" class="ccrc-receipt-close-x" aria-label="Close receipt">&times;</button>
     </div>
-    <div class="modal-body" style="padding:18px;">
-      <div style="text-align:center;border-bottom:1px dashed #cbd5e1;padding-bottom:12px;margin-bottom:12px;">
-        <h2 style="margin:0;font-size:1.2rem;color:var(--primary);">CAMIGUIN CENTRIC RIDERS CLUB</h2>
-        <small class="text-muted">Verified Island Transport &bull; Official Island Tariff</small>
-      </div>
-      <div style="font-size:0.88rem;display:grid;gap:6px;">
-        <div style="display:flex;justify-content:space-between;"><span>Booking Code:</span><strong id="r-modal-code">CCRC-0000</strong></div>
-        <div style="display:flex;justify-content:space-between;"><span>Passenger:</span><span id="r-modal-customer">-</span></div>
-        <div style="display:flex;justify-content:space-between;"><span>Rider:</span><span id="r-modal-rider">-</span></div>
-        <div id="r-modal-plate-row" class="hidden" style="display:flex;justify-content:space-between;"><span>Plate No.:</span><span id="r-modal-plate">-</span></div>
-        <div style="display:flex;justify-content:space-between;"><span>Service:</span><span id="r-modal-service" style="text-transform:uppercase;">-</span></div>
-        <div style="display:flex;justify-content:space-between;"><span>Distance:</span><span id="r-modal-km">0 km</span></div>
-        <div style="display:flex;justify-content:space-between;"><span>Payment:</span><span id="r-modal-payment" style="text-transform:uppercase;">CASH</span></div>
-        <div id="r-modal-fare-row" class="hidden" style="display:flex;justify-content:space-between;"><span>Delivery Fare:</span><span id="r-modal-fare">₱0</span></div>
-        <div id="r-modal-purchase-row" class="hidden" style="display:flex;justify-content:space-between;"><span>Pinalit (gi-input sa rider):</span><span id="r-modal-purchase">₱0</span></div>
-        <div id="r-modal-promo-row" class="hidden" style="display:flex;justify-content:space-between;color:#16a34a;"><span>Voucher Discount:</span><span id="r-modal-discount">-₱0</span></div>
-        <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:700;border-top:2px solid #1e293b;padding-top:8px;margin-top:6px;">
-          <span>Total Collected:</span>
-          <span id="r-modal-total">₱0</span>
+    <div class="modal-body" style="padding:14px 16px 18px;">
+      <div class="ccrc-receipt-paper" id="rider-receipt-paper">
+        <div class="ccrc-receipt-brand-top">
+          <img src="/static/icons/logo.png?v=3" alt="CCRC" class="ccrc-receipt-logo">
+          <div class="ccrc-receipt-brand-copy">
+            <span class="ccrc-receipt-eyebrow">Official Digital Receipt</span>
+            <h2 class="ccrc-receipt-club-name">CAMIGUIN CENTRIC RIDERS CLUB</h2>
+            <small class="ccrc-receipt-club-sub">Verified Island Transport &bull; Official Island Tariff</small>
+          </div>
+        </div>
+
+        <div class="ccrc-receipt-stamp-row">
+          <span id="r-modal-status-pill" class="ccrc-receipt-status-pill is-completed">✓ TRIP COMPLETED &bull; PAID</span>
+          <span id="r-modal-datetime" class="ccrc-receipt-dt"></span>
+        </div>
+
+        <div class="ccrc-receipt-route-box">
+          <div class="ccrc-receipt-route-row">
+            <span class="ccrc-receipt-route-dot is-pickup" aria-hidden="true"></span>
+            <div>
+              <span class="ccrc-receipt-route-lbl">Pickup</span>
+              <div id="r-modal-pickup" class="ccrc-receipt-route-val">—</div>
+            </div>
+          </div>
+          <div class="ccrc-receipt-route-row">
+            <span class="ccrc-receipt-route-dot is-dropoff" aria-hidden="true"></span>
+            <div>
+              <span class="ccrc-receipt-route-lbl">Destination</span>
+              <div id="r-modal-dropoff" class="ccrc-receipt-route-val">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ccrc-receipt-rows">
+          <div class="ccrc-receipt-row"><span>Booking Code:</span><strong id="r-modal-code" class="ccrc-receipt-mono">CCRC-0000</strong></div>
+          <div class="ccrc-receipt-row"><span>Passenger:</span><strong id="r-modal-customer">-</strong></div>
+          <div class="ccrc-receipt-row"><span>Rider:</span><strong id="r-modal-rider">-</strong></div>
+          <div id="r-modal-plate-row" class="ccrc-receipt-row hidden"><span>Plate No.:</span><strong id="r-modal-plate" class="ccrc-receipt-mono">-</strong></div>
+          <div class="ccrc-receipt-row"><span>Service:</span><span id="r-modal-service" style="text-transform:uppercase;font-weight:700;">-</span></div>
+          <div class="ccrc-receipt-row"><span>Distance:</span><span id="r-modal-km">0 km</span></div>
+          <div class="ccrc-receipt-row"><span>Payment:</span><span id="r-modal-payment" style="text-transform:uppercase;font-weight:700;">CASH</span></div>
+          <div id="r-modal-fare-row" class="ccrc-receipt-row hidden"><span>Delivery Fare:</span><span id="r-modal-fare">₱0</span></div>
+          <div id="r-modal-purchase-row" class="ccrc-receipt-row hidden"><span>Pinalit (gi-input sa rider):</span><span id="r-modal-purchase">₱0</span></div>
+          <div id="r-modal-promo-row" class="ccrc-receipt-row hidden" style="color:#16a34a;"><span>Voucher Discount:</span><strong id="r-modal-discount">-₱0</strong></div>
+        </div>
+
+        <div class="ccrc-receipt-total-bar">
+          <span>Total Collected</span>
+          <span id="r-modal-total" class="ccrc-receipt-total-amt">₱0</span>
+        </div>
+
+        <div id="r-modal-receipt-img-wrap" class="hidden" style="margin-top:12px;border-top:1px dashed #cbd5e1;padding-top:10px;text-align:center;">
+          <strong style="display:block;font-size:0.8rem;margin-bottom:6px;color:#334155;">Store Official Receipt / Photo Proof:</strong>
+          <a id="r-modal-receipt-img-link" href="#" target="_blank" rel="noopener">
+            <img id="r-modal-receipt-img" src="" alt="Resibo" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;">
+          </a>
         </div>
       </div>
 
-      <div id="r-modal-receipt-img-wrap" class="hidden" style="margin-top:14px;border-top:1px dashed #cbd5e1;padding-top:12px;text-align:center;">
-        <strong style="display:block;font-size:0.85rem;margin-bottom:6px;color:#334155;">Store Official Receipt / Photo Proof:</strong>
-        <a id="r-modal-receipt-img-link" href="#" target="_blank" rel="noopener">
-          <img id="r-modal-receipt-img" src="" alt="Resibo" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;">
-        </a>
+      <div class="ccrc-receipt-screenshot-hint">
+        📸 Pwede i-screenshot kining resibo o pindota ang <strong>Download Receipt (PNG)</strong> aron ma-save sa imong cellphone.
       </div>
+      <div id="rider-receipt-dl-feedback" class="ccrc-receipt-dl-feedback hidden"></div>
 
-      <button type="button" onclick="window.print()" class="btn btn-outline btn-block" style="margin-top:16px;">🖨️ Print / Save Receipt</button>
-      <button type="button" onclick="document.getElementById('rider-receipt-modal')?.classList.add('hidden')" class="btn btn-block" style="margin-top:10px;background:#1e293b;color:#ffffff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">✕ Close</button>
+      <div class="ccrc-receipt-actions">
+        <button type="button" id="rider-download-receipt-btn" class="btn btn-primary btn-block ccrc-receipt-btn-dl">
+          ⬇️ Download Receipt (PNG)
+        </button>
+        <button type="button" onclick="window.print()" class="btn btn-outline btn-block ccrc-receipt-btn-sub">🖨️ Print / Save PDF</button>
+        <button type="button" onclick="document.getElementById('rider-receipt-modal')?.classList.add('hidden')" class="btn btn-block ccrc-receipt-btn-close">✕ Close</button>
+      </div>
     </div>
   </div>
 </div>

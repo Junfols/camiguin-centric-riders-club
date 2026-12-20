@@ -2948,6 +2948,78 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn(".ccrc-trip-popup-backdrop", css)
         self.assertIn(".ccrc-trip-popup-card", css)
 
+    def test_post_trip_auto_receipt_popup_and_png_download(self):
+        bk = self.client.post("/api/bookings", json={
+            "customer_name": "Receipt Test Pax",
+            "customer_phone": "09175559911",
+            "pickup_address": "Balbagon Port, Mambajao",
+            "dropoff_address": "Paras Beach Resort, Yumbing",
+            "service_type": "pahatud",
+        }).get_json()["booking"]
+
+        # Shared Canvas PNG receipt generator is loaded on customer, rider, and track pages
+        for route in ("/", "/rider", f"/track/{bk['booking_code']}"):
+            html = self.client.get(route).get_data(as_text=True)
+            self.assertIn("window.ccrcDownloadReceiptPng = async function", html)
+            self.assertIn("window.ccrcFormatReceiptDateTime = function", html)
+
+        # Customer tracking receipt modal elements
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        for token in (
+            'id="delivered-open-receipt-btn"',
+            'id="customer-receipt-paper"',
+            'id="modal-receipt-status-pill"',
+            'id="modal-receipt-datetime"',
+            'id="modal-receipt-pickup"',
+            'id="modal-receipt-dropoff"',
+            'id="customer-download-receipt-btn"',
+            'id="receipt-open-rate-btn"',
+            "Download Receipt (PNG)",
+        ):
+            self.assertIn(token, track_html)
+
+        # Rider receipt modal elements
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        for token in (
+            'id="rider-receipt-paper"',
+            'id="r-modal-status-pill"',
+            'id="r-modal-datetime"',
+            'id="r-modal-pickup"',
+            'id="r-modal-dropoff"',
+            'id="rider-download-receipt-btn"',
+            "Download Receipt (PNG)",
+        ):
+            self.assertIn(token, rider_html)
+
+        # JS auto-popup & PNG download hooks
+        with self.client.get("/static/js/track.js") as t:
+            track_js = t.get_data(as_text=True)
+        for token in (
+            "function maybeAutoOpenCustomerReceipt",
+            "window.openCustomerReceiptModal",
+            "window.closeCustomerReceiptModal",
+            "window.ccrcDownloadReceiptPng",
+        ):
+            self.assertIn(token, track_js)
+
+        with self.client.get("/static/js/rider.js") as r:
+            rider_js = r.get_data(as_text=True)
+        for token in (
+            "function openRiderReceiptModal",
+            "openRiderReceiptModal(completedJob)",
+            "window.ccrcDownloadReceiptPng",
+        ):
+            self.assertIn(token, rider_js)
+
+        with self.client.get("/static/js/app.js") as a:
+            app_js = a.get_data(as_text=True)
+        self.assertIn("Open & Download Receipt", app_js)
+
+        with self.client.get("/static/css/style.css") as c:
+            css = c.get_data(as_text=True)
+        for token in (".ccrc-receipt-paper", ".ccrc-receipt-total-bar", ".ccrc-receipt-btn-dl"):
+            self.assertIn(token, css)
+
 
 if __name__ == "__main__":
     unittest.main()

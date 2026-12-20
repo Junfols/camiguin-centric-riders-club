@@ -1549,6 +1549,103 @@
     });
   }
 
+  let lastReceiptJob = null;
+
+  function openRiderReceiptModal(jobObj) {
+    const job = jobObj || activeJob || lastReceiptJob;
+    const modal = document.getElementById("rider-receipt-modal");
+    if (!job || !modal) return;
+    lastReceiptJob = Object.assign({}, job);
+
+    const codeEl = document.getElementById("r-modal-code");
+    const custEl = document.getElementById("r-modal-customer");
+    const srvEl = document.getElementById("r-modal-service");
+    const kmEl = document.getElementById("r-modal-km");
+    const payEl = document.getElementById("r-modal-payment");
+    const totEl = document.getElementById("r-modal-total");
+    const pickupEl = document.getElementById("r-modal-pickup");
+    const dropoffEl = document.getElementById("r-modal-dropoff");
+    const dtEl = document.getElementById("r-modal-datetime");
+    const statusPill = document.getElementById("r-modal-status-pill");
+    const fbEl = document.getElementById("rider-receipt-dl-feedback");
+
+    if (fbEl) fbEl.classList.add("hidden");
+    if (codeEl) codeEl.textContent = job.booking_code || "CCRC-0000";
+    if (custEl) custEl.textContent = `${job.customer_name || ''}${job.customer_phone ? ` (${job.customer_phone})` : ''}`;
+    if (pickupEl) pickupEl.textContent = job.pickup_address || "Camiguin Island";
+    if (dropoffEl) dropoffEl.textContent = job.dropoff_address || "Camiguin Island";
+    if (dtEl) {
+      dtEl.textContent = typeof window.ccrcFormatReceiptDateTime === "function"
+        ? window.ccrcFormatReceiptDateTime(job.completed_at || job.updated_at || job.created_at)
+        : String(job.completed_at || job.created_at || "").slice(0, 16).replace("T", " ");
+    }
+    if (statusPill) {
+      const isComp = String(job.status || "").toLowerCase() === "completed";
+      statusPill.textContent = isComp ? "✓ TRIP COMPLETED • PAID" : "● LIVE TRIP RECEIPT";
+      statusPill.classList.toggle("is-completed", isComp);
+      statusPill.classList.toggle("is-live", !isComp);
+    }
+
+    const isTourModal = ["tour_guide", "tour"].includes(String(job.service_type || "").toLowerCase());
+    if (srvEl) srvEl.textContent = isTourModal ? "🏝️ 1-DAY TOUR GUIDE" : (job.service_type || "pahatud").toUpperCase();
+    if (kmEl) kmEl.textContent = isTourModal ? "1 Full Day (Fixed Package)" : `${job.estimated_km || 0} km`;
+    if (payEl) payEl.textContent = (job.payment_method || "CASH").toUpperCase();
+
+    const fareN = Number(job.fare_amount || 0);
+    const boughtN = Number(job.purchase_amount || 0);
+    if (totEl) {
+      totEl.textContent = boughtN > 0
+        ? `₱${(fareN + boughtN).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : `₱${fareN.toLocaleString("en-PH")}`;
+    }
+    const fareRow = document.getElementById("r-modal-fare-row");
+    const buyRow = document.getElementById("r-modal-purchase-row");
+    if (boughtN > 0) {
+      const fe = document.getElementById("r-modal-fare");
+      const be = document.getElementById("r-modal-purchase");
+      if (fe) fe.textContent = `₱${fareN.toLocaleString("en-PH")}`;
+      if (be) be.textContent = `₱${boughtN.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      fareRow?.classList.remove("hidden");
+      buyRow?.classList.remove("hidden");
+    } else {
+      fareRow?.classList.add("hidden");
+      buyRow?.classList.add("hidden");
+    }
+
+    const riderEl = document.getElementById("r-modal-rider");
+    const plateEl = document.getElementById("r-modal-plate");
+    const plateRow = document.getElementById("r-modal-plate-row");
+    if (riderEl) riderEl.textContent = job.rider_name || (currentRider && currentRider.name) || "-";
+    const plateVal = job.rider_plate || (currentRider && currentRider.plate_number) || "";
+    if (plateEl) plateEl.textContent = plateVal || "-";
+    if (plateRow) plateRow.classList.toggle("hidden", !plateVal);
+
+    const promoRow = document.getElementById("r-modal-promo-row");
+    const promoDiscount = document.getElementById("r-modal-discount");
+    if (job.discount_amount && job.discount_amount > 0) {
+      if (promoDiscount) promoDiscount.textContent = `-₱${job.discount_amount}`;
+      promoRow?.classList.remove("hidden");
+    } else {
+      promoRow?.classList.add("hidden");
+    }
+
+    const imgWrap = document.getElementById("r-modal-receipt-img-wrap");
+    const imgLink = document.getElementById("r-modal-receipt-img-link");
+    const imgEl = document.getElementById("r-modal-receipt-img");
+    if (job.receipt_url) {
+      if (imgWrap) imgWrap.classList.remove("hidden");
+      if (imgLink) imgLink.href = job.receipt_url;
+      if (imgEl) imgEl.src = job.receipt_url;
+    } else {
+      if (imgWrap) imgWrap.classList.add("hidden");
+    }
+
+    if (typeof window.ccrcCloseTripStatusPopup === "function") {
+      window.ccrcCloseTripStatusPopup();
+    }
+    modal.classList.remove("hidden");
+  }
+
   if (jobCompleteBtn) {
     jobCompleteBtn.addEventListener("click", async () => {
       if (!activeJob) return;
@@ -1557,6 +1654,7 @@
       jobCompleteBtn.dataset.origLabel = origLabel;
       jobCompleteBtn.disabled = true;
       jobCompleteBtn.textContent = "Completing trip...";
+      const snapshotBeforeClear = Object.assign({}, activeJob);
       try {
         const res = await fetch(`/api/bookings/${activeJob.id}/status`, {
           method: "POST",
@@ -1565,11 +1663,23 @@
         });
         const data = await res.json().catch(() => null);
         if (res.ok) {
-          alert("✓ Trip successfully marked as Completed! Thank you for your service.");
+          const completedJob = Object.assign(
+            {},
+            snapshotBeforeClear,
+            (data && data.booking) || {},
+            { status: "completed", completed_at: (data && data.booking && data.booking.completed_at) || new Date().toISOString() }
+          );
+          if (window.playDispatchChime) {
+            try { window.playDispatchChime(); } catch (_) {}
+          }
+          if ("vibrate" in navigator) {
+            try { navigator.vibrate([160, 70, 160]); } catch (_) {}
+          }
           activeJob = null;
           syncRiderVoiceCall(null);
           activeJobBox.classList.add("hidden");
           renderJobOnRiderMap(null);
+          openRiderReceiptModal(completedJob);
           fetchAvailableJobs();
           fetchCoRiders();
           loadRiderTransactions();
@@ -1628,71 +1738,56 @@
 
   const riderViewReceiptBtn = document.getElementById("rider-view-receipt-btn");
   const riderReceiptModal = document.getElementById("rider-receipt-modal");
+  const riderDownloadReceiptBtn = document.getElementById("rider-download-receipt-btn");
   if (riderViewReceiptBtn && riderReceiptModal) {
     riderViewReceiptBtn.addEventListener("click", () => {
-      if (!activeJob) {
+      if (!activeJob && !lastReceiptJob) {
         alert("No active trip found.");
         return;
       }
-      const codeEl = document.getElementById("r-modal-code");
-      const custEl = document.getElementById("r-modal-customer");
-      const srvEl = document.getElementById("r-modal-service");
-      const kmEl = document.getElementById("r-modal-km");
-      const payEl = document.getElementById("r-modal-payment");
-      const totEl = document.getElementById("r-modal-total");
-
-      if (codeEl) codeEl.textContent = activeJob.booking_code || "CCRC-0000";
-      if (custEl) custEl.textContent = `${activeJob.customer_name || ''} (${activeJob.customer_phone || ''})`;
-      const isTourModal = ["tour_guide", "tour"].includes(String(activeJob.service_type || "").toLowerCase());
-      if (srvEl) srvEl.textContent = isTourModal ? "🏝️ 1-DAY TOUR GUIDE" : (activeJob.service_type || "pahatud").toUpperCase();
-      if (kmEl) kmEl.textContent = isTourModal ? "1 Full Day (Fixed Package)" : `${activeJob.estimated_km || 0} km`;
-      if (payEl) payEl.textContent = (activeJob.payment_method || "CASH").toUpperCase();
-      {
-        const fareN = Number(activeJob.fare_amount || 0);
-        const boughtN = Number(activeJob.purchase_amount || 0);
-        if (totEl) totEl.textContent = `₱${(fareN + boughtN).toLocaleString()}`;
-        const fareRow = document.getElementById("r-modal-fare-row");
-        const buyRow = document.getElementById("r-modal-purchase-row");
-        if (boughtN > 0) {
-          const fe = document.getElementById("r-modal-fare");
-          const be = document.getElementById("r-modal-purchase");
-          if (fe) fe.textContent = `₱${fareN.toLocaleString()}`;
-          if (be) be.textContent = `₱${boughtN.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          fareRow?.classList.remove("hidden");
-          buyRow?.classList.remove("hidden");
-        } else {
-          fareRow?.classList.add("hidden");
-          buyRow?.classList.add("hidden");
-        }
+      openRiderReceiptModal(activeJob || lastReceiptJob);
+    });
+  }
+  if (riderDownloadReceiptBtn) {
+    riderDownloadReceiptBtn.addEventListener("click", () => {
+      const job = lastReceiptJob || activeJob;
+      if (!job || typeof window.ccrcDownloadReceiptPng !== "function") {
+        window.print();
+        return;
       }
-      const riderEl = document.getElementById("r-modal-rider");
-      const plateEl = document.getElementById("r-modal-plate");
-      const plateRow = document.getElementById("r-modal-plate-row");
-      if (riderEl) riderEl.textContent = activeJob.rider_name || (currentRider && currentRider.name) || "-";
-      const plateVal = activeJob.rider_plate || (currentRider && currentRider.plate_number) || "";
-      if (plateEl) plateEl.textContent = plateVal || "-";
-      if (plateRow) plateRow.classList.toggle("hidden", !plateVal);
-      
-      const promoRow = document.getElementById("r-modal-promo-row");
-      const promoDiscount = document.getElementById("r-modal-discount");
-      if (activeJob.discount_amount && activeJob.discount_amount > 0) {
-        if (promoDiscount) promoDiscount.textContent = `-₱${activeJob.discount_amount}`;
-        promoRow?.classList.remove("hidden");
-      } else {
-        promoRow?.classList.add("hidden");
-      }
-
-      const imgWrap = document.getElementById("r-modal-receipt-img-wrap");
-      const imgLink = document.getElementById("r-modal-receipt-img-link");
-      const imgEl = document.getElementById("r-modal-receipt-img");
-      if (activeJob.receipt_url) {
-        if (imgWrap) imgWrap.classList.remove("hidden");
-        if (imgLink) imgLink.href = activeJob.receipt_url;
-        if (imgEl) imgEl.src = activeJob.receipt_url;
-      } else {
-        if (imgWrap) imgWrap.classList.add("hidden");
-      }
-      riderReceiptModal.classList.remove("hidden");
+      const svcRaw = String(job.service_type || "pahatud").toLowerCase();
+      const isTour = svcRaw === "tour_guide" || svcRaw === "tour";
+      const extraPax = String(job.item_notes || "").toLowerCase().includes("passenger +1");
+      const svcLabels = {
+        pahatud: "PAHATUD (PASSENGER)",
+        padala: "PADALA (COURIER)",
+        pabili: "PABILI (BUY-FOR-ME)",
+        pasugo: "PASUGO (ERRAND)",
+        tour_guide: "1-DAY TOUR GUIDE",
+        tour: "1-DAY TOUR GUIDE",
+      };
+      window.ccrcDownloadReceiptPng({
+        role: "rider",
+        status: job.status || "completed",
+        bookingCode: job.booking_code || "",
+        createdAt: job.created_at || "",
+        completedAt: job.completed_at || job.updated_at || "",
+        customerName: job.customer_name || "Customer",
+        riderName: job.rider_name || (currentRider && currentRider.name) || "Club Rider",
+        riderPlate: job.rider_plate || (currentRider && currentRider.plate_number) || "",
+        serviceLabel: svcLabels[svcRaw] || svcRaw.toUpperCase(),
+        isTour,
+        distanceKm: job.estimated_km || 0,
+        extraPassenger: extraPax,
+        paymentMethod: job.payment_method || "CASH",
+        promoCode: job.promo_code || "",
+        discountAmount: Number(job.discount_amount || 0),
+        fareAmount: Number(job.fare_amount || 0),
+        purchaseAmount: Number(job.purchase_amount || 0),
+        pickup: job.pickup_address || "",
+        dropoff: job.dropoff_address || "",
+        totalLabel: "TOTAL COLLECTED",
+      }, "rider-receipt-dl-feedback");
     });
   }
 

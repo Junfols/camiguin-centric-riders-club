@@ -5929,6 +5929,28 @@
             ? Number(data.group_summary.active_count || 0) === 0
             : (data.booking.status === "completed" || data.booking.status === "cancelled");
           if (allDone) {
+            if (data.booking.status === "completed" && typeof window.ccrcShowTripStatusPopup === "function") {
+              const cb = data.booking;
+              const fareVal = Number(cb.fare_amount || 0) + Number(cb.purchase_amount || 0);
+              window.ccrcShowTripStatusPopup({
+                onceKey: `customer:${cb.booking_code}:completed`,
+                variant: "accepted",
+                badge: "TRIP COMPLETED • RECEIPT READY",
+                title: "Nahuman na ang Imong Biyahe!",
+                message: "Andam na ang imong Official Digital Receipt — ablihi aron ma-download (.PNG) o ma-screenshot.",
+                avatarUrl: cb.rider_avatar || "",
+                personLabel: "Club Rider",
+                personName: cb.rider_name || "Club Rider",
+                personValue: cb.rider_name || "",
+                pickup: cb.pickup_address || "",
+                dropoff: cb.dropoff_address || "",
+                bookingCode: cb.booking_code || "",
+                fareText: fareVal > 0 ? `Total: ₱${Math.round(fareVal)}` : "",
+                ctaUrl: `/track/${encodeURIComponent(cb.booking_code)}`,
+                ctaLabel: "🧾 Open & Download Receipt",
+                dismissLabel: "Close",
+              });
+            }
             try {
               localStorage.removeItem("ccrc_active_booking");
             } catch (_) {}
