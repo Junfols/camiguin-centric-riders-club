@@ -3578,6 +3578,7 @@
     min_fare: 40,
     pabili_fee: 20,
     pasugo_fee: 20,
+    surprise_fee: 50,
     queuing_fee: 30,
     extra_store_fee: 20,
     bulky_fee: 20,
@@ -3589,6 +3590,11 @@
   function isTourGuideService() {
     const val = serviceTypeInput ? String(serviceTypeInput.value || "").toLowerCase() : "";
     return val === "tour_guide" || val === "tour";
+  }
+
+  function isSurpriseService() {
+    const val = serviceTypeInput ? String(serviceTypeInput.value || "").toLowerCase() : "";
+    return val === "surprise" || val === "surprise_delivery";
   }
 
   const passengerExtraCard = document.getElementById("passenger-extra-card");
@@ -3651,6 +3657,17 @@
   const serviceExtraFields = document.getElementById("service-extra-fields");
   const fareOptionsAccordion = document.getElementById("fare-options-accordion") || document.querySelector(".fare-options-accordion");
   const tourPackageBanner = document.getElementById("tour-guide-package-banner");
+  const surpriseBanner = document.getElementById("surprise-delivery-banner");
+  const surpriseExtraFields = document.getElementById("surprise-extra-fields");
+  const surpriseOccasionInput = document.getElementById("surprise-occasion-input");
+  const surpriseOccasionPills = document.querySelectorAll(".surprise-occasion-pill");
+  const surpriseModeBuyCard = document.getElementById("surprise-mode-buy-card");
+  const surpriseModePickupCard = document.getElementById("surprise-mode-pickup-card");
+  const surpriseModeRadios = document.querySelectorAll('input[name="surprise_mode"]');
+  const surpriseRecipientName = document.getElementById("surprise-recipient-name");
+  const surpriseRecipientPhone = document.getElementById("surprise-recipient-phone");
+  const surpriseCardMessage = document.getElementById("surprise-card-message");
+  const surpriseKeepSecret = document.getElementById("surprise-keep-secret");
   const pickupFieldLabel = document.getElementById("pickup-field-label");
   const dropoffFieldLabel = document.getElementById("dropoff-field-label");
   const extraFieldsTitle = document.getElementById("extra-fields-title");
@@ -3658,10 +3675,52 @@
   const ridersSectionTitle = document.getElementById("riders-section-title");
   const ridersCountHelper = document.getElementById("riders-count-helper");
 
+  function getSurpriseMode() {
+    const checked = document.querySelector('input[name="surprise_mode"]:checked');
+    return checked ? checked.value : "buy";
+  }
+
+  function syncSurpriseModeUI() {
+    const mode = getSurpriseMode();
+    if (surpriseModeBuyCard) surpriseModeBuyCard.classList.toggle("active", mode === "buy");
+    if (surpriseModePickupCard) surpriseModePickupCard.classList.toggle("active", mode === "pickup");
+    if (isSurpriseService()) {
+      if (budgetGroup) budgetGroup.classList.toggle("hidden", mode !== "buy");
+      if (mode !== "buy" && estimatedBudgetInput) estimatedBudgetInput.value = "";
+      if (pickupFieldLabel) {
+        pickupFieldLabel.textContent = mode === "buy"
+          ? "BAKERY / FLOWER SHOP / STORE LOCATION"
+          : "GIFT PICKUP POINT (STORE / SENDER)";
+      }
+      if (pickupInput) {
+        pickupInput.placeholder = mode === "buy"
+          ? "e.g. Bakery / Flower shop in Mambajao..."
+          : "e.g. Store or pickup address for ready gift...";
+      }
+    }
+  }
+
+  surpriseOccasionPills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const occ = pill.getAttribute("data-occasion") || "🎂 Birthday";
+      surpriseOccasionPills.forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      if (surpriseOccasionInput) surpriseOccasionInput.value = occ;
+    });
+  });
+
+  surpriseModeRadios.forEach((radio) => {
+    radio.addEventListener("change", () => {
+      syncSurpriseModeUI();
+      recalculateFare();
+    });
+  });
+
   function activateServiceTab(rawService, opts) {
     const options = opts || {};
     let service = String(rawService || "pahatud").toLowerCase().trim();
     if (service === "tour") service = "tour_guide";
+    if (service === "surprise_delivery") service = "surprise";
     const matchingTab = Array.from(serviceTabs).find((t) => t.getAttribute("data-service") === service) || serviceTabs[0];
     if (matchingTab) {
       serviceTabs.forEach((t) => t.classList.remove("active"));
@@ -3671,8 +3730,12 @@
     if (serviceTypeInput) serviceTypeInput.value = service;
 
     const isTour = service === "tour_guide";
+    const isSurprise = service === "surprise";
     const isPassengerSvc = service === "pahatud" || service === "pakuha";
     if (tourPackageBanner) tourPackageBanner.classList.toggle("hidden", !isTour);
+    if (surpriseBanner) surpriseBanner.classList.toggle("hidden", !isSurprise);
+    if (surpriseExtraFields) surpriseExtraFields.classList.toggle("hidden", !isSurprise);
+    if (surpriseRecipientName) surpriseRecipientName.required = isSurprise;
     if (passengerExtraCard) passengerExtraCard.classList.toggle("hidden", !isPassengerSvc);
     if (dropoffInput) dropoffInput.required = !isTour;
     if (isTour || isPassengerSvc) {
@@ -3683,6 +3746,7 @@
 
     if (isTour) {
       if (pickupFieldLabel) pickupFieldLabel.textContent = "PICKUP POINT (HOTEL / RESORT / PORT)";
+      if (pickupInput) pickupInput.placeholder = "Enter pickup location or landmark...";
       if (dropoffFieldLabel) dropoffFieldLabel.textContent = "TOUR ROUTE / AREA (AUTO-FILLED)";
       if (dropoffInput) {
         if (!dropoffInput.value.trim()) {
@@ -3713,6 +3777,7 @@
       }
     } else {
       if (pickupFieldLabel) pickupFieldLabel.textContent = "PICKUP POINT";
+      if (pickupInput) pickupInput.placeholder = "Enter pickup location or landmark...";
       if (dropoffFieldLabel) dropoffFieldLabel.textContent = "DESTINATION / DROP-OFF";
       if (dropoffInput) {
         if (dropoffInput.dataset.autoTourDropoff === "1" || dropoffInput.value.trim() === DEFAULT_TOUR_DROPOFF) {
@@ -3735,11 +3800,26 @@
       if (service === "pahatud") {
         // Passenger ride: strictly HIDE package/errand details and special route options & stops
         if (serviceExtraFields) serviceExtraFields.classList.add("hidden");
+        if (budgetGroup) budgetGroup.classList.add("hidden");
         if (fareOptionsAccordion) {
           fareOptionsAccordion.classList.add("hidden");
           fareOptionsAccordion.open = false;
         }
         syncPassengerExtraUI();
+      } else if (service === "surprise") {
+        if (dropoffFieldLabel) dropoffFieldLabel.textContent = "RECIPIENT ADDRESS (SURPRISE DROP-OFF)";
+        if (dropoffInput) dropoffInput.placeholder = "Where should we deliver the surprise in Camiguin?";
+        if (serviceExtraFields) serviceExtraFields.classList.remove("hidden");
+        if (fareOptionsAccordion) fareOptionsAccordion.classList.remove("hidden");
+        if (extraFieldsTitle) extraFieldsTitle.textContent = "🎂 Cake, Flowers & Gift Order Details";
+        if (notesLabel) notesLabel.textContent = "Cake, Flowers, Gift Items & Store Details *";
+        if (itemNotesField) {
+          itemNotesField.placeholder = "e.g. Chocolate birthday cake (₱650) from bakery + 1 bouquet red roses from Mambajao flower shop, write 'Happy Birthday Ana!' on cake...";
+        }
+        syncSurpriseModeUI();
+        if (fareHintText) {
+          fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.surprise_fee} Surprise Delivery & Careful Handling fee. Select +1 Extra Store if buying from both a Bakery & Flower Shop.`;
+        }
       } else if (service === "pabili") {
         if (serviceExtraFields) serviceExtraFields.classList.remove("hidden");
         if (fareOptionsAccordion) fareOptionsAccordion.classList.remove("hidden");
@@ -3760,6 +3840,7 @@
         if (fareHintText) fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.pasugo_fee} Port claim fee.`;
       } else {
         if (serviceExtraFields) serviceExtraFields.classList.add("hidden");
+        if (budgetGroup) budgetGroup.classList.add("hidden");
         if (fareOptionsAccordion) fareOptionsAccordion.classList.add("hidden");
         if (fareHintText) fareHintText.textContent = `Official Tariff: 1-${TARIFF.base_km_label} km = ₱${TARIFF.base_fare} base, ₱${TARIFF.per_km_rate} per succeeding km.`;
       }
@@ -4916,13 +4997,18 @@
 
     if (submitBtn && !submitBtn.disabled) {
       const spanEl = submitBtn.querySelector("span:first-child");
+      const isSurprise = isSurpriseService();
       const label = isTour
         ? (count === 1
             ? `Book 1-Day Tour Guide (₱${tourRate.toLocaleString()} Fixed) 🏝️`
             : `Book ${count} Tour Guides (₱${(tourRate * count).toLocaleString()} Fixed) 🏝️`)
-        : (count === 1
-            ? "Broadcast Request to Active Riders 🛵"
-            : `Broadcast Request to ${count} Riders 🛵`);
+        : (isSurprise
+            ? (count === 1
+                ? "Book Surprise Delivery 🎁"
+                : `Book Surprise Delivery (${count} Riders) 🎁`)
+            : (count === 1
+                ? "Broadcast Request to Active Riders 🛵"
+                : `Broadcast Request to ${count} Riders 🛵`));
       if (spanEl) {
         spanEl.textContent = label;
       } else {
@@ -5054,7 +5140,11 @@
       `<span class="fare-pill-item"><span>Meter Fare:</span> ₱${Math.round(Number(breakdown.meter_fare || 0))}</span>`
     );
     if (serviceFee > 0) {
-      pills.push(`<span class="fare-pill-item"><span>Service Fee:</span> +₱${Math.round(serviceFee)}</span>`);
+      if (isSurpriseService()) {
+        pills.push(`<span class="fare-pill-item" style="background:#fff1f2;border-color:#fda4af;color:#be123c;">🎁 <span>Surprise Handling:</span> +₱${Math.round(serviceFee)}</span>`);
+      } else {
+        pills.push(`<span class="fare-pill-item"><span>Service Fee:</span> +₱${Math.round(serviceFee)}</span>`);
+      }
     }
     if (queuingFee > 0) {
       pills.push(`<span class="fare-pill-item"><span>Supermarket Queue:</span> +₱${Math.round(queuingFee)}</span>`);
@@ -5122,14 +5212,29 @@
       clearRouteLayers();
       currentRoadKm = null;
       currentRouteIsExact = false;
-      const soloPreview = TARIFF.base_fare;
+      const previewSvcFee = service === "surprise"
+        ? Number(TARIFF.surprise_fee || 50)
+        : (service === "pabili" ? Number(TARIFF.pabili_fee || 20) : ((service === "pasugo" || service === "pabayad") ? Number(TARIFF.pasugo_fee || 20) : 0));
+      const previewExtraFee = extraStores * Number(TARIFF.extra_store_fee || 20);
+      const previewQueueFee = isLarge ? Number(TARIFF.queuing_fee || 30) : 0;
+      const previewBulkyFee = isBulky ? Number(TARIFF.bulky_fee || 20) : 0;
+      const soloPreview = Number(TARIFF.base_fare || 40) + previewSvcFee + previewExtraFee + previewQueueFee + previewBulkyFee;
       lastBaseFare = isExtraPax ? soloPreview * 2 : soloPreview;
       applyPromoPreviewToFare();
       if (fareKmDisplay) fareKmDisplay.textContent = "~0.0 km (Select Location)";
       syncMapFullscreenSummary();
       renderFareBreakdownBadges(
-        isExtraPax
-          ? { meter_fare: soloPreview, solo_fare: soloPreview, extra_passenger: true, total_fare: lastBaseFare }
+        (isExtraPax || previewSvcFee > 0 || previewExtraFee > 0 || previewQueueFee > 0 || previewBulkyFee > 0)
+          ? {
+              meter_fare: Number(TARIFF.base_fare || 40),
+              service_fee: previewSvcFee,
+              queuing_fee: previewQueueFee,
+              extra_stores_fee: previewExtraFee,
+              bulky_fee: previewBulkyFee,
+              solo_fare: soloPreview,
+              extra_passenger: isExtraPax,
+              total_fare: lastBaseFare,
+            }
           : null,
         false
       );
@@ -5398,14 +5503,19 @@
     submitBtn.disabled = false;
     const count = getRidersCount();
     const isTour = isTourGuideService();
+    const isSurprise = isSurpriseService();
     const tourRate = Math.max(0, Math.round(Number(TARIFF.tour_guide_day_rate || 1500)));
     const label = isTour
       ? (count === 1
           ? `Book 1-Day Tour Guide (₱${tourRate.toLocaleString()} Fixed) 🏝️`
           : `Book ${count} Tour Guides (₱${(tourRate * count).toLocaleString()} Fixed) 🏝️`)
-      : (count === 1
-          ? "Broadcast Request to Active Riders 🛵"
-          : `Broadcast Request to ${count} Riders 🛵`);
+      : (isSurprise
+          ? (count === 1
+              ? "Book Surprise Delivery 🎁"
+              : `Book Surprise Delivery (${count} Riders) 🎁`)
+          : (count === 1
+              ? "Broadcast Request to Active Riders 🛵"
+              : `Broadcast Request to ${count} Riders 🛵`));
     const spanEl = submitBtn.querySelector("span:first-child");
     if (spanEl) {
       spanEl.textContent = label;
@@ -5424,12 +5534,35 @@
 
       const ridersCount = getRidersCount();
       const isTour = isTourGuideService();
+      const isSurprise = isSurpriseService();
+
+      if (isSurprise) {
+        const recipVal = surpriseRecipientName ? surpriseRecipientName.value.trim() : "";
+        const notesVal = itemNotesField ? itemNotesField.value.trim() : "";
+        if (!recipVal) {
+          if (errorMsg) {
+            errorMsg.textContent = "Please enter the Recipient Name for your Surprise Delivery.";
+            errorMsg.classList.remove("hidden");
+          }
+          if (surpriseRecipientName) surpriseRecipientName.focus();
+          return;
+        }
+        if (!notesVal) {
+          if (errorMsg) {
+            errorMsg.textContent = "Please describe the cake, flowers, or gift items to buy or pick up.";
+            errorMsg.classList.remove("hidden");
+          }
+          if (itemNotesField) itemNotesField.focus();
+          return;
+        }
+      }
+
       submitBtn.disabled = true;
       const submitSpan = submitBtn.querySelector("span:first-child");
       if (submitSpan) {
         submitSpan.textContent = ridersCount > 1
           ? (isTour ? `Broadcasting to ${ridersCount} tour guides...` : `Broadcasting to ${ridersCount} riders...`)
-          : (isTour ? "Broadcasting 1-Day Tour Guide booking..." : "Broadcasting booking to riders...");
+          : (isTour ? "Broadcasting 1-Day Tour Guide booking..." : (isSurprise ? "Broadcasting Surprise Delivery 🎁..." : "Broadcasting booking to riders..."));
       } else {
         submitBtn.textContent = ridersCount > 1
           ? `Broadcasting to ${ridersCount} riders...`
@@ -5464,6 +5597,15 @@
         scheduled_at: (document.querySelector('input[name="ride_timing"]:checked')?.value === "later") ? (document.getElementById("scheduled-at")?.value || "") : "",
         promo_code: (document.getElementById("promo-code-input")?.value || "").trim().toUpperCase(),
       };
+
+      if (isSurprise) {
+        payload.surprise_occasion = surpriseOccasionInput ? surpriseOccasionInput.value.trim() : "🎂 Birthday";
+        payload.surprise_mode = getSurpriseMode();
+        payload.surprise_recipient_name = surpriseRecipientName ? surpriseRecipientName.value.trim() : "";
+        payload.surprise_recipient_phone = surpriseRecipientPhone ? surpriseRecipientPhone.value.trim() : "";
+        payload.surprise_message = surpriseCardMessage ? surpriseCardMessage.value.trim() : "";
+        payload.surprise_keep_secret = surpriseKeepSecret ? Boolean(surpriseKeepSecret.checked) : true;
+      }
 
       const regToggle = document.getElementById("reg-during-booking-toggle");
       const regPwd = document.getElementById("reg-booking-pwd");
@@ -6183,14 +6325,17 @@
             const trackHref = isGroup
               ? `/track/${encodeURIComponent(b.group_code)}?slot=${encodeURIComponent(b.booking_code)}`
               : `/track/${encodeURIComponent(b.booking_code)}`;
-            const bIsTour = ["tour_guide", "tour"].includes(String(b.service_type || "").toLowerCase());
-            const bSvcLabel = bIsTour ? "🏝️ 1-DAY TOUR GUIDE" : (b.service_type || "ride");
+            const bSvcRaw = String(b.service_type || "").toLowerCase();
+            const bIsTour = ["tour_guide", "tour"].includes(bSvcRaw);
+            const bIsSurprise = ["surprise", "surprise_delivery"].includes(bSvcRaw);
+            const bSvcLabel = bIsTour ? "🏝️ 1-DAY TOUR GUIDE" : (bIsSurprise ? "🎁 SURPRISE DELIVERY" : (b.service_type || "ride"));
+            const bBadgeStyle = bIsTour ? "background:#0f766e;color:#fff;" : (bIsSurprise ? "background:#e11d48;color:#fff;" : "");
             return `
               <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem;color:#f8fafc;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <span style="font-family:monospace;color:#38bdf8;">${escapeHtml(b.booking_code)}</span>
-                    <span class="badge badge-accent" style="font-size:0.7rem;text-transform:uppercase;${bIsTour ? 'background:#0f766e;color:#fff;' : ''}">${escapeHtml(bSvcLabel)}</span>
+                    <span class="badge badge-accent" style="font-size:0.7rem;text-transform:uppercase;${bBadgeStyle}">${escapeHtml(bSvcLabel)}</span>
                     ${isGroup ? `<span class="badge" style="background:#1e3a8a;color:#93c5fd;font-size:0.68rem;">👥 ${escapeHtml(b.group_code)} • Slot ${Number(b.rider_slot || 1)}/${groupSize}</span>` : ''}
                   </div>
                   <div style="color:#94a3b8;font-size:0.78rem;margin-top:2px;">

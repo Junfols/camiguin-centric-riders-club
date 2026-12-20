@@ -2419,16 +2419,19 @@
 
         const svcRaw = String(j.service_type || "pahatud").toLowerCase();
         const isTour = svcRaw === "tour_guide" || svcRaw === "tour";
+        const isSurprise = svcRaw === "surprise" || svcRaw === "surprise_delivery";
         const svcLabels = {
           pahatud: "PAHATUD (PASSENGER)",
           padala: "PADALA (COURIER)",
           pabili: "PABILI (BUY-FOR-ME)",
           pasugo: "PASUGO (ERRAND)",
           pabayad: "PABAYAD (PORT & BILLS)",
+          surprise: "SURPRISE DELIVERY",
+          surprise_delivery: "SURPRISE DELIVERY",
           tour_guide: "1-DAY TOUR GUIDE",
           tour: "1-DAY TOUR GUIDE",
         };
-        setT("g-modal-service", isTour ? "🏝️ 1-DAY TOUR GUIDE" : svcRaw.toUpperCase());
+        setT("g-modal-service", isTour ? "🏝️ 1-DAY TOUR GUIDE" : (isSurprise ? "🎁 SURPRISE DELIVERY" : svcRaw.toUpperCase()));
         setT("g-modal-km", isTour ? "1 Full Day (Fixed Package)" : `${j.estimated_km || 0} km`);
         setT("g-modal-payment", String(j.payment_method || "CASH").toUpperCase());
 

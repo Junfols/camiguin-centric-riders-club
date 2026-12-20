@@ -4008,10 +4008,12 @@ def calculate_fare(
         extra_km = clean_km - base_km
         meter_fare = base_fare + (extra_km * per_km_rate)
 
-    # 2. Service fee (Pabili uses pabili_service_fee; Pasugo/Pabayad/Errand uses pasugo_service_fee; Passenger Ride: ₱0)
+    # 2. Service fee (Pabili: pabili_service_fee; Surprise Delivery: surprise_service_fee; Pasugo/Pabayad/Errand: pasugo_service_fee; Passenger Ride: ₱0)
     service_add = 0.0
     if st == "pabili":
         service_add = _num("pabili_service_fee", 20.0)
+    elif st in ("surprise", "surprise_delivery"):
+        service_add = _num("surprise_service_fee", 50.0)
     elif st in ("pasugo", "pabayad", "padala", "delivery", "courier", "errand", "cargo"):
         service_add = _num("pasugo_service_fee", _num("pabili_service_fee", 20.0))
 
@@ -4918,6 +4920,7 @@ def _seed_initial_data(conn: DatabaseConnection) -> None:
         "min_fare": "40.0",
         "pabili_service_fee": "20.0",
         "pasugo_service_fee": "20.0",
+        "surprise_service_fee": "50.0",
         "queuing_fee": "30.0",
         "extra_store_fee": "20.0",
         "bulky_order_fee": "20.0",

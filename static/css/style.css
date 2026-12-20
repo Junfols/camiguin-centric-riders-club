@@ -2202,7 +2202,7 @@ html, body {
   }
 
   .service-selector-grid {
-    grid-template-columns: repeat(5, 1fr) !important;
+    grid-template-columns: repeat(3, 1fr) !important;
     gap: 10px !important;
   }
 
@@ -2212,15 +2212,10 @@ html, body {
   }
 }
 
-/* Mobile-friendly 5th Tour Guide tab (neutral until selected so Passenger clearly stands out as default) */
+/* Tour Guide & Surprise Delivery tabs sit evenly in the 6-card grid (2x3 mobile, 3x2 desktop) */
 .service-tab-btn.service-tab-tour {
-  grid-column: 1 / -1;
   background: #f8fafc;
   border-color: #e2e8f0;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
 }
 
 .service-tab-btn.service-tab-tour.active {
@@ -2239,13 +2234,162 @@ html, body {
   font-weight: 700;
 }
 
-@media (min-width: 769px) {
-  .service-tab-btn.service-tab-tour {
-    grid-column: auto !important;
-    flex-direction: column !important;
-    justify-content: center !important;
-    gap: 2px !important;
+.service-tab-btn.service-tab-surprise {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.service-tab-btn.service-tab-surprise.active {
+  background: linear-gradient(135deg, #ffe4e6 0%, #fce7f3 100%) !important;
+  border-color: #e11d48 !important;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.22);
+}
+
+.service-tab-btn.service-tab-surprise .service-tag {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.service-tab-btn.service-tab-surprise.active .service-title {
+  color: #be123c;
+}
+
+.service-tab-btn.service-tab-surprise.active .service-tag {
+  color: #be123c;
+  font-weight: 700;
+}
+
+/* Surprise Delivery Dedicated Details Card */
+.surprise-details-card {
+  margin-top: 12px;
+  padding: 14px;
+  background: linear-gradient(180deg, #fff1f2 0%, #ffffff 100%);
+  border: 1.5px solid #fda4af;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(225, 29, 72, 0.08);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.surprise-details-card input[type="text"],
+.surprise-details-card textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1.5px solid #fecdd3;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  background: #ffffff;
+  color: #0f172a;
+  box-sizing: border-box;
+}
+
+.surprise-details-card input[type="text"]:focus,
+.surprise-details-card textarea:focus {
+  outline: none;
+  border-color: #e11d48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+}
+
+.surprise-occasion-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.surprise-occasion-pill {
+  border: 1.5px solid #fecdd3;
+  background: #ffffff;
+  color: #881337;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.surprise-occasion-pill:hover {
+  border-color: #fb7185;
+  background: #fff1f2;
+}
+
+.surprise-occasion-pill.active {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.25);
+}
+
+.surprise-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 420px) {
+  .surprise-mode-grid {
+    grid-template-columns: 1fr;
   }
+}
+
+.surprise-mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 11px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.surprise-mode-card input[type="radio"] {
+  margin-top: 3px;
+  accent-color: #e11d48;
+  flex-shrink: 0;
+}
+
+.surprise-mode-card strong {
+  display: block;
+  font-size: 0.84rem;
+  color: #0f172a;
+}
+
+.surprise-mode-card small {
+  display: block;
+  font-size: 0.72rem;
+  color: #64748b;
+  line-height: 1.3;
+  margin-top: 1px;
+}
+
+.surprise-mode-card.active {
+  border-color: #e11d48;
+  background: #fff1f2;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.12);
+}
+
+.surprise-secret-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: #92400e;
+  cursor: pointer;
+  line-height: 1.35;
+}
+
+.surprise-secret-row input[type="checkbox"] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: #e11d48;
+  flex-shrink: 0;
 }
 
 /* Hide Book a Ride when Rider is logged in */

@@ -1377,6 +1377,84 @@
       zh: "立即更新",
       ja: "今すぐ更新",
     },
+    "Surprise": {
+      ceb: "Sorpresa",
+      fil: "Sorpresa",
+      zh: "惊喜配送",
+      ja: "サプライズ",
+    },
+    "Surprise Delivery": {
+      ceb: "Surprise Delivery",
+      fil: "Surprise Delivery",
+      zh: "惊喜配送",
+      ja: "サプライズ配送",
+    },
+    "Book Surprise Delivery 🎁": {
+      ceb: "I-book ang Surprise Delivery 🎁",
+      fil: "I-book ang Surprise Delivery 🎁",
+      zh: "预订惊喜配送 🎁",
+      ja: "サプライズ配送を予約 🎁",
+    },
+    "🎉 Surprise Delivery Details": {
+      ceb: "🎉 Detalye sa Surprise Delivery",
+      fil: "🎉 Detalye ng Surprise Delivery",
+      zh: "🎉 惊喜配送详情",
+      ja: "🎉 サプライズ配送の詳細",
+    },
+    "Select Occasion": {
+      ceb: "Pili-a ang Okasyon",
+      fil: "Piliin ang Okasyon",
+      zh: "选择场合",
+      ja: "用途を選択",
+    },
+    "🎂 Birthday": {
+      ceb: "🎂 Birthday",
+      fil: "🎂 Kaarawan",
+      zh: "🎂 生日",
+      ja: "🎂 誕生日",
+    },
+    "💐 Anniversary": {
+      ceb: "💐 Anniversary",
+      fil: "💐 Anibersaryo",
+      zh: "💐 纪念日",
+      ja: "💐 記念日",
+    },
+    "Recipient Name *": {
+      ceb: "Ngalan sa Makadawat *",
+      fil: "Pangalan ng Tatanggap *",
+      zh: "收礼人姓名 *",
+      ja: "受取人のお名前 *",
+    },
+    "Recipient Contact / Landmark": {
+      ceb: "Contact / Landmark sa Makadawat",
+      fil: "Contact / Landmark ng Tatanggap",
+      zh: "收礼人联系方式 / 地标",
+      ja: "受取人の連絡先・目印",
+    },
+    "Greeting Card / Cake Dedication Message": {
+      ceb: "Mensahe sa Card o Cake",
+      fil: "Mensahe sa Card o Cake",
+      zh: "贺卡 / 蛋糕祝福语",
+      ja: "メッセージカード・ケーキのメッセージ",
+    },
+    "🎂 Cake, Flowers & Gift Order Details": {
+      ceb: "🎂 Detalye sa Cake, Bulak ug Regalo",
+      fil: "🎂 Detalye ng Cake, Bulaklak at Regalo",
+      zh: "🎂 蛋糕、鲜花与礼物详情",
+      ja: "🎂 ケーキ・花束・ギフトの詳細",
+    },
+    "Cake, Flowers, Gift Items & Store Details *": {
+      ceb: "Cake, Bulak, Regalo ug Ngalan sa Tindahan *",
+      fil: "Cake, Bulaklak, Regalo at Pangalan ng Tindahan *",
+      zh: "蛋糕、鲜花、礼物及商店详情 *",
+      ja: "ケーキ・花束・ギフト内容と店舗名 *",
+    },
+    "Estimated Shopping / Gift Budget (₱, Optional)": {
+      ceb: "Gibanabana nga Budget sa Paliton (₱, Optional)",
+      fil: "Tinatayang Budget sa Bibilhin (₱, Optional)",
+      zh: "预计代购/礼物预算（₱，可选）",
+      ja: "購入・ギフト予算目安（₱・任意）",
+    },
   };
 
   function getStoredLang() {

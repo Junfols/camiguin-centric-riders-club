@@ -3209,6 +3209,107 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
             self.assertIn(".chat-inline-img", css)
             self.assertIn(".ccrc-img-lightbox", css)
 
+    def test_surprise_delivery_service_pricing_booking_and_ui(self):
+        """Surprise Delivery (cake, flowers, gifts) supports pricing, structured details, rider purchase/receipt, admin fee config, and UI."""
+        # 1. Home page shows Surprise tab, banner, and dedicated details form
+        home_html = self.client.get("/").get_data(as_text=True)
+        for token in (
+            'data-service="surprise"',
+            'id="surprise-delivery-banner"',
+            'id="surprise-extra-fields"',
+            'id="surprise-recipient-name"',
+            'id="surprise-card-message"',
+            'id="surprise-keep-secret"',
+            'SURPRISE DELIVERY (+₱50)',
+        ):
+            self.assertIn(token, home_html)
+
+        # 2. Fare estimate adds default ₱50 Surprise Handling fee + optional extra store stop (bakery + flower shop)
+        est_res = self.client.post("/api/fare-estimate", json={
+            "service_type": "surprise",
+            "road_km": 2.0,
+            "pickup_lat": 9.2531,
+            "pickup_lng": 124.7166,
+            "dropoff_lat": 9.2485,
+            "dropoff_lng": 124.7120,
+            "extra_stores_count": 1,
+        })
+        self.assertEqual(est_res.status_code, 200)
+        est = est_res.get_json()
+        self.assertEqual(est["service_type"], "surprise")
+        self.assertEqual(est["breakdown"]["service_fee"], 50.0)
+        self.assertEqual(est["breakdown"]["extra_stores_fee"], 20.0)
+        # Base 40 + 50 surprise + 20 extra store = 110
+        self.assertEqual(est["fare_amount"], 110.0)
+
+        # 3. Admin can update surprise_service_fee and it propagates to fare calculation & UI
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+        adm_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn('name="surprise_service_fee"', adm_html)
+        upd = self.client.post("/api/admin/settings", json={"surprise_service_fee": "65"})
+        self.assertEqual(upd.status_code, 200)
+        with self.client.session_transaction() as sess:
+            sess.pop("is_admin", None)
+            sess.pop("admin_ts", None)
+
+        est2 = self.client.post("/api/fare-estimate", json={
+            "service_type": "surprise_delivery",
+            "road_km": 2.0,
+            "pickup_lat": 9.2531,
+            "pickup_lng": 124.7166,
+            "dropoff_lat": 9.2485,
+            "dropoff_lng": 124.7120,
+        }).get_json()
+        self.assertEqual(est2["service_type"], "surprise")
+        self.assertEqual(est2["breakdown"]["service_fee"], 65.0)
+        self.assertEqual(est2["fare_amount"], 105.0)
+
+        # 4. Creating a Birthday Cake & Flowers surprise booking stores structured notes and allows rider purchase amount
+        r_id = self._create_active_rider(name="Rider Surprise", phone="09174442211")
+        create_res = self.client.post("/api/bookings", json={
+            "service_type": "surprise",
+            "customer_name": "Jun Customer",
+            "customer_phone": "09178881122",
+            "pickup_address": "Mambajao Bakery & Flower Shop",
+            "dropoff_address": "Poblacion, Mambajao",
+            "road_km": 2.0,
+            "estimated_budget": 1200,
+            "extra_stores_count": 1,
+            "surprise_occasion": "🎂 Birthday",
+            "surprise_mode": "buy",
+            "surprise_recipient_name": "Mama Elena",
+            "surprise_recipient_phone": "09179990011",
+            "surprise_message": "Happy Birthday Mama! Love from Cebu",
+            "surprise_keep_secret": True,
+            "item_notes": "Chocolate cake + 1 dozen red roses",
+        })
+        self.assertEqual(create_res.status_code, 201)
+        bk = create_res.get_json()["booking"]
+        self.assertEqual(bk["service_type"], "surprise")
+        self.assertIn("[🎁 SURPRISE: 🎂 Birthday]", bk["item_notes"])
+        self.assertIn("Recipient: Mama Elena (09179990011)", bk["item_notes"])
+        self.assertIn('Card Message: "Happy Birthday Mama! Love from Cebu"', bk["item_notes"])
+        self.assertIn("Keep Secret Until Arrival", bk["item_notes"])
+        self.assertIn("Chocolate cake + 1 dozen red roses", bk["item_notes"])
+
+        # Tracking page renders Surprise Delivery header & structured details box
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn("🎁 Surprise Delivery", track_html)
+        self.assertIn("Mama Elena", track_html)
+        self.assertIn("Surprise Delivery Details &amp; Instructions", track_html)
+
+        # Rider accepts and records cake & flowers purchased amount
+        self._as_rider(r_id)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept").status_code, 200)
+        purch_res = self.client.post(
+            f"/api/bookings/{bk['id']}/purchase",
+            json={"amount": 1150.50},
+        )
+        self.assertEqual(purch_res.status_code, 200)
+        self.assertAlmostEqual(purch_res.get_json()["purchase_amount"], 1150.50, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()

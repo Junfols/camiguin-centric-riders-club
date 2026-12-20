@@ -1073,10 +1073,14 @@
 
     if (activeJobBox) activeJobBox.classList.remove("hidden");
     if (activeJobCode) activeJobCode.textContent = job.booking_code;
-    const isTourActive = ["tour_guide", "tour"].includes(String(job.service_type || "").toLowerCase());
+    const activeSvcRaw = String(job.service_type || "").toLowerCase();
+    const isTourActive = ["tour_guide", "tour"].includes(activeSvcRaw);
+    const isSurpriseActive = ["surprise", "surprise_delivery"].includes(activeSvcRaw);
     const isExtraPaxActive = String(job.item_notes || "").toLowerCase().includes("passenger +1");
     if (activeJobTitle) {
-      const prefix = isTourActive ? "🏝️ 1-DAY TOUR GUIDE" : (isExtraPaxActive ? "👥 PASSENGER +1 (×2)" : job.service_type.toUpperCase());
+      const prefix = isTourActive
+        ? "🏝️ 1-DAY TOUR GUIDE"
+        : (isSurpriseActive ? "🎁 SURPRISE DELIVERY" : (isExtraPaxActive ? "👥 PASSENGER +1 (×2)" : job.service_type.toUpperCase()));
       activeJobTitle.textContent = `${prefix} • ${job.dropoff_address}`;
     }
     updateRiderFareLabel(job);
@@ -1161,10 +1165,23 @@
 
     if (activeJobNotesWrap && activeJobNotes) {
       if (job.item_notes) {
-        activeJobNotes.textContent = job.item_notes;
+        if (isSurpriseActive) {
+          const parts = String(job.item_notes).split(" | ").map((s) => s.trim()).filter(Boolean);
+          activeJobNotes.innerHTML = parts
+            .map((p, idx) => `<div style="${idx === 0 ? 'font-weight:800;color:#be123c;margin-bottom:3px;' : 'margin-top:2px;color:#334155;'}">${escapeHtml(p)}</div>`)
+            .join("");
+          activeJobNotesWrap.style.background = "#fff1f2";
+          activeJobNotesWrap.style.borderColor = "#fda4af";
+        } else {
+          activeJobNotes.textContent = job.item_notes;
+          activeJobNotesWrap.style.background = "";
+          activeJobNotesWrap.style.borderColor = "";
+        }
         if (activeJobBudget) {
           if (job.estimated_budget && job.estimated_budget > 0) {
-            activeJobBudget.textContent = `Shopping Budget to Advance: ₱${job.estimated_budget}`;
+            activeJobBudget.textContent = isSurpriseActive
+              ? `🎁 Gift / Cake & Flowers Budget to Advance: ₱${job.estimated_budget}`
+              : `Shopping Budget to Advance: ₱${job.estimated_budget}`;
           } else {
             activeJobBudget.textContent = "";
           }
@@ -1643,8 +1660,10 @@
       statusPill.classList.toggle("is-live", !isComp);
     }
 
-    const isTourModal = ["tour_guide", "tour"].includes(String(job.service_type || "").toLowerCase());
-    if (srvEl) srvEl.textContent = isTourModal ? "🏝️ 1-DAY TOUR GUIDE" : (job.service_type || "pahatud").toUpperCase();
+    const modalSvcRaw = String(job.service_type || "").toLowerCase();
+    const isTourModal = ["tour_guide", "tour"].includes(modalSvcRaw);
+    const isSurpriseModal = ["surprise", "surprise_delivery"].includes(modalSvcRaw);
+    if (srvEl) srvEl.textContent = isTourModal ? "🏝️ 1-DAY TOUR GUIDE" : (isSurpriseModal ? "🎁 SURPRISE DELIVERY" : (job.service_type || "pahatud").toUpperCase());
     if (kmEl) kmEl.textContent = isTourModal ? "1 Full Day (Fixed Package)" : `${job.estimated_km || 0} km`;
     if (payEl) payEl.textContent = (job.payment_method || "CASH").toUpperCase();
 
@@ -1835,6 +1854,9 @@
         padala: "PADALA (COURIER)",
         pabili: "PABILI (BUY-FOR-ME)",
         pasugo: "PASUGO (ERRAND)",
+        pabayad: "PABAYAD (PORT & BILLS)",
+        surprise: "SURPRISE DELIVERY",
+        surprise_delivery: "SURPRISE DELIVERY",
         tour_guide: "1-DAY TOUR GUIDE",
         tour: "1-DAY TOUR GUIDE",
       };
@@ -1896,8 +1918,10 @@
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${data.transactions.map(t => {
-              const tIsTour = ["tour_guide", "tour"].includes(String(t.service_type || "").toLowerCase());
-              const tSvcLabel = tIsTour ? "🏝️ 1-DAY TOUR GUIDE" : t.service_type.toUpperCase();
+              const tSvcRaw = String(t.service_type || "").toLowerCase();
+              const tIsTour = ["tour_guide", "tour"].includes(tSvcRaw);
+              const tIsSurprise = ["surprise", "surprise_delivery"].includes(tSvcRaw);
+              const tSvcLabel = tIsTour ? "🏝️ 1-DAY TOUR GUIDE" : (tIsSurprise ? "🎁 SURPRISE DELIVERY" : t.service_type.toUpperCase());
               const receiptBtnHtml = t.status === "completed" && t.booking_code
                 ? `<button type="button" class="btn btn-sm btn-outline rider-txn-receipt-btn" data-code="${escapeHtml(t.booking_code)}" style="margin-top:5px;padding:3px 9px;font-size:0.72rem;font-weight:700;border-radius:7px;cursor:pointer;">🧾 Receipt</button>`
                 : "";
@@ -1993,12 +2017,16 @@
         }
         const firstJob = jobs[0];
         if (firstJob && window.ccrcNotify) {
-          const isFirstTour = ["tour_guide", "tour"].includes(String(firstJob.service_type || "").toLowerCase());
+          const firstSvcRaw = String(firstJob.service_type || "").toLowerCase();
+          const isFirstTour = ["tour_guide", "tour"].includes(firstSvcRaw);
+          const isFirstSurprise = ["surprise", "surprise_delivery"].includes(firstSvcRaw);
           const isFirstExtraPax = String(firstJob.item_notes || "").toLowerCase().includes("passenger +1");
-          const svc = isFirstTour ? "1-DAY TOUR GUIDE" : (isFirstExtraPax ? "PASSENGER +1 (×2)" : (firstJob.service_type || "Ride").toUpperCase());
+          const svc = isFirstTour
+            ? "1-DAY TOUR GUIDE"
+            : (isFirstSurprise ? "SURPRISE DELIVERY" : (isFirstExtraPax ? "PASSENGER +1 (×2)" : (firstJob.service_type || "Ride").toUpperCase()));
           const fare = Math.round(Number(firstJob.fare_amount) || 0);
           window.ccrcNotify(
-            `${isFirstTour ? "🏝️" : (isFirstExtraPax ? "👥" : "🛵")} New CCRC ${svc} Request (₱${fare.toLocaleString()})!`,
+            `${isFirstTour ? "🏝️" : (isFirstSurprise ? "🎁" : (isFirstExtraPax ? "👥" : "🛵"))} New CCRC ${svc} Request (₱${fare.toLocaleString()})!`,
             `From: ${firstJob.pickup_address} → To: ${firstJob.dropoff_address}`,
             { tag: `ccrc-new-job-${firstJob.id}`, url: "/rider" }
           );
@@ -2023,13 +2051,23 @@
             const gOpen = Number(j.group_open_count || 1);
             const gAssigned = Number(j.group_assigned_count || 0);
             const isGroup = gSize > 1;
-            const isTourJob = ["tour_guide", "tour"].includes(String(j.service_type || "").toLowerCase());
-            const isExtraPaxJob = !isTourJob && String(j.item_notes || "").toLowerCase().includes("passenger +1");
-            const jobSvcLabel = isTourJob ? "🏝️ 1-DAY TOUR GUIDE" : (isExtraPaxJob ? "👥 PASSENGER +1" : j.service_type.toUpperCase());
+            const jSvcRaw = String(j.service_type || "").toLowerCase();
+            const isTourJob = ["tour_guide", "tour"].includes(jSvcRaw);
+            const isSurpriseJob = ["surprise", "surprise_delivery"].includes(jSvcRaw);
+            const isExtraPaxJob = !isTourJob && !isSurpriseJob && String(j.item_notes || "").toLowerCase().includes("passenger +1");
+            const jobSvcLabel = isTourJob
+              ? "🏝️ 1-DAY TOUR GUIDE"
+              : (isSurpriseJob ? "🎁 SURPRISE DELIVERY" : (isExtraPaxJob ? "👥 PASSENGER +1" : j.service_type.toUpperCase()));
             const tourBanner = isTourJob
               ? `<div style="background:linear-gradient(135deg,#ecfeff 0%,#f0fdf4 100%);border:1.5px solid #0d9488;color:#0f766e;padding:6px 10px;border-radius:8px;font-size:0.79rem;font-weight:700;margin:6px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span>🏝️ 1-Day Tour Guide Fixed Package</span>
                   <span style="background:#0f766e;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.72rem;">₱${Math.round(j.fare_amount).toLocaleString()} Fixed / Day</span>
+                </div>`
+              : "";
+            const surpriseBanner = isSurpriseJob
+              ? `<div style="background:linear-gradient(135deg,#fff1f2 0%,#fdf2f8 100%);border:1.5px solid #fb7185;color:#be123c;padding:6px 10px;border-radius:8px;font-size:0.79rem;font-weight:700;margin:6px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span>🎁 Surprise Delivery — Handle Cake / Flowers Carefully!</span>
+                  <span style="background:#e11d48;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.72rem;">${String(j.item_notes || "").toLowerCase().includes("secret") ? "🤫 Keep Secret" : "🎂 Special Care"}</span>
                 </div>`
               : "";
             const extraPaxBanner = isExtraPaxJob
@@ -2046,22 +2084,29 @@
               : "";
             const acceptBtnHtml = (isGroup && j.rider_already_in_group)
               ? `<button type="button" class="btn btn-sm" disabled style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;cursor:default;">✓ Already Joined Group</button>`
-              : `<button type="button" class="btn btn-primary btn-sm accept-job-btn" data-id="${j.id}">${isGroup ? (isTourJob ? "Accept Tour Guide Slot 🏝️" : "Accept Group Slot 🛵") : (isTourJob ? "Accept 1-Day Tour Guide 🏝️" : "Accept This Booking 🛵")}</button>`;
+              : `<button type="button" class="btn btn-primary btn-sm accept-job-btn" data-id="${j.id}">${isGroup ? (isTourJob ? "Accept Tour Guide Slot 🏝️" : "Accept Group Slot 🛵") : (isTourJob ? "Accept 1-Day Tour Guide 🏝️" : (isSurpriseJob ? "Accept Surprise Delivery 🎁" : "Accept This Booking 🛵"))}</button>`;
+            const cardBorder = isTourJob
+              ? 'style="border-color:#0d9488;"'
+              : (isSurpriseJob ? 'style="border-color:#fb7185;"' : (isExtraPaxJob ? 'style="border-color:#f59e0b;"' : ""));
+            const badgeStyle = isTourJob
+              ? 'style="background:#0f766e;color:#ffffff;"'
+              : (isSurpriseJob ? 'style="background:#e11d48;color:#ffffff;"' : (isExtraPaxJob ? 'style="background:#d97706;color:#ffffff;"' : ""));
             return `
-            <div class="job-card" data-job-id="${j.id}" ${isTourJob ? 'style="border-color:#0d9488;"' : (isExtraPaxJob ? 'style="border-color:#f59e0b;"' : "")}>
+            <div class="job-card" data-job-id="${j.id}" ${cardBorder}>
               <div class="job-card-top">
-                <span class="badge badge-accent" ${isTourJob ? 'style="background:#0f766e;color:#ffffff;"' : (isExtraPaxJob ? 'style="background:#d97706;color:#ffffff;"' : "")}>${escapeHtml(jobSvcLabel)}</span>
+                <span class="badge badge-accent" ${badgeStyle}>${escapeHtml(jobSvcLabel)}</span>
                 <span class="job-fare-tag">₱${Math.round(j.fare_amount).toLocaleString()}${isTourJob ? " <small style='font-size:0.7rem;font-weight:700;color:#0f766e;'>/ 1-day fixed</small>" : (isExtraPaxJob ? " <small style='font-size:0.7rem;font-weight:700;color:#b45309;'>(×2 fare)</small>" : (isGroup ? " <small style='font-size:0.7rem;font-weight:600;'>/ rider</small>" : ""))}</span>
               </div>
               ${tourBanner}
+              ${surpriseBanner}
               ${extraPaxBanner}
               ${groupBanner}
               <div class="job-route-preview">
-                <div>🟢 <strong>From:</strong> ${escapeHtml(j.pickup_address)}</div>
-                <div>🏁 <strong>${isTourJob ? "Tour Route" : "To"}:</strong> ${escapeHtml(j.dropoff_address)}</div>
+                <div>🟢 <strong>${isSurpriseJob ? "Bakery / Shop" : "From"}:</strong> ${escapeHtml(j.pickup_address)}</div>
+                <div>🏁 <strong>${isTourJob ? "Tour Route" : (isSurpriseJob ? "Recipient Drop-off" : "To")}:</strong> ${escapeHtml(j.dropoff_address)}</div>
                 ${j.scheduled_at ? `<div style="background:#eff6ff;color:#1d4ed8;padding:4px 8px;border-radius:6px;font-size:0.8rem;font-weight:700;margin-top:6px;">📅 Scheduled Pickup: ${new Date(j.scheduled_at).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</div>` : ""}
                 ${j.payment_method ? `<div style="font-size:0.78rem;color:#475569;margin-top:2px;">💳 Payment: <strong style="text-transform:uppercase;">${escapeHtml(j.payment_method)}</strong></div>` : ""}
-                ${j.item_notes ? `<div style="margin-top:4px;color:#64748b;font-size:0.82rem;">${isTourJob ? "🗺️" : "🛒"} <em>&ldquo;${escapeHtml(j.item_notes)}&rdquo;</em></div>` : ""}
+                ${j.item_notes ? `<div style="margin-top:4px;color:${isSurpriseJob ? '#881337' : '#64748b'};font-size:0.82rem;${isSurpriseJob ? 'background:#fff1f2;padding:6px 8px;border-radius:8px;border:1px solid #fecdd3;' : ''}">${isTourJob ? "🗺️" : (isSurpriseJob ? "🎁" : "🛒")} <em>&ldquo;${escapeHtml(j.item_notes)}&rdquo;</em></div>` : ""}
                 ${j.estimated_budget ? `<div style="color:#d97706;font-size:0.8rem;font-weight:700;">Advance Cash: ₱${j.estimated_budget}</div>` : ""}
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px;">

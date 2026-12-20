@@ -228,6 +228,12 @@
           <span class="service-title">Tour Guide</span>
           <span class="service-tag">₱{{ '{:,.0f}'.format(tariff.tour_guide_day_rate if tariff else 1500) }} / Day Fixed</span>
         </button>
+
+        <button type="button" class="service-tab-btn service-tab-surprise" data-service="surprise">
+          <span class="service-icon">🎁</span>
+          <span class="service-title">Surprise</span>
+          <span class="service-tag">Cake &amp; Gifts (+₱{{ tariff.surprise_fee if tariff else 50 }})</span>
+        </button>
       </div>
 
       <form id="booking-request-form" class="main-booking-form">
@@ -244,6 +250,20 @@
           <p style="margin:0;font-size:0.8rem;color:#115e59;line-height:1.45;">
             <strong>No estimated fare / no per-KM meter</strong> — straight fixed package for the full day!<br>
             ✅ Verified CCRC Rider + Motorcycle, Helmet, &amp; Waiting Time &bull; ❌ Entrance &amp; boat fees paid directly by guest.
+          </p>
+        </div>
+
+        <!-- Surprise Delivery Callout (Visible only when Surprise is selected) -->
+        <div id="surprise-delivery-banner" class="hidden" style="margin-bottom:14px;background:linear-gradient(135deg,#fff1f2 0%,#fdf2f8 100%);border:1.5px solid #fb7185;border-radius:14px;padding:12px 14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <strong style="font-size:0.9rem;color:#be123c;">🎁 Surprise Delivery — Cake, Flowers &amp; Gifts</strong>
+            <span class="badge" style="background:#e11d48;color:#ffffff;font-size:0.75rem;font-weight:800;padding:3px 10px;border-radius:999px;">
+              +₱{{ tariff.surprise_fee if tariff else 50 }} Careful Handling
+            </span>
+          </div>
+          <p style="margin:0;font-size:0.8rem;color:#881337;line-height:1.45;">
+            <strong>Send a Birthday Cake, Flower Bouquet, or Gift anywhere in Camiguin!</strong><br>
+            ✅ Rider can buy items for you (with store receipt &amp; live chat photo) or pick up your pre-ordered surprise &amp; deliver it with extra care.
           </p>
         </div>
 
@@ -341,12 +361,81 @@
           </div>
         </div>
 
-        <!-- Errand & Package Details (Dynamic for Pabili/Pasugo/Tour Guide) -->
+        <!-- Surprise Delivery Details Card (Visible only when Surprise is selected) -->
+        <div id="surprise-extra-fields" class="surprise-details-card hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <div class="section-badge-title" style="color:#be123c;margin:0;">🎉 Surprise Delivery Details</div>
+            <span class="badge" style="background:#ffe4e6;color:#be123c;border:1px solid #fda4af;font-size:0.72rem;font-weight:700;">🎂 Cake · 💐 Flowers · 🎁 Gifts</span>
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label style="font-size:0.8rem;font-weight:700;color:#881337;display:block;margin-bottom:6px;">Select Occasion</label>
+            <input type="hidden" id="surprise-occasion-input" name="surprise_occasion" value="🎂 Birthday">
+            <div class="surprise-occasion-pills" id="surprise-occasion-pills" role="group" aria-label="Surprise occasion">
+              <button type="button" class="surprise-occasion-pill active" data-occasion="🎂 Birthday">🎂 Birthday</button>
+              <button type="button" class="surprise-occasion-pill" data-occasion="💐 Anniversary">💐 Anniversary</button>
+              <button type="button" class="surprise-occasion-pill" data-occasion="❤️ Romance / Love">❤️ Romance</button>
+              <button type="button" class="surprise-occasion-pill" data-occasion="🎓 Graduation">🎓 Graduation</button>
+              <button type="button" class="surprise-occasion-pill" data-occasion="🎉 Congratulations">🎉 Congrats</button>
+              <button type="button" class="surprise-occasion-pill" data-occasion="🎁 Special Surprise">🎁 Other</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label style="font-size:0.8rem;font-weight:700;color:#881337;display:block;margin-bottom:6px;">How should the rider get the gift?</label>
+            <div class="surprise-mode-grid">
+              <label class="surprise-mode-card active" id="surprise-mode-buy-card">
+                <input type="radio" name="surprise_mode" value="buy" checked>
+                <div>
+                  <strong>🛒 Buy for Me</strong>
+                  <small>Rider buys cake/flowers &amp; sends receipt + photo</small>
+                </div>
+              </label>
+              <label class="surprise-mode-card" id="surprise-mode-pickup-card">
+                <input type="radio" name="surprise_mode" value="pickup">
+                <div>
+                  <strong>📦 Pick Up Ready Gift</strong>
+                  <small>Pre-ordered at bakery/shop or ready at pickup</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-grid-2" style="margin-bottom:8px;">
+            <div class="form-group">
+              <label for="surprise-recipient-name">Recipient Name *</label>
+              <input type="text" id="surprise-recipient-name" name="surprise_recipient_name" placeholder="e.g. Mama Elena / Ana Cruz">
+            </div>
+            <div class="form-group">
+              <label for="surprise-recipient-phone">Recipient Contact / Landmark</label>
+              <input type="text" id="surprise-recipient-phone" name="surprise_recipient_phone" placeholder="e.g. 0917... or house beside chapel">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="surprise-card-message">Greeting Card / Cake Dedication Message</label>
+            <textarea id="surprise-card-message" name="surprise_message" rows="2" placeholder="e.g. Happy Birthday Mama! Wishing you good health &amp; happiness. Love from Cebu ❤️"></textarea>
+          </div>
+
+          <label class="surprise-secret-row">
+            <input type="checkbox" id="surprise-keep-secret" name="surprise_keep_secret" value="1" checked>
+            <span>🤫 <strong>Keep it a surprise</strong> — do not inform recipient until the rider arrives</span>
+          </label>
+        </div>
+
+        <!-- Errand & Package Details (Dynamic for Pabili/Pasugo/Surprise/Tour Guide) -->
         <div id="service-extra-fields" class="service-extra-fields-clean hidden">
           <div class="section-badge-title" id="extra-fields-title">📦 Package / Errand Details</div>
           <div class="form-group" style="margin-top:8px;">
             <label for="item-notes" id="notes-label">Item / Store Description *</label>
             <textarea id="item-notes" name="item_notes" rows="2" placeholder="List food items, grocery items, store names, or special instructions..."></textarea>
+          </div>
+          <div class="form-group hidden" id="budget-group" style="margin-top:8px;">
+            <label for="estimated-budget" id="budget-label">Estimated Shopping / Gift Budget (₱, Optional)</label>
+            <input type="number" id="estimated-budget" name="estimated_budget" min="0" step="any" placeholder="e.g. 1200 (for cake + flower bouquet)">
+            <small class="text-muted" id="budget-helper" style="display:block;margin-top:3px;font-size:0.74rem;">
+              Helps your rider prepare enough cash. Store receipt &amp; photo will be sent to you in live chat.
+            </small>
           </div>
         </div>
 
@@ -751,6 +840,7 @@
           {% else %}
           <li><strong>Pasugo / Pabili Service:</strong> Additional ₱{{ tariff.pabili_fee if tariff else 20 }} (Meter + ₱{{ tariff.pabili_fee if tariff else 20 }})</li>
           {% endif %}
+          <li><strong>🎁 Surprise Delivery (Cake, Flowers &amp; Gifts):</strong> Additional ₱{{ tariff.surprise_fee if tariff else 50 }} for careful handling &amp; surprise coordination (Meter + ₱{{ tariff.surprise_fee if tariff else 50 }})</li>
           <li><strong>Large Store Queuing:</strong> +₱{{ tariff.queuing_fee if tariff else 30 }} when queuing at Gaisano, Davilett, Nene Uy</li>
           <li><strong>Additional Store Stops:</strong> +₱{{ tariff.extra_store_fee if tariff else 20 }} per extra store</li>
           <li><strong>Bulky Orders (&gt;=₱2,000):</strong> +₱{{ tariff.bulky_fee if tariff else 20 }}</li>
@@ -808,7 +898,7 @@
         <div style="display:grid;gap:8px;font-size:0.81rem;color:#334155;line-height:1.4;">
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">1</span>
-            <span><strong>Choose Your Service:</strong> Passenger Ride, Courier, Errand (Buy-For-Me), Port &amp; Bills, or <strong>🏝️ Tour Guide (1-Day Fixed)</strong>.</span>
+            <span><strong>Choose Your Service:</strong> Passenger Ride, Courier, Errand (Buy-For-Me), Port &amp; Bills, <strong>🏝️ Tour Guide (1-Day Fixed)</strong>, or <strong>🎁 Surprise Delivery</strong>.</span>
           </div>
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">2</span>
@@ -856,6 +946,10 @@
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
             <span>📦 <strong>PASUGO / COURIER &amp; PORT (+₱{{ tariff.pasugo_fee if tariff else 20 }}):</strong> Parcels, Documents, Cash In, Port Baggage &amp; Bills.</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span style="width:18px;height:18px;border-radius:50%;background:#e11d48;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
+            <span>🎁 <strong>SURPRISE DELIVERY (+₱{{ tariff.surprise_fee if tariff else 50 }}):</strong> Birthday Cakes, Flower Bouquets &amp; Gifts — rider buys or picks up with store receipt &amp; live chat photo.</span>
           </div>
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
@@ -955,5 +1049,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=44&amp;b={{ app_version }}"></script>
+<script src="/static/js/app.js?v=45&amp;b={{ app_version }}"></script>
 {% endblock %}

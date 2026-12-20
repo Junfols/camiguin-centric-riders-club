@@ -438,6 +438,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "min_fare": settings.get("min_fare", "40"),
                 "pabili_service_fee": settings.get("pabili_service_fee", "20"),
                 "pasugo_service_fee": settings.get("pasugo_service_fee", "20"),
+                "surprise_service_fee": settings.get("surprise_service_fee", "50"),
                 "queuing_fee": settings.get("queuing_fee", "30"),
                 "extra_store_fee": settings.get("extra_store_fee", "20"),
                 "bulky_order_fee": settings.get("bulky_order_fee", "20"),
@@ -456,6 +457,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         low = raw.lower()
         if low in ("tour_guide", "tour"):
             return "1-Day Tour Guide"
+        if low in ("surprise", "surprise_delivery"):
+            return "Surprise Delivery"
         return raw
 
     def _build_tariff_context(settings: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -477,6 +480,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         min_fare = _f("min_fare", 40.0)
         pabili_fee = _f("pabili_service_fee", 20.0)
         pasugo_fee = _f("pasugo_service_fee", pabili_fee)
+        surprise_fee = _f("surprise_service_fee", 50.0)
         queuing_fee = _f("queuing_fee", 30.0)
         extra_store_fee = _f("extra_store_fee", 20.0)
         bulky_fee = _f("bulky_order_fee", 20.0)
@@ -491,6 +495,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "min_fare": int(round(min_fare)),
             "pabili_fee": int(round(pabili_fee)),
             "pasugo_fee": int(round(pasugo_fee)),
+            "surprise_fee": int(round(surprise_fee)),
             "queuing_fee": int(round(queuing_fee)),
             "extra_store_fee": int(round(extra_store_fee)),
             "bulky_fee": int(round(bulky_fee)),
@@ -722,6 +727,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         service = (data.get("service_type") or "pahatud").lower().strip()
         if service == "tour":
             service = "tour_guide"
+        elif service == "surprise_delivery":
+            service = "surprise"
 
         if service == "tour_guide":
             if (not p_lat or not p_lng) and p_addr:
@@ -1657,7 +1664,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         service_type = (data.get("service_type") or "pahatud").strip().lower()
         if service_type == "tour":
             service_type = "tour_guide"
-        if service_type not in ("pahatud", "pakuha", "pasugo", "pabili", "pabayad", "tour_guide"):
+        elif service_type == "surprise_delivery":
+            service_type = "surprise"
+        if service_type not in ("pahatud", "pakuha", "pasugo", "pabili", "pabayad", "tour_guide", "surprise"):
             service_type = "pahatud"
 
         customer_name = (data.get("customer_name") or "").strip()
@@ -1714,6 +1723,39 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             km = 1.5
 
         item_notes = (data.get("item_notes") or "").strip()
+        if service_type == "surprise" and "[🎁 SURPRISE" not in item_notes:
+            s_occasion = (data.get("surprise_occasion") or "").strip()[:80]
+            s_mode = (data.get("surprise_mode") or "").strip().lower()
+            s_recip = (data.get("surprise_recipient_name") or "").strip()[:120]
+            s_rphone = (data.get("surprise_recipient_phone") or "").strip()[:80]
+            s_msg = (data.get("surprise_message") or "").strip()[:300]
+            raw_secret = data.get("surprise_keep_secret")
+            if isinstance(raw_secret, bool):
+                s_secret = raw_secret
+            elif raw_secret is None:
+                s_secret = False
+            else:
+                s_secret = str(raw_secret).strip().lower() in ("1", "true", "yes", "on")
+
+            s_parts = []
+            s_parts.append(f"[🎁 SURPRISE: {s_occasion or 'Special Occasion'}]")
+            if s_mode == "buy":
+                s_parts.append("Mode: Buy Cake/Flowers/Gift for Customer")
+            elif s_mode == "pickup":
+                s_parts.append("Mode: Pick Up Ready/Pre-Ordered Gift")
+            if s_recip:
+                recip_str = f"{s_recip} ({s_rphone})" if s_rphone else s_recip
+                s_parts.append(f"Recipient: {recip_str}")
+            elif s_rphone:
+                s_parts.append(f"Recipient Contact: {s_rphone}")
+            if s_msg:
+                s_parts.append(f'Card Message: "{s_msg}"')
+            if s_secret:
+                s_parts.append("🤫 Keep Secret Until Arrival")
+            if item_notes:
+                s_parts.append(f"Gift/Items: {item_notes}")
+            item_notes = " | ".join(s_parts)
+
         try:
             estimated_budget = float(data.get("estimated_budget") or 0.0)
         except (ValueError, TypeError):
@@ -3103,12 +3145,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         updates = {}
         numeric_keys = {
             "base_fare", "base_km", "per_km_rate", "min_fare",
-            "pabili_service_fee", "pasugo_service_fee", "queuing_fee",
+            "pabili_service_fee", "pasugo_service_fee", "surprise_service_fee", "queuing_fee",
             "extra_store_fee", "bulky_order_fee", "hinterland_fee", "tour_guide_day_rate",
         }
         for key in (
             "club_name", "tagline", "hotline", "base_fare", "base_km", "per_km_rate", "min_fare",
-            "pabili_service_fee", "pasugo_service_fee", "queuing_fee", "extra_store_fee", "bulky_order_fee", "hinterland_fee",
+            "pabili_service_fee", "pasugo_service_fee", "surprise_service_fee", "queuing_fee", "extra_store_fee", "bulky_order_fee", "hinterland_fee",
             "tour_guide_day_rate", "google_drive_webhook_url"
         ):
             if key in data:

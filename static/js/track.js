@@ -1158,6 +1158,9 @@
         padala: "PADALA (COURIER)",
         pabili: "PABILI (BUY-FOR-ME)",
         pasugo: "PASUGO (ERRAND)",
+        pabayad: "PABAYAD (PORT & BILLS)",
+        surprise: "SURPRISE DELIVERY",
+        surprise_delivery: "SURPRISE DELIVERY",
         tour_guide: "1-DAY TOUR GUIDE",
         tour: "1-DAY TOUR GUIDE",
       };

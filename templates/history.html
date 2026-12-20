@@ -196,7 +196,11 @@
         const dropoff = escapeHtml(b.dropoff_address || b.dropoff_location || 'Dropoff Location');
         const code = escapeHtml(b.booking_code || '');
         const rawSvc = String(b.service_type || 'Ride').toLowerCase();
-        const service = escapeHtml((rawSvc === 'tour_guide' || rawSvc === 'tour') ? '🏝️ 1-Day Tour Guide' : (b.service_type || 'Ride'));
+        const service = escapeHtml(
+          (rawSvc === 'tour_guide' || rawSvc === 'tour')
+            ? '🏝️ 1-Day Tour Guide'
+            : ((rawSvc === 'surprise' || rawSvc === 'surprise_delivery') ? '🎁 Surprise Delivery' : (b.service_type || 'Ride'))
+        );
         const status = escapeHtml(b.status || '');
         const rider = b.rider_name ? escapeHtml(b.rider_name) : '';
         const createdDate = b.created_at ? escapeHtml(b.created_at.slice(0, 16).replace('T', ' ')) : '';
