@@ -781,15 +781,74 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Live Chat System (Customer Side)
+  // Live Chat System (Customer Side — Floating Chat Button & Popup Sheet)
   // ---------------------------------------------------------------------------
   const chatMessagesBox = document.getElementById("chat-messages-box");
   const chatForm = document.getElementById("chat-form");
   const chatInputField = document.getElementById("chat-input-field");
   const chatEmptyHint = document.getElementById("chat-empty-hint");
   const cannedButtons = document.querySelectorAll("#customer-canned-replies .canned-btn");
+  const customerChatFab = document.getElementById("customer-chat-fab");
+  const customerChatFabBadge = document.getElementById("customer-chat-fab-badge");
+  const customerChatModal = document.getElementById("customer-chat-modal");
+  const closeCustomerChatBtn = document.getElementById("close-customer-chat-btn");
   let lastMessageId = 0;
   let chatPollTimer = null;
+  let customerChatUnread = 0;
+
+  function isCustomerChatOpen() {
+    return Boolean(customerChatModal && !customerChatModal.classList.contains("hidden"));
+  }
+
+  function renderCustomerChatUnreadBadge() {
+    if (!customerChatFabBadge || !customerChatFab) return;
+    if (customerChatUnread > 0) {
+      customerChatFabBadge.textContent = customerChatUnread > 9 ? "9+" : String(customerChatUnread);
+      customerChatFabBadge.classList.remove("hidden");
+      customerChatFab.classList.add("has-unread");
+    } else {
+      customerChatFabBadge.textContent = "0";
+      customerChatFabBadge.classList.add("hidden");
+      customerChatFab.classList.remove("has-unread");
+    }
+  }
+
+  window.openCustomerChatModal = function() {
+    if (!customerChatModal) return;
+    customerChatModal.style.display = "flex";
+    customerChatModal.classList.remove("hidden");
+    customerChatUnread = 0;
+    renderCustomerChatUnreadBadge();
+    if (chatMessagesBox) {
+      setTimeout(() => {
+        chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
+      }, 30);
+    }
+  };
+
+  window.closeCustomerChatModal = function() {
+    if (!customerChatModal) return;
+    customerChatModal.classList.add("hidden");
+    customerChatModal.style.display = "none";
+  };
+
+  if (customerChatFab) {
+    customerChatFab.addEventListener("click", () => {
+      if (isCustomerChatOpen()) {
+        window.closeCustomerChatModal();
+      } else {
+        window.openCustomerChatModal();
+      }
+    });
+  }
+  if (closeCustomerChatBtn) {
+    closeCustomerChatBtn.addEventListener("click", () => window.closeCustomerChatModal());
+  }
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && isCustomerChatOpen()) {
+      window.closeCustomerChatModal();
+    }
+  });
 
   function playChatBeep() {
     try {
@@ -839,16 +898,20 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.messages && data.messages.length > 0) {
-        let hasIncomingFromOther = false;
+        let incomingCount = 0;
         for (const msg of data.messages) {
           if (msg.id > lastMessageId) {
             lastMessageId = msg.id;
             const isSelf = (msg.sender_role === "customer");
             appendChatMessage(msg, isSelf);
-            if (!isSelf) hasIncomingFromOther = true;
+            if (!isSelf) incomingCount += 1;
           }
         }
-        if (hasIncomingFromOther) {
+        if (incomingCount > 0) {
+          if (!isCustomerChatOpen()) {
+            customerChatUnread += incomingCount;
+            renderCustomerChatUnreadBadge();
+          }
           playChatBeep();
           const lastIncoming = data.messages[data.messages.length - 1];
           if (lastIncoming && window.ccrcNotify) {
@@ -962,6 +1025,9 @@
 
   window.openCustomerReceiptModal = function(isAuto) {
     if (!receiptModal) return;
+    if (typeof window.closeCustomerChatModal === "function") {
+      try { window.closeCustomerChatModal(); } catch (_) {}
+    }
     if (typeof window.ccrcCloseTripStatusPopup === "function") {
       try { window.ccrcCloseTripStatusPopup(); } catch (_) {}
     }

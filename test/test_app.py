@@ -3080,6 +3080,58 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("OK, Got It", home_html)
         self.assertIn("Thank you for riding with Camiguin Centric Riders Club!", home_html)
 
+    def test_floating_chat_fab_and_popup_modal_for_customer_and_rider(self):
+        bk = self.client.post("/api/bookings", json={
+            "customer_name": "Chat Fab Pax",
+            "customer_phone": "09175559922",
+            "pickup_address": "Balbagon Port, Mambajao",
+            "dropoff_address": "Paras Beach Resort, Yumbing",
+            "service_type": "pahatud",
+        }).get_json()["booking"]
+
+        # Customer tracking page renders floating chat FAB + hidden popup modal (not inline above review card)
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        for token in (
+            'id="customer-chat-fab"',
+            'id="customer-chat-fab-badge"',
+            'id="customer-chat-modal"',
+            'id="close-customer-chat-btn"',
+            'id="chat-section"',
+            'id="chat-messages-box"',
+            'id="chat-form"',
+        ):
+            self.assertIn(token, track_html)
+
+        # Rider portal renders floating chat FAB (stacked above requests FAB) + hidden popup modal
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        for token in (
+            'id="rider-chat-fab"',
+            'ccrc-chat-fab--above-requests',
+            'id="rider-chat-fab-badge"',
+            'id="rider-chat-modal"',
+            'id="close-rider-chat-btn"',
+            'id="active-job-chat-btn"',
+            'id="rider-chat-messages-box"',
+            'id="rider-chat-form"',
+        ):
+            self.assertIn(token, rider_html)
+
+        # JS open/close hooks and unread badge counters
+        with self.client.get("/static/js/track.js") as t:
+            track_js = t.get_data(as_text=True)
+        for token in ("window.openCustomerChatModal", "window.closeCustomerChatModal", "renderCustomerChatUnreadBadge"):
+            self.assertIn(token, track_js)
+
+        with self.client.get("/static/js/rider.js") as r:
+            rider_js = r.get_data(as_text=True)
+        for token in ("window.openRiderChatModal", "window.closeRiderChatModal", "renderRiderChatUnreadBadge"):
+            self.assertIn(token, rider_js)
+
+        with self.client.get("/static/css/style.css") as c:
+            css = c.get_data(as_text=True)
+        for token in (".ccrc-chat-fab", ".ccrc-chat-fab--above-requests", ".ccrc-chat-fab-badge", ".ccrc-chat-modal-card"):
+            self.assertIn(token, css)
+
 
 if __name__ == "__main__":
     unittest.main()

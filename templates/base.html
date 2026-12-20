@@ -77,7 +77,9 @@
     #ccrc-call-modal:not(.hidden),
     #ccrc-share-qr-modal:not(.hidden),
     #ccrc-install-modal:not(.hidden),
-    #ccrc-trip-status-popup:not(.hidden) {
+    #ccrc-trip-status-popup:not(.hidden),
+    #customer-chat-modal:not(.hidden),
+    #rider-chat-modal:not(.hidden) {
       display: flex !important;
     }
     #receipt-modal:not(.hidden),
@@ -509,7 +511,7 @@
     function isUserBusyNow() {
       const callModal = document.getElementById("ccrc-call-modal");
       if (callModal && !callModal.classList.contains("hidden")) return true;
-      for (const rId of ["receipt-modal", "rider-receipt-modal", "ccrc-global-receipt-modal"]) {
+      for (const rId of ["receipt-modal", "rider-receipt-modal", "ccrc-global-receipt-modal", "customer-chat-modal", "rider-chat-modal"]) {
         const rm = document.getElementById(rId);
         if (rm && !rm.classList.contains("hidden")) return true;
       }

@@ -1601,6 +1601,9 @@
     const job = jobObj || activeJob || lastReceiptJob;
     const modal = document.getElementById("rider-receipt-modal");
     if (!job || !modal) return;
+    if (typeof window.closeRiderChatModal === "function") {
+      try { window.closeRiderChatModal(); } catch (_) {}
+    }
     lastReceiptJob = Object.assign({}, job);
     const isComp = String(job.status || "").toLowerCase() === "completed";
     if (isComp) {
@@ -1744,6 +1747,7 @@
           activeJob = null;
           // Open official receipt IMMEDIATELY before background map/call cleanups
           openRiderReceiptModal(completedJob);
+          try { resetRiderChat(null); } catch (_) {}
           try { syncRiderVoiceCall(null); } catch (_) {}
           try { if (activeJobBox) activeJobBox.classList.add("hidden"); } catch (_) {}
           try { renderJobOnRiderMap(null); } catch (_) {}
@@ -2150,9 +2154,68 @@
   const riderChatCustName = document.getElementById("rider-chat-cust-name");
   const riderChatEmptyHint = document.getElementById("rider-chat-empty-hint");
   const riderCannedBtns = document.querySelectorAll("#rider-canned-replies .canned-btn");
+  const riderChatFab = document.getElementById("rider-chat-fab");
+  const riderChatFabBadge = document.getElementById("rider-chat-fab-badge");
+  const riderChatModal = document.getElementById("rider-chat-modal");
+  const closeRiderChatBtn = document.getElementById("close-rider-chat-btn");
   let riderLastMessageId = 0;
   let riderChatPollTimer = null;
   let currentActiveJobId = null;
+  let riderChatUnread = 0;
+
+  function isRiderChatOpen() {
+    return Boolean(riderChatModal && !riderChatModal.classList.contains("hidden"));
+  }
+
+  function renderRiderChatUnreadBadge() {
+    if (!riderChatFabBadge || !riderChatFab) return;
+    if (riderChatUnread > 0) {
+      riderChatFabBadge.textContent = riderChatUnread > 9 ? "9+" : String(riderChatUnread);
+      riderChatFabBadge.classList.remove("hidden");
+      riderChatFab.classList.add("has-unread");
+    } else {
+      riderChatFabBadge.textContent = "0";
+      riderChatFabBadge.classList.add("hidden");
+      riderChatFab.classList.remove("has-unread");
+    }
+  }
+
+  window.openRiderChatModal = function() {
+    if (!riderChatModal || !activeJob) return;
+    riderChatModal.style.display = "flex";
+    riderChatModal.classList.remove("hidden");
+    riderChatUnread = 0;
+    renderRiderChatUnreadBadge();
+    if (riderChatBox) {
+      setTimeout(() => {
+        riderChatBox.scrollTop = riderChatBox.scrollHeight;
+      }, 30);
+    }
+  };
+
+  window.closeRiderChatModal = function() {
+    if (!riderChatModal) return;
+    riderChatModal.classList.add("hidden");
+    riderChatModal.style.display = "none";
+  };
+
+  if (riderChatFab) {
+    riderChatFab.addEventListener("click", () => {
+      if (isRiderChatOpen()) {
+        window.closeRiderChatModal();
+      } else {
+        window.openRiderChatModal();
+      }
+    });
+  }
+  if (closeRiderChatBtn) {
+    closeRiderChatBtn.addEventListener("click", () => window.closeRiderChatModal());
+  }
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && isRiderChatOpen()) {
+      window.closeRiderChatModal();
+    }
+  });
 
   function playRiderBeep() {
     try {
@@ -2204,16 +2267,20 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.messages && data.messages.length > 0) {
-        let hasIncomingFromCustomer = false;
+        let incomingCount = 0;
         for (const msg of data.messages) {
           if (msg.id > riderLastMessageId) {
             riderLastMessageId = msg.id;
             const isSelf = (msg.sender_role === "rider");
             appendRiderChatMessage(msg, isSelf);
-            if (!isSelf) hasIncomingFromCustomer = true;
+            if (!isSelf) incomingCount += 1;
           }
         }
-        if (hasIncomingFromCustomer) {
+        if (incomingCount > 0) {
+          if (!isRiderChatOpen()) {
+            riderChatUnread += incomingCount;
+            renderRiderChatUnreadBadge();
+          }
           playRiderBeep();
           const lastIncoming = data.messages[data.messages.length - 1];
           if (lastIncoming && window.ccrcNotify) {
@@ -2276,11 +2343,18 @@
         riderChatPollTimer = null;
       }
       currentActiveJobId = null;
+      riderChatUnread = 0;
+      renderRiderChatUnreadBadge();
+      window.closeRiderChatModal();
+      if (riderChatFab) riderChatFab.classList.add("hidden");
       return;
     }
+    if (riderChatFab) riderChatFab.classList.remove("hidden");
     if (currentActiveJobId !== job.id) {
       currentActiveJobId = job.id;
       riderLastMessageId = 0;
+      riderChatUnread = 0;
+      renderRiderChatUnreadBadge();
       if (riderChatBox) riderChatBox.innerHTML = "";
       if (riderChatEmptyHint) {
         riderChatEmptyHint.style.display = "block";
