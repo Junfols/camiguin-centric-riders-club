@@ -10866,9 +10866,10 @@ body.admin-drawer-open {
 
 .rh-map-float-btn {
   background: rgba(255, 255, 255, 0.96);
+  color: #0f172a !important;
   border: 1px solid #cbd5e1;
   border-radius: 999px;
-  padding: 5px 9px;
+  padding: 5px 10px;
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
@@ -10929,22 +10930,86 @@ body.admin-drawer-open {
   font-variant-numeric: tabular-nums;
 }
 
+/* Floating Active Trip Step Action Dock (Picked Up / Delivered) */
 .rh-step-actions {
-  margin-top: 14px;
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 880;
+  margin: 0;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
 }
 
 .rh-primary-step-btn,
 .rh-complete-step-btn {
   min-height: 52px;
-  border-radius: 14px;
+  border-radius: 13px;
   font-size: 0.98rem;
   font-weight: 800;
   letter-spacing: -0.01em;
+  color: #ffffff !important;
+  border: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.rh-primary-step-btn:active,
+.rh-complete-step-btn:active {
+  transform: scale(0.985);
+}
+
+.rh-primary-step-btn {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.34);
 }
 
 .rh-complete-step-btn {
-  background: #15803d !important;
-  border-color: #15803d !important;
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+  box-shadow: 0 6px 18px rgba(21, 128, 61, 0.36);
+}
+
+body.rh-has-active-trip {
+  padding-bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+}
+
+body.rh-has-active-trip #requests-fab {
+  bottom: calc(142px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+body.rh-has-active-trip #rider-chat-fab.ccrc-chat-fab--above-requests {
+  bottom: calc(206px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+@media (min-width: 769px) {
+  .rh-step-actions {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: 20px;
+    width: min(500px, calc(100vw - 160px));
+  }
+
+  body.rh-has-active-trip {
+    padding-bottom: 96px;
+  }
+
+  body.rh-has-active-trip #requests-fab {
+    bottom: 24px !important;
+  }
+
+  body.rh-has-active-trip #rider-chat-fab.ccrc-chat-fab--above-requests {
+    bottom: 90px !important;
+  }
 }
 
 /* Requests Drawer Polish */
@@ -11281,10 +11346,15 @@ body.admin-drawer-open {
   }
 }
 
+.map-float-btn {
+  color: #0f172a !important;
+}
+
 @media print {
   .ccrc-chat-fab,
   .ccrc-chat-modal-backdrop,
-  .ccrc-img-lightbox {
+  .ccrc-img-lightbox,
+  .rh-step-actions {
     display: none !important;
   }
 

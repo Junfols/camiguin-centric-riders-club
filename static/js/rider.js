@@ -368,6 +368,7 @@
       } catch (_) {}
       document.documentElement.classList.remove("is-rider-session");
       document.body.classList.remove("rider-logged-in");
+      document.body.classList.remove("rh-has-active-trip");
       if (gpsWatchId) navigator.geolocation.clearWatch(gpsWatchId);
       if (pollInterval) clearInterval(pollInterval);
       releaseRiderWakeLock();
@@ -1077,6 +1078,7 @@
 
     if (!job) {
       if (activeJobBox) activeJobBox.classList.add("hidden");
+      document.body.classList.remove("rh-has-active-trip");
       resetRiderChat(null);
       renderJobOnRiderMap(null);
       return;
@@ -1084,6 +1086,7 @@
     resetRiderChat(job);
 
     if (activeJobBox) activeJobBox.classList.remove("hidden");
+    document.body.classList.add("rh-has-active-trip");
     if (activeJobCode) activeJobCode.textContent = job.booking_code;
     const activeSvcRaw = String(job.service_type || "").toLowerCase();
     const isTourActive = ["tour_guide", "tour"].includes(activeSvcRaw);

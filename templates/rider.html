@@ -723,12 +723,16 @@
         if (pill && window.MutationObserver) {
           new MutationObserver(syncCount).observe(pill, { childList: true, characterData: true, subtree: true });
         }
-        // When a trip is accepted the active-trip card appears: close the list so the rider sees it
-        if (activeBox && window.MutationObserver) {
-          new MutationObserver(function () {
-            if (!activeBox.classList.contains("hidden")) closeDrawer();
-          }).observe(activeBox, { attributes: true, attributeFilter: ["class"] });
+        // When a trip is accepted the active-trip card appears: close the list and activate floating step dock
+        function syncActiveTripBody() {
+          var isActive = Boolean(activeBox && !activeBox.classList.contains("hidden"));
+          document.body.classList.toggle("rh-has-active-trip", isActive);
+          if (isActive) closeDrawer();
         }
+        if (activeBox && window.MutationObserver) {
+          new MutationObserver(syncActiveTripBody).observe(activeBox, { attributes: true, attributeFilter: ["class"] });
+        }
+        syncActiveTripBody();
         syncCount();
       })();
     </script>
@@ -959,7 +963,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/rider.js?v=57&amp;b={{ app_version }}"></script>
+<script src="/static/js/rider.js?v=58&amp;b={{ app_version }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     function updateIdButton() {
