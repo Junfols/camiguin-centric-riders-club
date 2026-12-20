@@ -2539,6 +2539,141 @@
       });
     })();
   </script>
+
+  <!-- Shared Full-Screen Chat Photo Lightbox & Inline Image Renderer -->
+  <div id="ccrc-img-lightbox" class="ccrc-img-lightbox hidden" role="dialog" aria-modal="true" aria-label="Full-size photo preview"
+       onclick="if(event.target===this && window.ccrcCloseImageLightbox){window.ccrcCloseImageLightbox();}">
+    <div class="ccrc-img-lightbox-card">
+      <div class="ccrc-img-lightbox-top">
+        <span id="ccrc-img-lightbox-caption" class="ccrc-img-lightbox-caption">Photo</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <a id="ccrc-img-lightbox-dl" href="#" download class="ccrc-img-lightbox-dl">⬇️ Save</a>
+          <button type="button" id="ccrc-img-lightbox-close" class="ccrc-img-lightbox-close" onclick="window.ccrcCloseImageLightbox && window.ccrcCloseImageLightbox()" aria-label="Close photo">&times;</button>
+        </div>
+      </div>
+      <div class="ccrc-img-lightbox-body">
+        <img id="ccrc-img-lightbox-img" src="" alt="Full-size photo">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const MEDIA_IMG_RE = /\/media\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif)/gi;
+
+      function _escHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      window.ccrcOpenImageLightbox = function(src, caption) {
+        if (!src || !/^\/media\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif)$/i.test(String(src))) return;
+        const box = document.getElementById("ccrc-img-lightbox");
+        const img = document.getElementById("ccrc-img-lightbox-img");
+        const cap = document.getElementById("ccrc-img-lightbox-caption");
+        const dl = document.getElementById("ccrc-img-lightbox-dl");
+        if (!box || !img) return;
+        img.src = src;
+        img.alt = caption || "Photo";
+        if (cap) cap.textContent = caption || "Photo";
+        if (dl) {
+          dl.href = src;
+          dl.setAttribute("download", src.split("/").pop() || "ccrc_photo.jpg");
+        }
+        box.style.display = "flex";
+        box.classList.remove("hidden");
+      };
+
+      window.ccrcCloseImageLightbox = function() {
+        const box = document.getElementById("ccrc-img-lightbox");
+        if (!box) return;
+        box.classList.add("hidden");
+        box.style.display = "none";
+      };
+
+      document.addEventListener("keydown", function(ev) {
+        if (ev.key === "Escape") {
+          window.ccrcCloseImageLightbox();
+        }
+      });
+
+      window.ccrcRenderChatMessageHtml = function(rawText) {
+        const text = String(rawText || "");
+        const matches = text.match(MEDIA_IMG_RE);
+        if (!matches || matches.length === 0) {
+          return _escHtml(text).replace(/\n/g, "<br>");
+        }
+        const uniqueUrls = Array.from(new Set(matches));
+        let caption = text.replace(MEDIA_IMG_RE, "").replace(/\s*:\s*$/g, "").trim();
+        if (/^📸\s*Photo$/i.test(caption)) {
+          caption = "";
+        }
+        const safeCap = _escHtml(caption);
+        const capAttr = _escHtml(caption || "Photo");
+        let html = "";
+        if (caption) {
+          html += `<div class="chat-img-caption">${safeCap.replace(/\n/g, "<br>")}</div>`;
+        }
+        uniqueUrls.forEach((url) => {
+          const safeUrl = _escHtml(url);
+          html += `
+            <button type="button" class="chat-img-btn" data-img-src="${safeUrl}" data-img-cap="${capAttr}" onclick="window.ccrcOpenImageLightbox && window.ccrcOpenImageLightbox(this.getAttribute('data-img-src'), this.getAttribute('data-img-cap'))" aria-label="View full-size photo">
+              <img src="${safeUrl}" alt="${capAttr}" class="chat-inline-img" loading="lazy" onload="var box=this.closest('.chat-messages');if(box){box.scrollTop=box.scrollHeight;}">
+              <span class="chat-img-zoom-hint">🔍 Tap to enlarge</span>
+            </button>
+          `;
+        });
+        return html;
+      };
+
+      window.ccrcFormatChatNotificationBody = function(rawText) {
+        const text = String(rawText || "");
+        if (!MEDIA_IMG_RE.test(text)) return text;
+        MEDIA_IMG_RE.lastIndex = 0;
+        const cleaned = text.replace(MEDIA_IMG_RE, "").replace(/\s*:\s*$/g, "").trim();
+        return cleaned || "📸 Sent a photo";
+      };
+
+      window.ccrcResizeImageFile = function(file, maxW, maxH, quality) {
+        const maxWidth = maxW || 1200;
+        const maxHeight = maxH || 1200;
+        const q = typeof quality === "number" ? quality : 0.82;
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = reject;
+            img.onload = () => {
+              let w = img.width;
+              let h = img.height;
+              if (w > maxWidth || h > maxHeight) {
+                if (w > h) {
+                  h = Math.round((h * maxWidth) / w);
+                  w = maxWidth;
+                } else {
+                  w = Math.round((w * maxHeight) / h);
+                  h = maxHeight;
+                }
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL("image/jpeg", q));
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      };
+    })();
+  </script>
 </body>
 
 </html>

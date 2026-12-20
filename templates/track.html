@@ -476,6 +476,8 @@
         </div>
 
         <form class="chat-input-bar" id="chat-form">
+          <button type="button" id="customer-chat-photo-btn" class="chat-photo-btn" title="Send a photo" aria-label="Send a photo">📷</button>
+          <input type="file" id="customer-chat-photo-input" accept="image/*" style="display:none;">
           <input type="text" id="chat-input-field" placeholder="Type a message to rider..." maxlength="300" autocomplete="off" required>
           <button type="submit" id="chat-send-btn" class="btn btn-primary chat-send-btn" title="Send message">
             <span>Send</span> ✈️
@@ -494,6 +496,6 @@
 <script>
   window.INITIAL_BOOKING = {{ booking | tojson }};
 </script>
-<script src="/static/js/track.js?v=49&amp;b={{ app_version }}"></script>
+<script src="/static/js/track.js?v=50&amp;b={{ app_version }}"></script>
 {% endif %}
 {% endblock %}

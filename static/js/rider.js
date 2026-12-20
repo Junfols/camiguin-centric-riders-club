@@ -1277,6 +1277,7 @@
 
         activeJob.receipt_url = data.receipt_url;
         renderRiderReceiptSection(activeJob);
+        pollRiderChat();
         if ("vibrate" in navigator) {
           try { navigator.vibrate([150, 80, 150]); } catch (_) {}
         }
@@ -2241,17 +2242,21 @@
   function appendRiderChatMessage(msg, isSelf) {
     if (riderChatEmptyHint) riderChatEmptyHint.style.display = "none";
 
+    const isSystem = (msg.sender_role === "system");
     const wrap = document.createElement("div");
-    wrap.className = `chat-bubble-wrap ${isSelf ? "self" : "other"}`;
+    wrap.className = `chat-bubble-wrap ${isSystem ? "system" : (isSelf ? "self" : "other")}`;
 
-    const sender = isSelf ? "You (Rider)" : (msg.sender_name || "Customer");
-    const roleIcon = isSelf ? "🛵" : "👤";
+    const sender = isSelf ? "You (Rider)" : (msg.sender_name || (isSystem ? "CCRC" : "Customer"));
+    const roleIcon = isSystem ? "🔔" : (isSelf ? "🛵" : "👤");
     const timeStr = msg.created_at ? msg.created_at.slice(11, 16) : "";
+    const bodyHtml = typeof window.ccrcRenderChatMessageHtml === "function"
+      ? window.ccrcRenderChatMessageHtml(msg.message)
+      : escapeHtml(msg.message);
 
     wrap.innerHTML = `
       <span class="chat-sender-label">${roleIcon} ${escapeHtml(sender)}</span>
       <div class="chat-bubble">
-        ${escapeHtml(msg.message)}
+        ${bodyHtml}
         <span class="chat-time">${timeStr}</span>
       </div>
     `;
@@ -2284,9 +2289,12 @@
           playRiderBeep();
           const lastIncoming = data.messages[data.messages.length - 1];
           if (lastIncoming && window.ccrcNotify) {
+            const notifBody = typeof window.ccrcFormatChatNotificationBody === "function"
+              ? window.ccrcFormatChatNotificationBody(lastIncoming.message || "New chat message")
+              : (lastIncoming.message || "New chat message");
             window.ccrcNotify(
               `💬 Message from ${lastIncoming.sender_name || "Customer"}`,
-              lastIncoming.message || "New chat message",
+              notifBody,
               { tag: `ccrc-rider-chat-${activeJob.id}`, url: "/rider" }
             );
           }
@@ -2320,6 +2328,46 @@
         }
       }
     } catch (_) {}
+  }
+
+  const riderChatPhotoBtn = document.getElementById("rider-chat-photo-btn");
+  const riderChatPhotoInput = document.getElementById("rider-chat-photo-input");
+  if (riderChatPhotoBtn && riderChatPhotoInput) {
+    riderChatPhotoBtn.addEventListener("click", () => {
+      if (!activeJob) return;
+      riderChatPhotoInput.click();
+    });
+    riderChatPhotoInput.addEventListener("change", async () => {
+      if (!activeJob) return;
+      const file = riderChatPhotoInput.files && riderChatPhotoInput.files[0];
+      if (!file) return;
+      riderChatPhotoBtn.disabled = true;
+      riderChatPhotoBtn.textContent = "⏳";
+      try {
+        const dataUrl = typeof window.ccrcResizeImageFile === "function"
+          ? await window.ccrcResizeImageFile(file, 1200, 1200, 0.82)
+          : await resizeImageToDataUrl(file, 1200, 1200, 0.82);
+        const caption = riderChatInput ? riderChatInput.value.trim() : "";
+        if (riderChatInput && caption) riderChatInput.value = "";
+        const res = await fetch(`/api/chat/${activeJob.id}/photo`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: dataUrl, caption }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Failed to send photo.");
+        if (data && data.message && data.message.id > riderLastMessageId) {
+          riderLastMessageId = data.message.id;
+          appendRiderChatMessage(data.message, true);
+        }
+      } catch (err) {
+        alert(err.message || "Could not send photo. Please try again.");
+      } finally {
+        riderChatPhotoBtn.disabled = false;
+        riderChatPhotoBtn.textContent = "📷";
+        riderChatPhotoInput.value = "";
+      }
+    });
   }
 
   if (riderChatForm) {

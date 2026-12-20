@@ -836,6 +836,8 @@
       </div>
 
       <form class="chat-input-bar" id="rider-chat-form">
+        <button type="button" id="rider-chat-photo-btn" class="chat-photo-btn" title="Send a photo" aria-label="Send a photo">📷</button>
+        <input type="file" id="rider-chat-photo-input" accept="image/*" style="display:none;">
         <input type="text" id="rider-chat-input-field" placeholder="Reply to customer..." maxlength="300" autocomplete="off" required>
         <button type="submit" id="rider-chat-send-btn" class="btn btn-primary chat-send-btn">
           <span>Send</span> ✈️
@@ -847,7 +849,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/rider.js?v=53&amp;b={{ app_version }}"></script>
+<script src="/static/js/rider.js?v=54&amp;b={{ app_version }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     function updateIdButton() {

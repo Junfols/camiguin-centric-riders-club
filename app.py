@@ -1965,6 +1965,59 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "messages": messages,
         })
 
+    @app.post("/api/chat/<code_or_id>/photo")
+    def post_chat_photo(code_or_id: str):
+        conn = get_db()
+        booking = None
+        if code_or_id.isdigit():
+            booking = get_booking_by_id(conn, int(code_or_id))
+        if not booking:
+            booking = get_booking_by_code(conn, code_or_id)
+        if not booking:
+            return jsonify({"error": "Booking not found."}), 404
+
+        if not _is_booking_participant(booking):
+            return jsonify({"error": "Not allowed."}), 403
+        limited = _throttle("upload", _client_ip(), 30, 600)
+        if limited:
+            return limited
+
+        data = request.get_json(silent=True) or {}
+        img_b64 = (data.get("image") or data.get("photo") or "").strip()
+        caption = (data.get("caption") or "").strip()[:200]
+        if not img_b64 or "," not in img_b64:
+            return jsonify({"error": "Invalid or missing image data."}), 400
+
+        try:
+            raw_bytes, mimetype, ext = _decode_image(img_b64, 8 * 1024 * 1024)
+            ts = int(datetime.now().timestamp())
+            safe_ext = ext if ext in ("jpg", "png", "webp", "gif") else "jpg"
+            fname = f"chat_{booking['id']}_{ts}_{secrets.token_hex(3)}.{safe_ext}"
+            photo_url = save_uploaded_media(conn, fname, raw_bytes, mimetype)
+
+            _rid = _rider_id_from_session()
+            sender_role = "rider" if (_rid and booking.get("rider_id") == _rid) else "customer"
+            if sender_role == "rider":
+                sender_name = booking.get("rider_name") or "Club Rider"
+            elif _admin_ok() and not _is_booking_customer(booking):
+                sender_name = "CCRC Admin"
+            else:
+                sender_name = booking.get("customer_name") or "Passenger"
+
+            msg_text = f"📸 {caption}\n{photo_url}" if caption else f"📸 Photo: {photo_url}"
+            new_msg = add_booking_message(conn, booking["id"], sender_role, sender_name, msg_text)
+            conn.commit()
+
+            return jsonify({
+                "success": True,
+                "photo_url": photo_url,
+                "message": new_msg,
+            })
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+        except Exception as e:
+            return jsonify({"error": f"Failed to send photo: {str(e)}"}), 500
+
     # -------------------------------------------------------------------------
     # In-App Free Voice Call (WebRTC Signaling Endpoints)
     # -------------------------------------------------------------------------
@@ -2752,7 +2805,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             conn.execute("UPDATE bookings SET receipt_url = ? WHERE id = ?", (receipt_url, booking_id))
             booking_row = get_booking_by_id(conn, booking_id)
             sender_role = "rider" if (_rider_id_from_session() and booking_row and booking_row.get("rider_id") == _rider_id_from_session()) else "customer"
-            sender_name = "Club Rider" if sender_role == "rider" else (booking_row.get("customer_name") if booking_row else "Passenger")
+            sender_name = (booking_row.get("rider_name") or "Club Rider") if sender_role == "rider" else (booking_row.get("customer_name") if booking_row else "Passenger")
             add_booking_message(
                 conn,
                 booking_id,

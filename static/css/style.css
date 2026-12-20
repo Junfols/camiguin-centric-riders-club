@@ -9088,6 +9088,174 @@ body.admin-drawer-open {
   flex-shrink: 0;
 }
 
+/* Inline Chat Photos, Camera Upload Button & Full-Screen Photo Lightbox */
+.chat-img-caption {
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.chat-img-btn {
+  display: block;
+  padding: 0;
+  margin: 2px 0 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  max-width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.chat-inline-img {
+  display: block;
+  width: 100%;
+  max-width: 230px;
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  background: #e2e8f0;
+}
+
+.chat-bubble-wrap.self .chat-inline-img {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.chat-img-zoom-hint {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-top: 4px;
+}
+
+.chat-photo-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 1.12rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.chat-photo-btn:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.chat-photo-btn:active {
+  transform: scale(0.94);
+}
+
+.chat-photo-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.ccrc-img-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.88);
+  z-index: 10095;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  backdrop-filter: blur(4px);
+}
+
+.ccrc-img-lightbox:not(.hidden) {
+  display: flex !important;
+}
+
+.ccrc-img-lightbox-card {
+  width: 100%;
+  max-width: 640px;
+  max-height: 92dvh;
+  background: #0f172a;
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ccrc-img-lightbox-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ccrc-img-lightbox-caption {
+  color: #f8fafc;
+  font-size: 0.88rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ccrc-img-lightbox-dl {
+  background: #2563eb;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ccrc-img-lightbox-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ccrc-img-lightbox-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow: auto;
+}
+
+.ccrc-img-lightbox-body img {
+  max-width: 100%;
+  max-height: 78dvh;
+  border-radius: 10px;
+  object-fit: contain;
+  display: block;
+}
+
 @media (min-width: 640px) {
   .ccrc-chat-modal-backdrop {
     align-items: center;
@@ -9102,7 +9270,8 @@ body.admin-drawer-open {
 
 @media print {
   .ccrc-chat-fab,
-  .ccrc-chat-modal-backdrop {
+  .ccrc-chat-modal-backdrop,
+  .ccrc-img-lightbox {
     display: none !important;
   }
 

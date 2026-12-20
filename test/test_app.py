@@ -3132,6 +3132,83 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         for token in (".ccrc-chat-fab", ".ccrc-chat-fab--above-requests", ".ccrc-chat-fab-badge", ".ccrc-chat-modal-card"):
             self.assertIn(token, css)
 
+    def test_chat_photo_upload_and_inline_image_rendering(self):
+        import base64
+        r_id = self._create_active_rider(name="Rider Photo", phone="09170000091")
+        bk = self.client.post("/api/bookings", json={
+            "customer_name": "Photo Pax",
+            "customer_phone": "09175559933",
+            "pickup_address": "Jollibee Camiguin, Mambajao",
+            "dropoff_address": "Paras Beach Resort, Yumbing",
+            "service_type": "pabili",
+            "item_notes": "1 Chickenjoy bucket",
+        }).get_json()["booking"]
+        code = bk["booking_code"]
+
+        # Valid 1x1 PNG data URL
+        tiny_png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        )
+        png_data_url = "data:image/png;base64," + base64.b64encode(tiny_png).decode("ascii")
+
+        # Stranger blocked (403)
+        stranger = self.app.test_client()
+        self.assertEqual(
+            stranger.post(f"/api/chat/{bk['id']}/photo", json={"image": png_data_url}).status_code,
+            403,
+        )
+
+        # Rider accepts and sends a non-image -> rejected (400)
+        self._as_rider(r_id)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept").status_code, 200)
+        bad_payload = "data:image/png;base64," + base64.b64encode(b"not-a-real-image").decode("ascii")
+        self.assertEqual(
+            self.client.post(f"/api/chat/{bk['id']}/photo", json={"image": bad_payload}).status_code,
+            400,
+        )
+
+        # Rider sends valid photo with caption -> saved to /media/ and posted into chat
+        res = self.client.post(
+            f"/api/chat/{bk['id']}/photo",
+            json={"image": png_data_url, "caption": "Order ready for delivery"},
+        )
+        self.assertEqual(res.status_code, 200)
+        body = res.get_json()
+        self.assertTrue(body["success"])
+        self.assertTrue(body["photo_url"].startswith("/media/chat_"))
+        self.assertIn(body["photo_url"], body["message"]["message"])
+        self.assertEqual(body["message"]["sender_name"], "Rider Photo")
+
+        # Media file serves cleanly as image
+        img_resp = self.client.get(body["photo_url"])
+        self.assertEqual(img_resp.status_code, 200)
+        self.assertTrue((img_resp.mimetype or "").startswith("image/"))
+
+        # Templates & JS wire inline renderer, lightbox, and camera upload controls
+        self._as_no_rider()
+        track_html = self.client.get(f"/track/{code}").get_data(as_text=True)
+        for token in (
+            'id="ccrc-img-lightbox"',
+            "window.ccrcRenderChatMessageHtml = function",
+            "window.ccrcOpenImageLightbox = function",
+            'id="customer-chat-photo-btn"',
+            'id="customer-chat-photo-input"',
+        ):
+            self.assertIn(token, track_html)
+
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        for token in ('id="rider-chat-photo-btn"', 'id="rider-chat-photo-input"'):
+            self.assertIn(token, rider_html)
+
+        with self.client.get("/static/js/track.js") as t:
+            self.assertIn("ccrcRenderChatMessageHtml", t.get_data(as_text=True))
+        with self.client.get("/static/js/rider.js") as r:
+            self.assertIn("ccrcRenderChatMessageHtml", r.get_data(as_text=True))
+        with self.client.get("/static/css/style.css") as c:
+            css = c.get_data(as_text=True)
+            self.assertIn(".chat-inline-img", css)
+            self.assertIn(".ccrc-img-lightbox", css)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -873,17 +873,21 @@
   function appendChatMessage(msg, isSelf) {
     if (chatEmptyHint) chatEmptyHint.style.display = "none";
 
+    const isSystem = (msg.sender_role === "system");
     const wrap = document.createElement("div");
-    wrap.className = `chat-bubble-wrap ${isSelf ? "self" : "other"}`;
+    wrap.className = `chat-bubble-wrap ${isSystem ? "system" : (isSelf ? "self" : "other")}`;
 
-    const sender = isSelf ? "You" : (msg.sender_name || "Club Rider");
-    const roleIcon = isSelf ? "👤" : "🛵";
+    const sender = isSelf ? "You" : (msg.sender_name || (isSystem ? "CCRC" : "Club Rider"));
+    const roleIcon = isSystem ? "🔔" : (isSelf ? "👤" : "🛵");
     const timeStr = msg.created_at ? msg.created_at.slice(11, 16) : "";
+    const bodyHtml = typeof window.ccrcRenderChatMessageHtml === "function"
+      ? window.ccrcRenderChatMessageHtml(msg.message)
+      : escapeHtml(msg.message);
 
     wrap.innerHTML = `
       <span class="chat-sender-label">${roleIcon} ${escapeHtml(sender)}</span>
       <div class="chat-bubble">
-        ${escapeHtml(msg.message)}
+        ${bodyHtml}
         <span class="chat-time">${timeStr}</span>
       </div>
     `;
@@ -915,9 +919,12 @@
           playChatBeep();
           const lastIncoming = data.messages[data.messages.length - 1];
           if (lastIncoming && window.ccrcNotify) {
+            const notifBody = typeof window.ccrcFormatChatNotificationBody === "function"
+              ? window.ccrcFormatChatNotificationBody(lastIncoming.message || "New update on your booking")
+              : (lastIncoming.message || "New update on your booking");
             window.ccrcNotify(
               `💬 ${lastIncoming.sender_name || "CCRC Rider"}`,
-              lastIncoming.message || "New update on your booking",
+              notifBody,
               { tag: `ccrc-cust-chat-${booking.booking_code}`, url: `/track/${booking.booking_code}` }
             );
           }
@@ -951,6 +958,49 @@
         }
       }
     } catch (_) {}
+  }
+
+  const customerChatPhotoBtn = document.getElementById("customer-chat-photo-btn");
+  const customerChatPhotoInput = document.getElementById("customer-chat-photo-input");
+  if (customerChatPhotoBtn && customerChatPhotoInput) {
+    customerChatPhotoBtn.addEventListener("click", () => {
+      customerChatPhotoInput.click();
+    });
+    customerChatPhotoInput.addEventListener("change", async () => {
+      const file = customerChatPhotoInput.files && customerChatPhotoInput.files[0];
+      if (!file) return;
+      customerChatPhotoBtn.disabled = true;
+      customerChatPhotoBtn.textContent = "⏳";
+      try {
+        const dataUrl = typeof window.ccrcResizeImageFile === "function"
+          ? await window.ccrcResizeImageFile(file, 1200, 1200, 0.82)
+          : await new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onerror = reject;
+              r.onload = (ev) => resolve(ev.target.result);
+              r.readAsDataURL(file);
+            });
+        const caption = chatInputField ? chatInputField.value.trim() : "";
+        if (chatInputField && caption) chatInputField.value = "";
+        const res = await fetch(`/api/chat/${encodeURIComponent(getActiveBookingRef())}/photo`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: dataUrl, caption }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Failed to send photo.");
+        if (data && data.message && data.message.id > lastMessageId) {
+          lastMessageId = data.message.id;
+          appendChatMessage(data.message, true);
+        }
+      } catch (err) {
+        alert(err.message || "Could not send photo. Please try again.");
+      } finally {
+        customerChatPhotoBtn.disabled = false;
+        customerChatPhotoBtn.textContent = "📷";
+        customerChatPhotoInput.value = "";
+      }
+    });
   }
 
   if (chatForm) {
