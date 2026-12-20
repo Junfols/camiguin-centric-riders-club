@@ -255,6 +255,12 @@
           </p>
         </div>
 
+        <!-- 1-Tap Book Again Confirmation Banner -->
+        <div id="rebook-loaded-banner" class="rebook-loaded-banner hidden" role="status">
+          <span id="rebook-loaded-text">🔁 Previous trip route loaded — tap <strong>Broadcast Request</strong> when ready!</span>
+          <button type="button" id="rebook-loaded-dismiss" class="rebook-loaded-close" aria-label="Dismiss">&times;</button>
+        </div>
+
         <!-- Modern Unified Route Box (Grab / Uber Style Connected Pin) -->
         <div class="route-box-card" style="display:flex;align-items:stretch;gap:12px;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:18px;padding:14px;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
           <div class="route-connector-col" style="display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:14px 0;width:20px;flex-shrink:0;">
@@ -299,6 +305,50 @@
               <div id="dropoff-suggestions" class="places-dropdown hidden"></div>
               <input type="hidden" id="dropoff-lat" name="dropoff_lat">
               <input type="hidden" id="dropoff-lng" name="dropoff_lng">
+            </div>
+          </div>
+        </div>
+
+        <!-- Saved Favorite Places (Home, Work, Port — 1-Tap Autofill) -->
+        <div id="saved-places-bar" class="saved-places-bar">
+          <div class="saved-places-head">
+            <span class="saved-places-title">⭐ Saved Places</span>
+            <div class="saved-places-controls">
+              <button type="button" id="saved-place-target-toggle" class="saved-target-pill is-pickup" data-fill-target="pickup" title="Choose whether tapping a saved place fills Pickup or Drop-off">
+                Fill: 🟢 Pickup
+              </button>
+              <button type="button" id="open-save-place-btn" class="saved-add-btn">
+                + Save Place
+              </button>
+            </div>
+          </div>
+
+          <div id="saved-places-chips" class="saved-places-chips"></div>
+
+          <!-- Inline Compact Save Place Drawer -->
+          <div id="saved-place-editor" class="saved-place-editor hidden">
+            <div class="saved-preset-row">
+              <button type="button" class="saved-preset-btn active" data-preset-icon="🏠" data-preset-label="Home">🏠 Home</button>
+              <button type="button" class="saved-preset-btn" data-preset-icon="🏢" data-preset-label="Work">🏢 Work</button>
+              <button type="button" class="saved-preset-btn" data-preset-icon="⚓" data-preset-label="Port">⚓ Port</button>
+              <button type="button" class="saved-preset-btn" data-preset-icon="🏫" data-preset-label="School">🏫 School</button>
+              <button type="button" class="saved-preset-btn" data-preset-icon="⭐" data-preset-label="Favorite">⭐ Favorite</button>
+            </div>
+            <div class="saved-editor-grid">
+              <input type="text" id="saved-place-label" maxlength="40" placeholder="Label (e.g. Home)" class="saved-editor-input">
+              <div class="saved-source-btns">
+                <button type="button" id="saved-use-pickup-btn" class="saved-src-btn">Use Pickup</button>
+                <button type="button" id="saved-use-dropoff-btn" class="saved-src-btn">Use Drop-off</button>
+              </div>
+            </div>
+            <input type="text" id="saved-place-address" maxlength="220" placeholder="Enter address or tap 'Use Pickup' / 'Use Drop-off' above" class="saved-editor-input" style="margin-top:6px;">
+            <input type="hidden" id="saved-place-icon" value="🏠">
+            <input type="hidden" id="saved-place-lat" value="">
+            <input type="hidden" id="saved-place-lng" value="">
+            <div id="saved-place-feedback" class="hidden" style="font-size:0.75rem;color:#dc2626;margin-top:4px;font-weight:600;"></div>
+            <div class="saved-editor-actions">
+              <button type="button" id="saved-place-save-btn" class="btn btn-sm btn-primary saved-confirm-btn">Save Place ✓</button>
+              <button type="button" id="saved-place-cancel-btn" class="btn btn-sm btn-outline saved-cancel-btn">Cancel</button>
             </div>
           </div>
         </div>
@@ -1083,5 +1133,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=48&amp;b={{ app_version }}"></script>
+<script src="/static/js/app.js?v=49&amp;b={{ app_version }}"></script>
 {% endblock %}

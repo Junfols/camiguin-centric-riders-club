@@ -6402,8 +6402,422 @@
     } catch (_) {}
   }
 
-  window.addEventListener("ccrc:customer-auth-changed", updateCustomerAuthUI);
+  // ---------------------------------------------------------------------------
+  // Saved Favorite Places (Home, Work, Port) & 1-Tap Book Again Prefill
+  // ---------------------------------------------------------------------------
+  const SAVED_PLACES_STORAGE_KEY = "ccrc_saved_places_v1";
+  const savedPlacesChipsEl = document.getElementById("saved-places-chips");
+  const savedTargetToggleBtn = document.getElementById("saved-place-target-toggle");
+  const openSavePlaceBtn = document.getElementById("open-save-place-btn");
+  const savedPlaceEditor = document.getElementById("saved-place-editor");
+  const savedPlaceLabelInput = document.getElementById("saved-place-label");
+  const savedPlaceAddrInput = document.getElementById("saved-place-address");
+  const savedPlaceIconInput = document.getElementById("saved-place-icon");
+  const savedPlaceLatInput = document.getElementById("saved-place-lat");
+  const savedPlaceLngInput = document.getElementById("saved-place-lng");
+  const savedPlaceFeedback = document.getElementById("saved-place-feedback");
+  const savedPlaceSaveBtn = document.getElementById("saved-place-save-btn");
+  const savedPlaceCancelBtn = document.getElementById("saved-place-cancel-btn");
+  const savedUsePickupBtn = document.getElementById("saved-use-pickup-btn");
+  const savedUseDropoffBtn = document.getElementById("saved-use-dropoff-btn");
 
-  // Initialize customer session check on load
+  let savedPlacesList = [];
+  let savedPlacesAuthenticated = false;
+  let savedPlaceFillTarget = "pickup"; // 'pickup' | 'dropoff'
+
+  function readLocalSavedPlaces() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAVED_PLACES_STORAGE_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeLocalSavedPlaces(list) {
+    try {
+      localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify((list || []).slice(0, 12)));
+    } catch (_) {}
+  }
+
+  function setSavedPlaceFillTarget(mode) {
+    savedPlaceFillTarget = mode === "dropoff" ? "dropoff" : "pickup";
+    if (!savedTargetToggleBtn) return;
+    savedTargetToggleBtn.setAttribute("data-fill-target", savedPlaceFillTarget);
+    savedTargetToggleBtn.classList.toggle("is-pickup", savedPlaceFillTarget === "pickup");
+    savedTargetToggleBtn.classList.toggle("is-dropoff", savedPlaceFillTarget === "dropoff");
+    savedTargetToggleBtn.textContent = savedPlaceFillTarget === "pickup"
+      ? "Fill: 🟢 Pickup"
+      : "Fill: 🏁 Drop-off";
+  }
+
+  if (savedTargetToggleBtn) {
+    savedTargetToggleBtn.addEventListener("click", () => {
+      setSavedPlaceFillTarget(savedPlaceFillTarget === "pickup" ? "dropoff" : "pickup");
+    });
+  }
+
+  function openSavedPlaceEditor(presetIcon, presetLabel) {
+    if (!savedPlaceEditor) return;
+    savedPlaceEditor.classList.remove("hidden");
+    if (savedPlaceFeedback) {
+      savedPlaceFeedback.textContent = "";
+      savedPlaceFeedback.classList.add("hidden");
+    }
+    const iconVal = presetIcon || "🏠";
+    const labelVal = presetLabel || "";
+    if (savedPlaceIconInput) savedPlaceIconInput.value = iconVal;
+    if (savedPlaceLabelInput && labelVal) savedPlaceLabelInput.value = labelVal;
+    document.querySelectorAll(".saved-preset-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-preset-label") === labelVal);
+    });
+    // Auto-populate address from whichever route field already has text
+    if (savedPlaceAddrInput && !savedPlaceAddrInput.value.trim()) {
+      if (pickupInput && pickupInput.value.trim()) {
+        savedPlaceAddrInput.value = pickupInput.value.trim();
+        if (savedPlaceLatInput) savedPlaceLatInput.value = pickupLatInput?.value || "";
+        if (savedPlaceLngInput) savedPlaceLngInput.value = pickupLngInput?.value || "";
+      } else if (dropoffInput && dropoffInput.value.trim()) {
+        savedPlaceAddrInput.value = dropoffInput.value.trim();
+        if (savedPlaceLatInput) savedPlaceLatInput.value = dropoffLatInput?.value || "";
+        if (savedPlaceLngInput) savedPlaceLngInput.value = dropoffLngInput?.value || "";
+      }
+    }
+    if (savedPlaceLabelInput && !savedPlaceLabelInput.value.trim()) {
+      savedPlaceLabelInput.focus();
+    } else if (savedPlaceAddrInput) {
+      savedPlaceAddrInput.focus();
+    }
+  }
+
+  function closeSavedPlaceEditor() {
+    if (savedPlaceEditor) savedPlaceEditor.classList.add("hidden");
+    if (savedPlaceFeedback) {
+      savedPlaceFeedback.textContent = "";
+      savedPlaceFeedback.classList.add("hidden");
+    }
+  }
+
+  function renderSavedPlacesChips() {
+    if (!savedPlacesChipsEl) return;
+    if (!savedPlacesList.length) {
+      savedPlacesChipsEl.innerHTML = `
+        <button type="button" class="saved-place-starter" data-starter-icon="🏠" data-starter-label="Home">+ Save Home 🏠</button>
+        <button type="button" class="saved-place-starter" data-starter-icon="🏢" data-starter-label="Work">+ Save Work 🏢</button>
+        <button type="button" class="saved-place-starter" data-starter-icon="⚓" data-starter-label="Port">+ Save Port ⚓</button>
+      `;
+      return;
+    }
+    savedPlacesChipsEl.innerHTML = savedPlacesList
+      .map((pl, idx) => {
+        const key = pl.id !== undefined && pl.id !== null ? String(pl.id) : `local-${idx}`;
+        return `
+          <div class="saved-place-chip-wrap" data-place-key="${escapeHtml(key)}">
+            <button type="button" class="saved-place-chip" data-place-idx="${idx}" title="${escapeHtml(pl.address || '')}">
+              <span class="saved-place-chip-icon">${escapeHtml(pl.icon || "📍")}</span>
+              <span class="saved-place-chip-name">${escapeHtml(pl.label || "Favorite")}</span>
+            </button>
+            <button type="button" class="saved-place-del" data-place-idx="${idx}" aria-label="Remove ${escapeHtml(pl.label || 'saved place')}" title="Remove">&times;</button>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  async function loadSavedPlaces() {
+    const localList = readLocalSavedPlaces();
+    try {
+      const res = await fetch("/api/customer/saved-places", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        savedPlacesAuthenticated = Boolean(data && data.authenticated);
+        if (savedPlacesAuthenticated && Array.isArray(data.saved_places)) {
+          savedPlacesList = data.saved_places;
+          writeLocalSavedPlaces(savedPlacesList);
+          renderSavedPlacesChips();
+          return;
+        }
+      }
+    } catch (_) {}
+    savedPlacesAuthenticated = false;
+    savedPlacesList = localList;
+    renderSavedPlacesChips();
+  }
+
+  function applySavedPlaceToRoute(place) {
+    if (!place || !place.address) return;
+    const isDropoff = savedPlaceFillTarget === "dropoff" && !isTourGuideService();
+    const lat = place.lat !== null && place.lat !== undefined && place.lat !== "" ? parseFloat(place.lat) : null;
+    const lng = place.lng !== null && place.lng !== undefined && place.lng !== "" ? parseFloat(place.lng) : null;
+
+    if (!isDropoff) {
+      if (lat && lng && Number.isFinite(lat) && Number.isFinite(lng)) {
+        setPickupPoint(lat, lng, place.address);
+      } else if (pickupInput) {
+        pickupInput.value = place.address;
+        if (pickupLatInput) pickupLatInput.value = "";
+        if (pickupLngInput) pickupLngInput.value = "";
+        updateClearBtn(pickupInput, clearPickupBtn);
+      }
+      showMapToast(`🟢 Pickup set to ${place.icon || "📍"} ${place.label}`);
+      // Auto-advance target to Drop-off so 2 taps (Home -> Work) complete the route!
+      if (!isTourGuideService()) setSavedPlaceFillTarget("dropoff");
+    } else {
+      if (lat && lng && Number.isFinite(lat) && Number.isFinite(lng)) {
+        setDropoffPoint(lat, lng, place.address);
+      } else if (dropoffInput) {
+        dropoffInput.value = place.address;
+        if (dropoffLatInput) dropoffLatInput.value = "";
+        if (dropoffLngInput) dropoffLngInput.value = "";
+        updateClearBtn(dropoffInput, clearDropoffBtn);
+      }
+      showMapToast(`🏁 Drop-off set to ${place.icon || "📍"} ${place.label}`);
+    }
+    if (typeof fetchFareEstimate === "function") {
+      fetchFareEstimate();
+    }
+  }
+
+  if (savedPlacesChipsEl) {
+    savedPlacesChipsEl.addEventListener("click", async (e) => {
+      const starter = e.target.closest(".saved-place-starter");
+      if (starter) {
+        openSavedPlaceEditor(
+          starter.getAttribute("data-starter-icon") || "🏠",
+          starter.getAttribute("data-starter-label") || "Home"
+        );
+        return;
+      }
+
+      const delBtn = e.target.closest(".saved-place-del");
+      if (delBtn) {
+        const idx = parseInt(delBtn.getAttribute("data-place-idx") || "-1", 10);
+        const item = savedPlacesList[idx];
+        if (!item) return;
+        if (savedPlacesAuthenticated && item.id) {
+          try {
+            const res = await fetch(`/api/customer/saved-places/${encodeURIComponent(item.id)}`, {
+              method: "DELETE",
+            });
+            if (res.ok) {
+              const data = await res.json();
+              savedPlacesList = Array.isArray(data.saved_places) ? data.saved_places : savedPlacesList.filter((_, i) => i !== idx);
+              writeLocalSavedPlaces(savedPlacesList);
+              renderSavedPlacesChips();
+              return;
+            }
+          } catch (_) {}
+        }
+        savedPlacesList = savedPlacesList.filter((_, i) => i !== idx);
+        writeLocalSavedPlaces(savedPlacesList);
+        renderSavedPlacesChips();
+        return;
+      }
+
+      const chip = e.target.closest(".saved-place-chip");
+      if (chip) {
+        const idx = parseInt(chip.getAttribute("data-place-idx") || "-1", 10);
+        if (savedPlacesList[idx]) {
+          applySavedPlaceToRoute(savedPlacesList[idx]);
+        }
+      }
+    });
+  }
+
+  if (openSavePlaceBtn) {
+    openSavePlaceBtn.addEventListener("click", () => {
+      if (savedPlaceEditor && !savedPlaceEditor.classList.contains("hidden")) {
+        closeSavedPlaceEditor();
+      } else {
+        openSavedPlaceEditor("🏠", "Home");
+      }
+    });
+  }
+
+  if (savedPlaceCancelBtn) {
+    savedPlaceCancelBtn.addEventListener("click", closeSavedPlaceEditor);
+  }
+
+  document.querySelectorAll(".saved-preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".saved-preset-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (savedPlaceIconInput) savedPlaceIconInput.value = btn.getAttribute("data-preset-icon") || "📍";
+      if (savedPlaceLabelInput) savedPlaceLabelInput.value = btn.getAttribute("data-preset-label") || "";
+    });
+  });
+
+  if (savedUsePickupBtn) {
+    savedUsePickupBtn.addEventListener("click", () => {
+      if (savedPlaceAddrInput && pickupInput) savedPlaceAddrInput.value = pickupInput.value.trim();
+      if (savedPlaceLatInput && pickupLatInput) savedPlaceLatInput.value = pickupLatInput.value || "";
+      if (savedPlaceLngInput && pickupLngInput) savedPlaceLngInput.value = pickupLngInput.value || "";
+    });
+  }
+
+  if (savedUseDropoffBtn) {
+    savedUseDropoffBtn.addEventListener("click", () => {
+      if (savedPlaceAddrInput && dropoffInput) savedPlaceAddrInput.value = dropoffInput.value.trim();
+      if (savedPlaceLatInput && dropoffLatInput) savedPlaceLatInput.value = dropoffLatInput.value || "";
+      if (savedPlaceLngInput && dropoffLngInput) savedPlaceLngInput.value = dropoffLngInput.value || "";
+    });
+  }
+
+  if (savedPlaceSaveBtn) {
+    savedPlaceSaveBtn.addEventListener("click", async () => {
+      const label = (savedPlaceLabelInput?.value || "").trim();
+      const address = (savedPlaceAddrInput?.value || "").trim();
+      const icon = (savedPlaceIconInput?.value || "📍").trim() || "📍";
+      const latVal = savedPlaceLatInput?.value ? parseFloat(savedPlaceLatInput.value) : null;
+      const lngVal = savedPlaceLngInput?.value ? parseFloat(savedPlaceLngInput.value) : null;
+
+      if (!label || !address) {
+        if (savedPlaceFeedback) {
+          savedPlaceFeedback.textContent = "Please enter both a label (e.g. Home) and an address.";
+          savedPlaceFeedback.classList.remove("hidden");
+        }
+        return;
+      }
+
+      if (savedPlacesAuthenticated) {
+        savedPlaceSaveBtn.disabled = true;
+        try {
+          const res = await fetch("/api/customer/saved-places", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              label,
+              icon,
+              address,
+              lat: Number.isFinite(latVal) ? latVal : null,
+              lng: Number.isFinite(lngVal) ? lngVal : null,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && Array.isArray(data.saved_places)) {
+            savedPlacesList = data.saved_places;
+            writeLocalSavedPlaces(savedPlacesList);
+            renderSavedPlacesChips();
+            closeSavedPlaceEditor();
+            showMapToast(`⭐ Saved "${label}" to your places!`);
+            return;
+          }
+        } catch (_) {
+        } finally {
+          savedPlaceSaveBtn.disabled = false;
+        }
+      }
+
+      // Guest or offline fallback (saved immediately in browser localStorage)
+      const next = savedPlacesList.filter((p) => String(p.label || "").toLowerCase() !== label.toLowerCase());
+      next.unshift({
+        id: null,
+        label,
+        icon,
+        address,
+        lat: Number.isFinite(latVal) ? latVal : null,
+        lng: Number.isFinite(lngVal) ? lngVal : null,
+      });
+      savedPlacesList = next.slice(0, 12);
+      writeLocalSavedPlaces(savedPlacesList);
+      renderSavedPlacesChips();
+      closeSavedPlaceEditor();
+      showMapToast(`⭐ Saved "${label}"!`);
+    });
+  }
+
+  // 1-Tap Book Again hydration (from /history or direct ?pickup=&dropoff=&service= URLs)
+  function applyRebookPrefill() {
+    const params = new URLSearchParams(window.location.search || "");
+    let payload = null;
+    if (params.get("rebook") === "1") {
+      try {
+        const stored = sessionStorage.getItem("ccrc_rebook_payload");
+        if (stored) {
+          payload = JSON.parse(stored);
+          sessionStorage.removeItem("ccrc_rebook_payload");
+        }
+      } catch (_) {}
+    }
+    const qPickup = (params.get("pickup") || "").trim();
+    const qDropoff = (params.get("dropoff") || "").trim();
+    const qService = (params.get("service") || "").trim();
+    if (!payload && (qPickup || qDropoff || qService)) {
+      payload = {
+        service_type: qService || "pahatud",
+        pickup_address: qPickup,
+        dropoff_address: qDropoff,
+      };
+    }
+    if (!payload) return;
+
+    const rawSvc = String(payload.service_type || "pahatud").toLowerCase();
+    if (["pabili", "pasugo", "pabayad"].includes(rawSvc)) {
+      const errandTab = document.querySelector('.service-tab-btn[data-service="pabili"]');
+      if (errandTab) errandTab.click();
+      const subPill = document.querySelector(`.errand-subtype-pill[data-errand-service="${rawSvc}"]`);
+      if (subPill) subPill.click();
+    } else if (rawSvc === "tour" || rawSvc === "tour_guide") {
+      const tourTab = document.querySelector('.service-tab-btn[data-service="tour_guide"]');
+      if (tourTab) tourTab.click();
+    } else if (rawSvc === "surprise" || rawSvc === "surprise_delivery") {
+      const surpTab = document.querySelector('.service-tab-btn[data-service="surprise"]');
+      if (surpTab) surpTab.click();
+    } else {
+      const paxTab = document.querySelector('.service-tab-btn[data-service="pahatud"]');
+      if (paxTab) paxTab.click();
+    }
+
+    const pLat = payload.pickup_lat !== null && payload.pickup_lat !== undefined ? parseFloat(payload.pickup_lat) : null;
+    const pLng = payload.pickup_lng !== null && payload.pickup_lng !== undefined ? parseFloat(payload.pickup_lng) : null;
+    if (payload.pickup_address) {
+      if (pLat && pLng && Number.isFinite(pLat) && Number.isFinite(pLng)) {
+        setPickupPoint(pLat, pLng, payload.pickup_address);
+      } else if (pickupInput) {
+        pickupInput.value = payload.pickup_address;
+        updateClearBtn(pickupInput, clearPickupBtn);
+      }
+    }
+
+    const dLat = payload.dropoff_lat !== null && payload.dropoff_lat !== undefined ? parseFloat(payload.dropoff_lat) : null;
+    const dLng = payload.dropoff_lng !== null && payload.dropoff_lng !== undefined ? parseFloat(payload.dropoff_lng) : null;
+    if (payload.dropoff_address && !isTourGuideService()) {
+      if (dLat && dLng && Number.isFinite(dLat) && Number.isFinite(dLng)) {
+        setDropoffPoint(dLat, dLng, payload.dropoff_address);
+      } else if (dropoffInput) {
+        dropoffInput.value = payload.dropoff_address;
+        updateClearBtn(dropoffInput, clearDropoffBtn);
+      }
+    }
+
+    if (payload.item_notes && itemNotesField && !isTourGuideService()) {
+      itemNotesField.value = String(payload.item_notes);
+    }
+    if (payload.estimated_budget && estimatedBudgetInput && Number(payload.estimated_budget) > 0) {
+      estimatedBudgetInput.value = String(payload.estimated_budget);
+    }
+
+    const banner = document.getElementById("rebook-loaded-banner");
+    const dismissBtn = document.getElementById("rebook-loaded-dismiss");
+    if (banner) {
+      banner.classList.remove("hidden");
+      if (dismissBtn && !dismissBtn.dataset.bound) {
+        dismissBtn.dataset.bound = "1";
+        dismissBtn.addEventListener("click", () => banner.classList.add("hidden"));
+      }
+    }
+    if (typeof fetchFareEstimate === "function") {
+      setTimeout(() => fetchFareEstimate(), 120);
+    }
+  }
+
+  window.addEventListener("ccrc:customer-auth-changed", () => {
+    updateCustomerAuthUI();
+    loadSavedPlaces();
+  });
+
+  // Initialize customer session check, saved places, and 1-tap Book Again on load
   updateCustomerAuthUI();
+  loadSavedPlaces();
+  applyRebookPrefill();
 })();

@@ -546,7 +546,30 @@
     const fareVal = Number(target.fare_amount || 0);
     const fareText = fareVal > 0 ? `Fare: ₱${Math.round(fareVal)}` : "";
 
-    if (target.status === "accepted") {
+    if (target.status === "accepted" && target.arrived_at) {
+      window.ccrcShowTripStatusPopup({
+        onceKey: `customer:${target.booking_code}:arrived`,
+        variant: "accepted",
+        badge: "RIDER HAS ARRIVED • AT PICKUP POINT",
+        title: "Your Rider Has Arrived!",
+        message: riderName
+          ? `${riderName}${bikeSuffix} is now waiting at your pickup point. Please head out when ready!`
+          : "Your Club Rider has arrived at your pickup point. Please head out when ready!",
+        avatarUrl: target.rider_avatar || "",
+        personLabel: "Waiting Rider",
+        personName: riderName || "Club Rider",
+        personValue: riderName ? `${riderName}${bikeSuffix}` : "",
+        pickup: target.pickup_address || "",
+        dropoff: target.dropoff_address || "",
+        bookingCode: target.booking_code || "",
+        fareText,
+        ctaLabel: "OK, I'm Heading Out",
+        onPrimary: function() {
+          const recenterBtn = document.getElementById("track-recenter-btn");
+          if (recenterBtn) recenterBtn.click();
+        },
+      });
+    } else if (target.status === "accepted") {
       window.ccrcShowTripStatusPopup({
         onceKey: `customer:${target.booking_code}:accepted`,
         variant: "accepted",
@@ -595,6 +618,54 @@
     }
   }
 
+  function updateTrackEtaBanner(b, data) {
+    const banner = document.getElementById("track-eta-banner");
+    const iconEl = document.getElementById("track-eta-icon");
+    const titleEl = document.getElementById("track-eta-title");
+    const subEl = document.getElementById("track-eta-sub");
+    if (!banner || !b) return;
+
+    banner.classList.remove("hidden", "is-enroute", "is-arrived", "is-transit");
+    const riderLabel = b.rider_name ? b.rider_name : "Your rider";
+    const pickupKm = data && data.distance_to_pickup_km !== null && data.distance_to_pickup_km !== undefined
+      ? Number(data.distance_to_pickup_km) : null;
+    const dropoffKm = data && data.distance_to_dropoff_km !== null && data.distance_to_dropoff_km !== undefined
+      ? Number(data.distance_to_dropoff_km) : null;
+    const pickupEta = data && data.eta_to_pickup_mins !== null && data.eta_to_pickup_mins !== undefined
+      ? Number(data.eta_to_pickup_mins) : null;
+    const dropoffEta = data && data.eta_to_dropoff_mins !== null && data.eta_to_dropoff_mins !== undefined
+      ? Number(data.eta_to_dropoff_mins) : null;
+
+    if (b.status === "accepted" && b.arrived_at) {
+      banner.classList.add("is-arrived");
+      if (iconEl) iconEl.textContent = "📍";
+      if (titleEl) titleEl.textContent = "Your Rider Has Arrived at Pickup!";
+      if (subEl) subEl.textContent = `${riderLabel} is waiting outside at ${b.pickup_address || "your pickup point"}. Please head out now.`;
+    } else if (b.status === "accepted") {
+      banner.classList.add("is-enroute");
+      if (iconEl) iconEl.textContent = "⏱️";
+      if (pickupEta !== null && pickupKm !== null) {
+        if (titleEl) titleEl.textContent = `Rider ETA: ~${pickupEta} min${pickupEta === 1 ? "" : "s"} away`;
+        if (subEl) subEl.textContent = `${riderLabel} is ${pickupKm.toFixed(1)} km from your pickup point.`;
+      } else {
+        if (titleEl) titleEl.textContent = "Rider En Route to Pickup";
+        if (subEl) subEl.textContent = `${riderLabel} accepted your booking and is heading to your pickup point.`;
+      }
+    } else if (b.status === "in_progress") {
+      banner.classList.add("is-transit");
+      if (iconEl) iconEl.textContent = "🚀";
+      if (dropoffEta !== null && dropoffKm !== null) {
+        if (titleEl) titleEl.textContent = `Heading to Destination · ~${dropoffEta} min${dropoffEta === 1 ? "" : "s"} left`;
+        if (subEl) subEl.textContent = `${dropoffKm.toFixed(1)} km remaining to ${b.dropoff_address || "destination"}.`;
+      } else {
+        if (titleEl) titleEl.textContent = "Heading to Destination";
+        if (subEl) subEl.textContent = `In transit to ${b.dropoff_address || "your destination"}.`;
+      }
+    } else {
+      banner.classList.add("hidden");
+    }
+  }
+
   async function pollLiveStatus() {
     try {
       const res = await fetch(`/api/bookings/track/${encodeURIComponent(booking.booking_code)}`);
@@ -617,6 +688,20 @@
             notifTitle,
             `${b.pickup_address} → ${b.dropoff_address}`,
             { tag: `ccrc-status-${b.booking_code}-${b.status}`, url: `/track/${b.booking_code}` }
+          );
+        }
+      }
+      if (b.status === "accepted" && b.arrived_at && window._ccrcLastArrivedAlert !== `${b.booking_code}:${b.arrived_at}`) {
+        window._ccrcLastArrivedAlert = `${b.booking_code}:${b.arrived_at}`;
+        if (typeof window.playDispatchChime === "function") {
+          try { window.playDispatchChime(); } catch (_) {}
+        }
+        if (window.ccrcNotify) {
+          const riderLabel = b.rider_name ? ` (${b.rider_name})` : "";
+          window.ccrcNotify(
+            `📍 Your Rider Has Arrived at Pickup${riderLabel}!`,
+            `Waiting at ${b.pickup_address || "your pickup point"}. Please head out now.`,
+            { tag: `ccrc-arrived-${b.booking_code}`, url: `/track/${b.booking_code}` }
           );
         }
       }
@@ -653,11 +738,13 @@
         activeSlotBooking = Object.assign({}, b);
       }
 
-      // Show on-screen popup once per booking status transition (accepted / in_progress)
+      // Show on-screen popup once per booking status transition (accepted / arrived / in_progress)
       const popupCandidate = allKnownSlots.find((s) => s && (s.status === "in_progress" || s.status === "accepted"));
       if (popupCandidate) {
         maybeShowCustomerTripPopup(popupCandidate);
       }
+
+      updateTrackEtaBanner(activeSlotBooking, data);
 
       if (statusPill) {
         const completedCount = allKnownSlots.filter((s) => s.status === "completed").length;
@@ -668,7 +755,9 @@
         } else if (b.status === "broadcast") {
           statusPill.textContent = "⏳ Waiting for an available rider to accept...";
         } else if (b.status === "accepted") {
-          statusPill.textContent = "🛵 Accepted! Rider is heading to pickup / destination...";
+          statusPill.textContent = b.arrived_at
+            ? "📍 Rider Has Arrived at Pickup! Please head out now."
+            : "🛵 Accepted! Rider is heading to pickup / destination...";
         } else if (b.status === "in_progress") {
           statusPill.textContent = "🚀 In Transit / Heading to destination...";
         } else if (b.status === "completed") {
@@ -700,10 +789,14 @@
       syncExtraGroupMapMarkers(latestGroupBookings);
 
       if (liveDistanceIndicator) {
-        if (b.status === "accepted" && data.distance_to_pickup_km !== null) {
-          liveDistanceIndicator.innerHTML = `📍 Rider distance from Pickup: <strong>~${data.distance_to_pickup_km} km</strong>`;
+        if (b.status === "accepted" && b.arrived_at) {
+          liveDistanceIndicator.innerHTML = `📍 <strong>Arrived at Pickup Point</strong>`;
+        } else if (b.status === "accepted" && data.distance_to_pickup_km !== null) {
+          const etaPart = data.eta_to_pickup_mins ? ` · <strong>~${data.eta_to_pickup_mins} min${data.eta_to_pickup_mins === 1 ? "" : "s"}</strong>` : "";
+          liveDistanceIndicator.innerHTML = `⏱️ To Pickup: <strong>~${data.distance_to_pickup_km} km</strong>${etaPart}`;
         } else if (b.status === "in_progress" && data.distance_to_dropoff_km !== null) {
-          liveDistanceIndicator.innerHTML = `📍 Rider distance from Destination: <strong>~${data.distance_to_dropoff_km} km</strong>`;
+          const etaPart = data.eta_to_dropoff_mins ? ` · <strong>~${data.eta_to_dropoff_mins} min${data.eta_to_dropoff_mins === 1 ? "" : "s"}</strong>` : "";
+          liveDistanceIndicator.innerHTML = `🚀 To Destination: <strong>~${data.distance_to_dropoff_km} km</strong>${etaPart}`;
         } else if (b.status === "completed") {
           liveDistanceIndicator.innerHTML = `✓ <strong>Successfully Delivered</strong>`;
         }

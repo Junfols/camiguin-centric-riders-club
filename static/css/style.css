@@ -11455,6 +11455,369 @@ body.ccrc-has-broadcast-dock {
   }
 }
 
+/* ==========================================================================
+   PHASE 1 — SAVED PLACES, 1-TAP BOOK AGAIN, LIVE ETA & ARRIVED AT PICKUP
+   ========================================================================== */
+.rebook-loaded-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.rebook-loaded-close {
+  background: none;
+  border: none;
+  color: #047857;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  flex-shrink: 0;
+}
+
+.saved-places-bar {
+  margin-top: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.saved-places-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.saved-places-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #334155;
+}
+
+.saved-places-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saved-target-pill {
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.saved-target-pill.is-pickup {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #047857;
+}
+
+.saved-target-pill.is-dropoff {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
+.saved-add-btn {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saved-places-chips {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.saved-places-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.saved-place-starter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ffffff;
+  border: 1px dashed #94a3b8;
+  color: #334155;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.saved-place-starter:hover {
+  border-color: #ea580c;
+  color: #c2410c;
+  background: #fff7ed;
+}
+
+.saved-place-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.saved-place-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 6px 8px 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saved-place-chip:hover {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.saved-place-del {
+  background: transparent;
+  border: none;
+  border-left: 1px solid #e2e8f0;
+  color: #94a3b8;
+  font-size: 0.92rem;
+  line-height: 1;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.saved-place-del:hover {
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.saved-place-editor {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.saved-preset-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.saved-preset-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saved-preset-btn.active {
+  background: #fff7ed;
+  border-color: #f97316;
+  color: #c2410c;
+}
+
+.saved-editor-grid {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.saved-editor-input {
+  width: 100%;
+  flex: 1 1 130px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 0.84rem !important;
+  background: #ffffff;
+  color: #0f172a;
+  box-sizing: border-box;
+}
+
+.saved-source-btns {
+  display: inline-flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.saved-src-btn {
+  background: #e2e8f0;
+  color: #0f172a;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saved-src-btn:hover {
+  background: #cbd5e1;
+}
+
+.saved-editor-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.saved-confirm-btn {
+  border-radius: 9px;
+  font-weight: 700;
+  padding: 6px 13px;
+}
+
+.saved-cancel-btn {
+  border-radius: 9px;
+  font-weight: 700;
+  padding: 6px 12px;
+  background: #ffffff;
+}
+
+/* Rider Floating Dock: Accepted Split Row (Arrived + Picked Up) */
+.rh-step-accepted-row {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 7px;
+  width: 100%;
+}
+
+.rh-step-accepted-row.hidden {
+  display: none !important;
+}
+
+.rh-arrived-step-btn {
+  min-height: 52px;
+  border-radius: 13px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #ffffff !important;
+  border: none !important;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0 10px;
+}
+
+.rh-arrived-step-btn.is-arrived {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1.5px solid #6ee7b7 !important;
+  box-shadow: none !important;
+  cursor: default;
+}
+
+/* Customer Live Tracking ETA & Arrived at Pickup Banner */
+.track-eta-banner {
+  margin-top: 12px;
+  border-radius: 13px;
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.track-eta-banner.is-enroute {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+
+.track-eta-banner.is-arrived {
+  background: #ecfdf5;
+  border-color: #34d399;
+  color: #065f46;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.16);
+}
+
+.track-eta-banner.is-transit {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.track-eta-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.track-eta-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.track-eta-title {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.track-eta-sub {
+  display: block;
+  font-size: 0.78rem;
+  opacity: 0.9;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
 @media print {
   .ccrc-chat-fab,
   .ccrc-chat-modal-backdrop,

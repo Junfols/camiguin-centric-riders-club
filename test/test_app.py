@@ -3400,6 +3400,160 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         txns = self.client.get("/api/rider/transactions").get_json()["transactions"]
         self.assertEqual(txns[0]["amount"], 80.0)
 
+    def test_customer_saved_places_crud_and_isolation(self):
+        # Guest receives unauthenticated empty list on GET and 401 on POST
+        guest_get = self.client.get("/api/customer/saved-places")
+        self.assertEqual(guest_get.status_code, 200)
+        self.assertFalse(guest_get.get_json()["authenticated"])
+        self.assertEqual(guest_get.get_json()["saved_places"], [])
+        self.assertEqual(
+            self.client.post("/api/customer/saved-places", json={"label": "Home", "address": "Poblacion, Mambajao"}).status_code,
+            401,
+        )
+
+        # Register & sign in Customer A
+        reg_a = self.client.post("/api/customer/register", json={
+            "name": "Maria Saved",
+            "phone": "09178880011",
+            "email": "maria.saved@example.com",
+            "password": "password123",
+            "barangay": "Mambajao",
+        })
+        self.assertIn(reg_a.status_code, (200, 201))
+
+        # Save Home and Work
+        add_home = self.client.post("/api/customer/saved-places", json={
+            "label": "Home",
+            "icon": "🏠",
+            "address": "Purok 2, Agoho, Mambajao",
+            "lat": 9.248,
+            "lng": 124.696,
+        })
+        self.assertEqual(add_home.status_code, 201)
+        home_id = add_home.get_json()["place"]["id"]
+
+        add_work = self.client.post("/api/customer/saved-places", json={
+            "label": "Work",
+            "icon": "🏢",
+            "address": "Mambajao Public Market",
+            "lat": 9.2531,
+            "lng": 124.7166,
+        })
+        self.assertEqual(add_work.status_code, 201)
+
+        # Upsert Home (same label case-insensitive) updates in place without duplicate
+        upd_home = self.client.post("/api/customer/saved-places", json={
+            "label": "home",
+            "icon": "🏠",
+            "address": "Purok 4, Yumbing, Mambajao",
+            "lat": 9.244,
+            "lng": 124.662,
+        })
+        self.assertEqual(upd_home.status_code, 201)
+        places_a = self.client.get("/api/customer/saved-places").get_json()["saved_places"]
+        self.assertEqual(len(places_a), 2)
+        self.assertTrue(any(p["address"] == "Purok 4, Yumbing, Mambajao" for p in places_a))
+
+        # Customer B cannot see or delete Customer A's saved places
+        other = self.app.test_client()
+        reg_b = other.post("/api/customer/register", json={
+            "name": "Other User",
+            "phone": "09178880022",
+            "email": "other.saved@example.com",
+            "password": "password123",
+            "barangay": "Mahinog",
+        })
+        self.assertIn(reg_b.status_code, (200, 201))
+        self.assertEqual(other.get("/api/customer/saved-places").get_json()["saved_places"], [])
+        self.assertEqual(other.delete(f"/api/customer/saved-places/{home_id}").status_code, 404)
+
+        # Customer A can delete their own place
+        del_res = self.client.delete(f"/api/customer/saved-places/{home_id}")
+        self.assertEqual(del_res.status_code, 200)
+        self.assertEqual(len(del_res.get_json()["saved_places"]), 1)
+
+        # Verify UI hooks present on Home & History templates
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="saved-places-bar"', home_html)
+        self.assertIn('id="rebook-loaded-banner"', home_html)
+        hist_html = self.client.get("/history").get_data(as_text=True)
+        self.assertIn("history-rebook-btn", hist_html)
+        self.assertIn("Book Again", hist_html)
+
+    def test_rider_arrived_at_pickup_and_live_eta_tracking(self):
+        r1 = self._create_active_rider(name="Rider ETA", phone="09179990011")
+        r2 = self._create_active_rider(name="Other Rider", phone="09179990022")
+
+        bk_res = self.client.post("/api/bookings", json={
+            "customer_name": "Pax ETA",
+            "customer_phone": "09175559901",
+            "pickup_address": "Balbagon Port",
+            "pickup_lat": 9.2439,
+            "pickup_lng": 124.7379,
+            "dropoff_address": "Mambajao Public Market",
+            "dropoff_lat": 9.2531,
+            "dropoff_lng": 124.7166,
+            "service_type": "pahatud",
+        })
+        self.assertEqual(bk_res.status_code, 201)
+        bk = bk_res.get_json()["booking"]
+
+        # Unauthenticated / broadcast state cannot mark arrived
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/arrived", json={}).status_code, 403)
+
+        # Rider 1 accepts and streams GPS near pickup
+        self._as_rider(r1)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept", json={}).status_code, 200)
+        self.assertEqual(self.client.post("/api/rider/location", json={"lat": 9.2480, "lng": 124.7250}).status_code, 200)
+
+        # Wrong rider cannot mark arrived (403)
+        self._as_rider(r2)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/arrived", json={}).status_code, 403)
+
+        # Track API reports live distance + ETA minutes before arrival
+        self._as_no_rider()
+        t_pre = self.client.get(f"/api/bookings/track/{bk['booking_code']}").get_json()
+        self.assertIsNotNone(t_pre["distance_to_pickup_km"])
+        self.assertIsNotNone(t_pre["eta_to_pickup_mins"])
+        self.assertGreaterEqual(t_pre["eta_to_pickup_mins"], 1)
+        self.assertFalse(bool(t_pre["booking"].get("arrived_at")))
+
+        # Assigned rider taps Arrived at Pickup -> persists arrived_at & posts chat alert (idempotent on repeat)
+        self._as_rider(r1)
+        arr1 = self.client.post(f"/api/bookings/{bk['id']}/arrived", json={})
+        self.assertEqual(arr1.status_code, 200)
+        arr1_data = arr1.get_json()
+        self.assertTrue(arr1_data["newly_marked"])
+        self.assertTrue(bool(arr1_data["arrived_at"]))
+
+        arr2 = self.client.post(f"/api/bookings/{bk['id']}/arrived", json={}).get_json()
+        self.assertFalse(arr2["newly_marked"])
+        self.assertEqual(arr2["arrived_at"], arr1_data["arrived_at"])
+
+        msgs = self.client.get(f"/api/chat/{bk['id']}/messages?after=0").get_json()["messages"]
+        arrived_msgs = [m for m in msgs if "arrived at your pickup" in (m.get("message") or "").lower()]
+        self.assertEqual(len(arrived_msgs), 1)
+
+        # Customer tracking page & API show Arrived alert & ETA banner
+        self._as_no_rider()
+        t_arr = self.client.get(f"/api/bookings/track/{bk['booking_code']}").get_json()
+        self.assertEqual(t_arr["booking"]["arrived_at"], arr1_data["arrived_at"])
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn('id="track-eta-banner"', track_html)
+        self.assertIn("Your Rider Has Arrived at Pickup!", track_html)
+
+        # Once rider transitions to in_progress, further /arrived returns 400 and track API reports dropoff ETA
+        self._as_rider(r1)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/status", json={"status": "in_progress"}).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/arrived", json={}).status_code, 400)
+        t_transit = self.client.get(f"/api/bookings/track/{bk['booking_code']}").get_json()
+        self.assertIsNotNone(t_transit["eta_to_dropoff_mins"])
+        self.assertGreaterEqual(t_transit["eta_to_dropoff_mins"], 1)
+
+        # Rider Hub HTML includes Arrived button
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        self.assertIn('id="job-arrived-btn"', rider_html)
+
 
 if __name__ == "__main__":
     unittest.main()

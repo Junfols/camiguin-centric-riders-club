@@ -88,6 +88,11 @@ from db import (
     record_transaction,
     get_all_transactions,
     get_rider_transactions,
+    estimate_eta_minutes,
+    mark_booking_arrived,
+    list_customer_saved_places,
+    upsert_customer_saved_place,
+    delete_customer_saved_place,
     get_rider_transaction_summary,
     get_customer_transactions,
     get_financial_summary,
@@ -1453,6 +1458,65 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         cust = {k: v for k, v in cust.items() if k != "password_hash"}
         return jsonify({"logged_in": True, "customer": cust})
 
+    @app.get("/api/customer/saved-places")
+    def api_customer_saved_places_list():
+        conn = get_db()
+        phone = (session.get("customer_phone") or "").strip()
+        if not phone:
+            return jsonify({"authenticated": False, "saved_places": []})
+        return jsonify({
+            "authenticated": True,
+            "saved_places": list_customer_saved_places(conn, phone),
+        })
+
+    @app.post("/api/customer/saved-places")
+    def api_customer_saved_places_save():
+        conn = get_db()
+        phone = (session.get("customer_phone") or "").strip()
+        if not phone:
+            return jsonify({"error": "Please sign in to sync saved places across devices."}), 401
+        data = request.get_json(silent=True) or {}
+        label = (data.get("label") or "").strip()
+        address = (data.get("address") or "").strip()
+        icon = (data.get("icon") or "📍").strip()[:8] or "📍"
+        if not label or not address:
+            return jsonify({"error": "Label and address are required."}), 400
+        try:
+            lat = float(data["lat"]) if data.get("lat") not in (None, "") else None
+            lng = float(data["lng"]) if data.get("lng") not in (None, "") else None
+        except (TypeError, ValueError):
+            lat, lng = None, None
+        place = upsert_customer_saved_place(
+            conn,
+            phone=phone,
+            label=label,
+            address=address,
+            icon=icon,
+            lat=lat,
+            lng=lng,
+        )
+        conn.commit()
+        return jsonify({
+            "success": True,
+            "place": place,
+            "saved_places": list_customer_saved_places(conn, phone),
+        }), 201
+
+    @app.delete("/api/customer/saved-places/<int:place_id>")
+    def api_customer_saved_places_delete(place_id: int):
+        conn = get_db()
+        phone = (session.get("customer_phone") or "").strip()
+        if not phone:
+            return jsonify({"error": "Please sign in first."}), 401
+        deleted = delete_customer_saved_place(conn, phone, place_id)
+        if not deleted:
+            return jsonify({"error": "Saved place not found."}), 404
+        conn.commit()
+        return jsonify({
+            "success": True,
+            "saved_places": list_customer_saved_places(conn, phone),
+        })
+
     @app.get("/api/customer/history/<phone>")
     def api_customer_history(phone: str):
         conn = get_db()
@@ -2463,6 +2527,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "trail": trail,
             "distance_to_pickup_km": distance_to_pickup_km,
             "distance_to_dropoff_km": distance_to_dropoff_km,
+            "eta_to_pickup_mins": estimate_eta_minutes(distance_to_pickup_km),
+            "eta_to_dropoff_mins": estimate_eta_minutes(distance_to_dropoff_km),
         })
 
     # -------------------------------------------------------------------------
@@ -2837,6 +2903,37 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         conn.commit()
         updated_job = get_booking_by_id(conn, booking_id)
         return jsonify({"success": True, "job": updated_job})
+
+    @app.post("/api/bookings/<int:booking_id>/arrived")
+    def mark_job_arrived_at_pickup(booking_id: int):
+        conn = get_db()
+        target = get_booking_by_id(conn, booking_id)
+        if not target:
+            return jsonify({"error": "Booking not found."}), 404
+        rid = _rider_id_from_session()
+        if not (_admin_ok() or (rid and target.get("rider_id") == rid)):
+            return jsonify({"error": "Only the assigned rider can mark arrival at pickup."}), 403
+        if target.get("status") != "accepted":
+            return jsonify({"error": "Arrival alert is only available while heading to pickup."}), 400
+
+        arrived_at, newly_marked = mark_booking_arrived(conn, booking_id)
+        if newly_marked:
+            rider_name = (target.get("rider_name") or "Club Rider").strip()
+            add_booking_message(
+                conn,
+                booking_id=booking_id,
+                sender_role="rider",
+                sender_name=rider_name,
+                message="📍 I have arrived at your pickup point! Please head out when ready.",
+            )
+        conn.commit()
+        updated_job = get_booking_by_id(conn, booking_id)
+        return jsonify({
+            "success": True,
+            "arrived_at": arrived_at,
+            "newly_marked": newly_marked,
+            "job": updated_job,
+        })
 
     @app.post("/api/bookings/<int:booking_id>/receipt")
     def upload_booking_receipt(booking_id: int):

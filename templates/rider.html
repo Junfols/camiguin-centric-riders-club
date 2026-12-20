@@ -587,9 +587,14 @@
       </div>
 
       <div class="job-step-actions rh-step-actions">
-        <button type="button" id="job-in-progress-btn" class="btn btn-primary btn-block btn-lg rh-primary-step-btn">
-          🚀 Picked Up / Heading to Destination
-        </button>
+        <div id="rh-step-accepted-row" class="rh-step-accepted-row">
+          <button type="button" id="job-arrived-btn" class="btn btn-lg rh-arrived-step-btn" title="Notify customer that you have arrived at pickup">
+            📍 Arrived
+          </button>
+          <button type="button" id="job-in-progress-btn" class="btn btn-primary btn-lg rh-primary-step-btn">
+            🚀 Picked Up
+          </button>
+        </div>
         <button type="button" id="job-complete-btn" class="btn btn-success btn-block btn-lg hidden rh-complete-step-btn">
           ✓ Delivered (Mark as Completed)
         </button>
@@ -963,7 +968,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/rider.js?v=58&amp;b={{ app_version }}"></script>
+<script src="/static/js/rider.js?v=59&amp;b={{ app_version }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     function updateIdButton() {

@@ -1207,11 +1207,52 @@
       }
     }
 
+    const acceptedStepRow = document.getElementById("rh-step-accepted-row");
+    const jobArrivedBtn = document.getElementById("job-arrived-btn");
+    if (badgeEl && job.status === "accepted" && job.arrived_at) {
+      badgeEl.textContent = "📍 Arrived at Pickup • Waiting for Passenger";
+      badgeEl.className = "badge badge-success";
+    }
+    if (jobArrivedBtn) {
+      const isArrived = Boolean(job.arrived_at);
+      jobArrivedBtn.classList.toggle("is-arrived", isArrived);
+      jobArrivedBtn.disabled = isArrived;
+      jobArrivedBtn.textContent = isArrived ? "✓ Arrived" : "📍 Arrived";
+      if (!jobArrivedBtn.dataset.boundArrived) {
+        jobArrivedBtn.dataset.boundArrived = "1";
+        jobArrivedBtn.addEventListener("click", async () => {
+          if (!activeJob || activeJob.arrived_at) return;
+          jobArrivedBtn.disabled = true;
+          jobArrivedBtn.textContent = "Notifying...";
+          try {
+            const res = await fetch(`/api/bookings/${activeJob.id}/arrived`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({}),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data && data.job) {
+              activeJob = data.job;
+              if (window.playDispatchChime) {
+                try { window.playDispatchChime(); } catch (_) {}
+              }
+              renderActiveJobCard(activeJob);
+              return;
+            }
+          } catch (_) {}
+          jobArrivedBtn.disabled = false;
+          jobArrivedBtn.textContent = "📍 Arrived";
+        });
+      }
+    }
+
     if (jobInProgressBtn && jobCompleteBtn) {
       if (job.status === "accepted") {
+        if (acceptedStepRow) acceptedStepRow.classList.remove("hidden");
         jobInProgressBtn.classList.remove("hidden");
         jobCompleteBtn.classList.add("hidden");
       } else if (job.status === "in_progress") {
+        if (acceptedStepRow) acceptedStepRow.classList.add("hidden");
         jobInProgressBtn.classList.add("hidden");
         jobCompleteBtn.classList.remove("hidden");
       }

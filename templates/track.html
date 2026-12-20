@@ -18,7 +18,11 @@
         {% if booking.status == 'broadcast' %}
           ⏳ Waiting for an available rider to accept...
         {% elif booking.status == 'accepted' %}
-          🛵 Accepted! Rider is heading to pickup / destination...
+          {% if booking.arrived_at %}
+            📍 Rider Has Arrived at Pickup! Please head out now.
+          {% else %}
+            🛵 Accepted! Rider is heading to pickup / destination...
+          {% endif %}
         {% elif booking.status == 'in_progress' %}
           🚀 In Transit / Heading to destination...
         {% elif booking.status == 'completed' %}
@@ -59,6 +63,36 @@
       {% if booking.payment_method %}
         &bull; Payment: <strong style="text-transform:uppercase;">{{ booking.payment_method }}</strong>
       {% endif %}
+    </div>
+
+    <!-- Live Rider ETA & Arrival Alert Banner -->
+    <div id="track-eta-banner"
+         class="track-eta-banner {% if booking.status == 'accepted' and booking.arrived_at %}is-arrived{% elif booking.status == 'accepted' %}is-enroute{% elif booking.status == 'in_progress' %}is-transit{% else %}hidden{% endif %}"
+         role="status"
+         aria-live="polite">
+      <span id="track-eta-icon" class="track-eta-icon">
+        {% if booking.status == 'accepted' and booking.arrived_at %}📍{% elif booking.status == 'in_progress' %}🚀{% else %}⏱️{% endif %}
+      </span>
+      <div class="track-eta-copy">
+        <strong id="track-eta-title" class="track-eta-title">
+          {% if booking.status == 'accepted' and booking.arrived_at %}
+            Your Rider Has Arrived at Pickup!
+          {% elif booking.status == 'in_progress' %}
+            Heading to Destination
+          {% else %}
+            Rider En Route to Pickup
+          {% endif %}
+        </strong>
+        <span id="track-eta-sub" class="track-eta-sub">
+          {% if booking.status == 'accepted' and booking.arrived_at %}
+            Please head outside to meet your rider now.
+          {% elif booking.status == 'in_progress' %}
+            Live GPS tracking active — calculating live arrival time...
+          {% else %}
+            Syncing live rider GPS &amp; estimated arrival time...
+          {% endif %}
+        </span>
+      </div>
     </div>
 
     <!-- Safety & Quick Action Toolbar -->
@@ -518,6 +552,6 @@
 <script>
   window.INITIAL_BOOKING = {{ booking | tojson }};
 </script>
-<script src="/static/js/track.js?v=52&amp;b={{ app_version }}"></script>
+<script src="/static/js/track.js?v=53&amp;b={{ app_version }}"></script>
 {% endif %}
 {% endblock %}

@@ -4218,6 +4218,7 @@ def init_db(conn: DatabaseConnection) -> None:
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS group_code VARCHAR(32) DEFAULT ''",
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rider_slot INTEGER DEFAULT 1",
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS group_size INTEGER DEFAULT 1",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS arrived_at VARCHAR(32) DEFAULT NULL",
             "CREATE INDEX IF NOT EXISTS idx_bookings_group_code ON bookings(group_code)",
         ]:
             try:
@@ -4249,6 +4250,7 @@ def init_db(conn: DatabaseConnection) -> None:
             "ALTER TABLE bookings ADD COLUMN group_code TEXT DEFAULT ''",
             "ALTER TABLE bookings ADD COLUMN rider_slot INTEGER DEFAULT 1",
             "ALTER TABLE bookings ADD COLUMN group_size INTEGER DEFAULT 1",
+            "ALTER TABLE bookings ADD COLUMN arrived_at TEXT DEFAULT NULL",
             "CREATE INDEX IF NOT EXISTS idx_bookings_group_code ON bookings(group_code)",
         ]:
             try:
@@ -4531,6 +4533,21 @@ def _create_sqlite_schema(conn: DatabaseConnection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS customer_saved_places (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_phone TEXT NOT NULL,
+            label TEXT NOT NULL,
+            icon TEXT NOT NULL DEFAULT '📍',
+            address TEXT NOT NULL,
+            lat REAL DEFAULT NULL,
+            lng REAL DEFAULT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_saved_places_phone ON customer_saved_places(customer_phone)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_booking ON booking_messages(booking_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_sessions_booking ON call_sessions(booking_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_signals_call ON call_signals(call_id, id)")
@@ -4564,6 +4581,7 @@ def _create_sqlite_schema(conn: DatabaseConnection) -> None:
         ("group_code", "TEXT DEFAULT ''"),
         ("rider_slot", "INTEGER DEFAULT 1"),
         ("group_size", "INTEGER DEFAULT 1"),
+        ("arrived_at", "TEXT DEFAULT NULL"),
     ]:
         try:
             conn.execute(f"ALTER TABLE bookings ADD COLUMN {col_def[0]} {col_def[1]}")
@@ -4837,6 +4855,21 @@ def _create_postgres_schema(conn: DatabaseConnection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_sessions_booking ON call_sessions(booking_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_signals_call ON call_signals(call_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_rider_call_sessions_caller ON rider_call_sessions(caller_rider_id, id)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS customer_saved_places (
+            id SERIAL PRIMARY KEY,
+            customer_phone VARCHAR(32) NOT NULL,
+            label VARCHAR(64) NOT NULL,
+            icon VARCHAR(16) NOT NULL DEFAULT '📍',
+            address TEXT NOT NULL,
+            lat DOUBLE PRECISION DEFAULT NULL,
+            lng DOUBLE PRECISION DEFAULT NULL,
+            created_at VARCHAR(32) NOT NULL
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_saved_places_phone ON customer_saved_places(customer_phone)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_rider_call_sessions_callee ON rider_call_sessions(callee_rider_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_rider_call_signals_call ON rider_call_signals(call_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status)")
@@ -4896,6 +4929,7 @@ def _create_postgres_schema(conn: DatabaseConnection) -> None:
         ("group_code", "VARCHAR(32) DEFAULT ''"),
         ("rider_slot", "INTEGER DEFAULT 1"),
         ("group_size", "INTEGER DEFAULT 1"),
+        ("arrived_at", "VARCHAR(32) DEFAULT NULL"),
     ]:
         try:
             conn.execute(f"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS {col_def[0]} {col_def[1]}")
@@ -8982,3 +9016,122 @@ CAMIGUIN_TOUR_PACKAGES = [
         "default_dropoff": "Waterfalls & South Coast 1-Day Tour"
     }
 ]
+
+
+def estimate_eta_minutes(distance_km: float | None, avg_speed_kmh: float = 26.0) -> int | None:
+    """Estimate realistic motorbike travel time in minutes across Camiguin Island."""
+    if distance_km is None:
+        return None
+    try:
+        km = float(distance_km)
+    except (TypeError, ValueError):
+        return None
+    if km <= 0.12:
+        return 1
+    return max(1, int(round((km / max(10.0, avg_speed_kmh)) * 60.0)))
+
+
+def mark_booking_arrived(conn: DatabaseConnection, booking_id: int) -> tuple[str, bool]:
+    """Record rider arrival at pickup point. Returns (arrived_at_iso, newly_marked)."""
+    row = conn.execute("SELECT arrived_at FROM bookings WHERE id = ?", (booking_id,)).fetchone()
+    if row and row["arrived_at"]:
+        return str(row["arrived_at"]), False
+    now = get_now_pht().isoformat(timespec="seconds")
+    conn.execute("UPDATE bookings SET arrived_at = ? WHERE id = ?", (now, booking_id))
+    return now, True
+
+
+def list_customer_saved_places(conn: DatabaseConnection, phone: str, limit: int = 12) -> list[dict[str, Any]]:
+    norm = normalize_ph_phone(phone)
+    if not norm:
+        return []
+    rows = conn.execute(
+        """
+        SELECT id, customer_phone, label, icon, address, lat, lng, created_at
+        FROM customer_saved_places
+        WHERE customer_phone = ?
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        (norm, limit),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def upsert_customer_saved_place(
+    conn: DatabaseConnection,
+    phone: str,
+    label: str,
+    address: str,
+    icon: str = "📍",
+    lat: float | None = None,
+    lng: float | None = None,
+) -> dict[str, Any]:
+    norm = normalize_ph_phone(phone)
+    clean_label = (label or "Favorite").strip()[:40]
+    clean_addr = (address or "").strip()[:220]
+    clean_icon = (icon or "📍").strip()[:8] or "📍"
+    now = get_now_pht().isoformat(timespec="seconds")
+
+    existing = conn.execute(
+        "SELECT id FROM customer_saved_places WHERE customer_phone = ? AND LOWER(label) = LOWER(?)",
+        (norm, clean_label),
+    ).fetchone()
+    if existing:
+        place_id = int(existing["id"])
+        conn.execute(
+            """
+            UPDATE customer_saved_places
+            SET label = ?, icon = ?, address = ?, lat = ?, lng = ?, created_at = ?
+            WHERE id = ? AND customer_phone = ?
+            """,
+            (clean_label, clean_icon, clean_addr, lat, lng, now, place_id, norm),
+        )
+    else:
+        cur = conn.execute(
+            """
+            INSERT INTO customer_saved_places (customer_phone, label, icon, address, lat, lng, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (norm, clean_label, clean_icon, clean_addr, lat, lng, now),
+        )
+        place_id = int(cur.lastrowid or 0)
+        if not place_id:
+            last_row = conn.execute(
+                "SELECT id FROM customer_saved_places WHERE customer_phone = ? ORDER BY id DESC LIMIT 1",
+                (norm,),
+            ).fetchone()
+            place_id = int(last_row["id"]) if last_row else 0
+
+    row = conn.execute(
+        "SELECT id, customer_phone, label, icon, address, lat, lng, created_at FROM customer_saved_places WHERE id = ?",
+        (place_id,),
+    ).fetchone()
+    return dict(row) if row else {
+        "id": place_id,
+        "customer_phone": norm,
+        "label": clean_label,
+        "icon": clean_icon,
+        "address": clean_addr,
+        "lat": lat,
+        "lng": lng,
+        "created_at": now,
+    }
+
+
+def delete_customer_saved_place(conn: DatabaseConnection, phone: str, place_id: int) -> bool:
+    norm = normalize_ph_phone(phone)
+    if not norm:
+        return False
+    row = conn.execute(
+        "SELECT id FROM customer_saved_places WHERE id = ? AND customer_phone = ?",
+        (place_id, norm),
+    ).fetchone()
+    if not row:
+        return False
+    conn.execute(
+        "DELETE FROM customer_saved_places WHERE id = ? AND customer_phone = ?",
+        (place_id, norm),
+    )
+    return True
+
