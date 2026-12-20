@@ -1324,6 +1324,7 @@
 
   async function checkActiveJob() {
     if (!currentRider) return;
+    const prevJob = activeJob ? Object.assign({}, activeJob) : null;
     try {
       const res = await fetch(`/api/rider/active-job${riderQuerySuffix()}`);
       const data = await res.json();
@@ -1352,6 +1353,21 @@
 
       if (activeJob) {
         requestRiderWakeLock();
+      } else if (prevJob && prevJob.booking_code) {
+        let alreadyPopped = false;
+        try {
+          alreadyPopped = sessionStorage.getItem(`ccrc_rider_receipt_seen_${prevJob.booking_code}`) === "1";
+        } catch (_) {}
+        if (!alreadyPopped) {
+          fetch(`/api/bookings/track/${encodeURIComponent(prevJob.booking_code)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((td) => {
+              if (td && td.booking && td.booking.status === "completed") {
+                openRiderReceiptModal(Object.assign({}, prevJob, td.booking, { status: "completed" }));
+              }
+            })
+            .catch(() => {});
+        }
       }
       const scheduledJobs = data.scheduled_jobs || [];
       renderScheduledJobs(scheduledJobs);
@@ -1532,7 +1548,8 @@
         });
         const data = await res.json().catch(() => null);
         if (res.ok) {
-          const updatedJob = (data && data.booking) ? Object.assign({}, activeJob, data.booking, { status: "in_progress" }) : Object.assign({}, activeJob, { status: "in_progress" });
+          const srvJob = (data && (data.job || data.booking)) || {};
+          const updatedJob = Object.assign({}, activeJob, srvJob, { status: "in_progress" });
           activeJob = updatedJob;
           showRiderTripStatusPopup(updatedJob, "in_progress");
           checkActiveJob();
@@ -1551,11 +1568,48 @@
 
   let lastReceiptJob = null;
 
+  function syncRiderLastReceiptBanner(job) {
+    const bar = document.getElementById("rider-last-receipt-bar");
+    const sumEl = document.getElementById("rider-last-receipt-summary");
+    if (!bar) return;
+    if (!job || String(job.status || "").toLowerCase() !== "completed") {
+      return;
+    }
+    const totalN = Number(job.fare_amount || 0) + Number(job.purchase_amount || 0);
+    if (sumEl) {
+      sumEl.textContent = `${job.booking_code || ""} • ${job.customer_name || "Passenger"} • ₱${totalN.toLocaleString("en-PH", { minimumFractionDigits: Number(job.purchase_amount || 0) > 0 ? 2 : 0, maximumFractionDigits: 2 })}`;
+    }
+    bar.classList.remove("hidden");
+  }
+
+  try {
+    const savedLast = sessionStorage.getItem("ccrc_rider_last_receipt");
+    if (savedLast) {
+      lastReceiptJob = JSON.parse(savedLast);
+      syncRiderLastReceiptBanner(lastReceiptJob);
+    }
+  } catch (_) {}
+
+  window.closeRiderReceiptModal = function() {
+    const modal = document.getElementById("rider-receipt-modal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.style.display = "none";
+  };
+
   function openRiderReceiptModal(jobObj) {
     const job = jobObj || activeJob || lastReceiptJob;
     const modal = document.getElementById("rider-receipt-modal");
     if (!job || !modal) return;
     lastReceiptJob = Object.assign({}, job);
+    const isComp = String(job.status || "").toLowerCase() === "completed";
+    if (isComp) {
+      try {
+        sessionStorage.setItem("ccrc_rider_last_receipt", JSON.stringify(lastReceiptJob));
+        if (job.booking_code) sessionStorage.setItem(`ccrc_rider_receipt_seen_${job.booking_code}`, "1");
+      } catch (_) {}
+      syncRiderLastReceiptBanner(lastReceiptJob);
+    }
 
     const codeEl = document.getElementById("r-modal-code");
     const custEl = document.getElementById("r-modal-customer");
@@ -1580,7 +1634,6 @@
         : String(job.completed_at || job.created_at || "").slice(0, 16).replace("T", " ");
     }
     if (statusPill) {
-      const isComp = String(job.status || "").toLowerCase() === "completed";
       statusPill.textContent = isComp ? "✓ TRIP COMPLETED • PAID" : "● LIVE TRIP RECEIPT";
       statusPill.classList.toggle("is-completed", isComp);
       statusPill.classList.toggle("is-live", !isComp);
@@ -1641,9 +1694,21 @@
     }
 
     if (typeof window.ccrcCloseTripStatusPopup === "function") {
-      window.ccrcCloseTripStatusPopup();
+      try { window.ccrcCloseTripStatusPopup(); } catch (_) {}
     }
+    modal.style.display = "flex";
+    modal.style.zIndex = "10080";
     modal.classList.remove("hidden");
+    const card = modal.querySelector(".modal-card");
+    if (card) card.scrollTop = 0;
+  }
+  window.openRiderReceiptModal = openRiderReceiptModal;
+
+  const riderReopenLastReceiptBtn = document.getElementById("rider-reopen-last-receipt-btn");
+  if (riderReopenLastReceiptBtn) {
+    riderReopenLastReceiptBtn.addEventListener("click", () => {
+      if (lastReceiptJob) openRiderReceiptModal(lastReceiptJob);
+    });
   }
 
   if (jobCompleteBtn) {
@@ -1663,11 +1728,12 @@
         });
         const data = await res.json().catch(() => null);
         if (res.ok) {
+          const srvJob = (data && (data.job || data.booking)) || {};
           const completedJob = Object.assign(
             {},
             snapshotBeforeClear,
-            (data && data.booking) || {},
-            { status: "completed", completed_at: (data && data.booking && data.booking.completed_at) || new Date().toISOString() }
+            srvJob,
+            { status: "completed", completed_at: srvJob.completed_at || new Date().toISOString() }
           );
           if (window.playDispatchChime) {
             try { window.playDispatchChime(); } catch (_) {}
@@ -1676,13 +1742,14 @@
             try { navigator.vibrate([160, 70, 160]); } catch (_) {}
           }
           activeJob = null;
-          syncRiderVoiceCall(null);
-          activeJobBox.classList.add("hidden");
-          renderJobOnRiderMap(null);
+          // Open official receipt IMMEDIATELY before background map/call cleanups
           openRiderReceiptModal(completedJob);
-          fetchAvailableJobs();
-          fetchCoRiders();
-          loadRiderTransactions();
+          try { syncRiderVoiceCall(null); } catch (_) {}
+          try { if (activeJobBox) activeJobBox.classList.add("hidden"); } catch (_) {}
+          try { renderJobOnRiderMap(null); } catch (_) {}
+          try { fetchAvailableJobs(); } catch (_) {}
+          try { fetchCoRiders(); } catch (_) {}
+          try { loadRiderTransactions(); } catch (_) {}
         } else {
           jobCompleteBtn.textContent = origLabel;
           alert((data && data.error) || "Could not complete trip. Please try again.");
@@ -1811,6 +1878,12 @@
           bodyEl.innerHTML = `<div class="text-muted" style="text-align:center;padding:24px;">No completed transactions recorded yet.<br>Complete trips to build your earnings record!</div>`;
           return;
         }
+        const txnMap = {};
+        data.transactions.forEach((t) => {
+          if (t && t.booking_code) txnMap[t.booking_code] = t;
+        });
+        bodyEl._txnMap = txnMap;
+
         bodyEl.innerHTML = `
           <div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
             <div><strong>Today:</strong> <span style="color:#16a34a;font-weight:700;">₱${data.today_earnings.toFixed(2)}</span></div>
@@ -1820,16 +1893,20 @@
             ${data.transactions.map(t => {
               const tIsTour = ["tour_guide", "tour"].includes(String(t.service_type || "").toLowerCase());
               const tSvcLabel = tIsTour ? "🏝️ 1-DAY TOUR GUIDE" : t.service_type.toUpperCase();
+              const receiptBtnHtml = t.status === "completed" && t.booking_code
+                ? `<button type="button" class="btn btn-sm btn-outline rider-txn-receipt-btn" data-code="${escapeHtml(t.booking_code)}" style="margin-top:5px;padding:3px 9px;font-size:0.72rem;font-weight:700;border-radius:7px;cursor:pointer;">🧾 Receipt</button>`
+                : "";
               return `
-              <div style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+              <div style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
                   <div style="font-weight:700;color:#0f172a;">${escapeHtml(t.booking_code)} &bull; ${escapeHtml(tSvcLabel)}</div>
                   <div class="text-muted" style="font-size:0.78rem;">Passenger: ${escapeHtml(t.customer_name)} ${t.customer_verified ? '🛡️✓' : ''}</div>
                   <div class="text-muted" style="font-size:0.75rem;">${t.created_at ? t.created_at.slice(0, 16).replace('T', ' ') : ''} &bull; <span style="text-transform:uppercase;">${escapeHtml(t.payment_method || 'CASH')}</span></div>
                 </div>
-                <div style="text-align:right;">
+                <div style="text-align:right;flex-shrink:0;">
                   <strong style="color:var(--primary);font-size:1.05rem;">₱${Math.round(t.amount).toLocaleString()}</strong>
                   <div><span class="badge ${t.status === 'completed' ? 'badge-success' : 'badge-warning'}" style="font-size:0.7rem;">${escapeHtml(t.status)}</span></div>
+                  ${receiptBtnHtml}
                 </div>
               </div>
             `;
@@ -1838,6 +1915,36 @@
         `;
       }
     } catch (_) {}
+  }
+
+  const riderTxnsBody = document.getElementById("rider-txns-modal-body");
+  if (riderTxnsBody) {
+    riderTxnsBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".rider-txn-receipt-btn");
+      if (!btn) return;
+      const code = btn.getAttribute("data-code");
+      if (!code) return;
+      const fallbackTxn = (riderTxnsBody._txnMap && riderTxnsBody._txnMap[code]) || {};
+      const txModal = document.getElementById("rider-transactions-modal");
+      if (txModal) txModal.classList.add("hidden");
+      try {
+        const res = await fetch(`/api/bookings/track/${encodeURIComponent(code)}`);
+        if (res.ok) {
+          const td = await res.json();
+          if (td && td.booking) {
+            openRiderReceiptModal(Object.assign({}, fallbackTxn, td.booking, { status: td.booking.status || "completed" }));
+            return;
+          }
+        }
+      } catch (_) {}
+      openRiderReceiptModal(Object.assign({}, fallbackTxn, {
+        booking_code: code,
+        fare_amount: fallbackTxn.amount || 0,
+        rider_name: (currentRider && currentRider.name) || "",
+        rider_plate: (currentRider && currentRider.plate_number) || "",
+        status: "completed",
+      }));
+    });
   }
 
   const openRiderTxnsBtn = document.getElementById("open-rider-txns-btn");

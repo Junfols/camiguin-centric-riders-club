@@ -962,18 +962,28 @@
 
   window.openCustomerReceiptModal = function(isAuto) {
     if (!receiptModal) return;
-    if (isAuto && typeof window.ccrcCloseTripStatusPopup === "function") {
-      window.ccrcCloseTripStatusPopup();
+    if (typeof window.ccrcCloseTripStatusPopup === "function") {
+      try { window.ccrcCloseTripStatusPopup(); } catch (_) {}
+    }
+    const rateEl = document.getElementById("rate-rider-modal");
+    if (rateEl && !rateEl.classList.contains("hidden")) {
+      rateEl.classList.add("hidden");
+      rateEl.style.display = "none";
     }
     const fb = document.getElementById("customer-receipt-dl-feedback");
     if (fb) fb.classList.add("hidden");
     _syncReceiptRateButton();
+    receiptModal.style.display = "flex";
+    receiptModal.style.zIndex = "10080";
     receiptModal.classList.remove("hidden");
+    const card = receiptModal.querySelector(".modal-card");
+    if (card) card.scrollTop = 0;
   };
 
   window.closeCustomerReceiptModal = function(openRatingNow) {
     if (!receiptModal) return;
     receiptModal.classList.add("hidden");
+    receiptModal.style.display = "none";
     const shouldPromptRate = Boolean(openRatingNow || pendingRateAfterReceipt);
     pendingRateAfterReceipt = false;
     if (shouldPromptRate) {
@@ -1591,9 +1601,9 @@
     });
   }
 
-  window.addEventListener("DOMContentLoaded", () => {
-    initMap();
-    syncCustomerVoiceCall(booking);
+  function bootTrackPage() {
+    try { initMap(); } catch (_) {}
+    try { syncCustomerVoiceCall(booking); } catch (_) {}
 
     if (riderCallBtn) {
       riderCallBtn.addEventListener("click", (e) => {
@@ -1604,9 +1614,19 @@
       });
     }
 
+    if (booking && booking.status === "completed" && Number(booking.group_size || 1) <= 1) {
+      maybeAutoOpenCustomerReceipt(booking);
+    }
+
     pollLiveStatus();
     setInterval(pollLiveStatus, 3000);
     pollChatMessages();
     chatPollTimer = setInterval(pollChatMessages, 2500);
-  });
+  }
+
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", bootTrackPage);
+  } else {
+    bootTrackPage();
+  }
 })();

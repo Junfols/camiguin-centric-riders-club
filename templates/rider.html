@@ -366,6 +366,19 @@
       </div>
     </div>
 
+    <!-- Last Completed Trip Receipt Quick-Reopen Banner -->
+    <div id="rider-last-receipt-bar" class="card hidden" style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:12px;padding:12px 14px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1;">
+          <strong style="color:#065f46;font-size:0.9rem;display:block;">✅ Last Trip Completed — Receipt Ready</strong>
+          <span id="rider-last-receipt-summary" style="font-size:0.78rem;color:#047857;display:block;margin-top:2px;">Tap to view, screenshot, or download PNG receipt.</span>
+        </div>
+        <button type="button" id="rider-reopen-last-receipt-btn" class="btn btn-sm btn-primary" style="background:#059669;border-color:#059669;color:#ffffff;font-weight:800;white-space:nowrap;padding:8px 13px;border-radius:10px;cursor:pointer;">
+          🧾 View / Download Receipt
+        </button>
+      </div>
+    </div>
+
     <!-- Active Job (if currently handling one) -->
     <div id="rider-active-job-box" class="card active-job-card hidden">
       <div class="active-job-head">
@@ -713,11 +726,11 @@
 </div>
 
 <!-- Digital Receipt Modal for Rider -->
-<div id="rider-receipt-modal" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')" role="dialog" aria-modal="true" aria-labelledby="rider-receipt-heading">
+<div id="rider-receipt-modal" class="modal-backdrop hidden" onclick="if(event.target===this){if(window.closeRiderReceiptModal){window.closeRiderReceiptModal();}else{this.classList.add('hidden');this.style.display='none';}}" role="dialog" aria-modal="true" aria-labelledby="rider-receipt-heading">
   <div class="modal-card modal-md ccrc-receipt-modal-card">
     <div class="modal-header ccrc-receipt-modal-header">
       <h3 id="rider-receipt-heading" style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:6px;">🧾 Digital Ride Receipt</h3>
-      <button type="button" id="close-rider-receipt-btn" onclick="document.getElementById('rider-receipt-modal')?.classList.add('hidden')" class="ccrc-receipt-close-x" aria-label="Close receipt">&times;</button>
+      <button type="button" id="close-rider-receipt-btn" onclick="if(window.closeRiderReceiptModal){window.closeRiderReceiptModal();}else{var m=document.getElementById('rider-receipt-modal');if(m){m.classList.add('hidden');m.style.display='none';}}" class="ccrc-receipt-close-x" aria-label="Close receipt">&times;</button>
     </div>
     <div class="modal-body" style="padding:14px 16px 18px;">
       <div class="ccrc-receipt-paper" id="rider-receipt-paper">
@@ -788,7 +801,7 @@
           ⬇️ Download Receipt (PNG)
         </button>
         <button type="button" onclick="window.print()" class="btn btn-outline btn-block ccrc-receipt-btn-sub">🖨️ Print / Save PDF</button>
-        <button type="button" onclick="document.getElementById('rider-receipt-modal')?.classList.add('hidden')" class="btn btn-block ccrc-receipt-btn-close">✕ Close</button>
+        <button type="button" onclick="if(window.closeRiderReceiptModal){window.closeRiderReceiptModal();}else{var m=document.getElementById('rider-receipt-modal');if(m){m.classList.add('hidden');m.style.display='none';}}" class="btn btn-block ccrc-receipt-btn-close">✕ Close</button>
       </div>
     </div>
   </div>
@@ -811,7 +824,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/rider.js?v=50&amp;b={{ app_version }}"></script>
+<script src="/static/js/rider.js?v=51&amp;b={{ app_version }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     function updateIdButton() {

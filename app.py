@@ -1220,9 +1220,65 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "active_trips": active_trips,
             })
 
+        recent_completed_booking = None
+        if not booking and not active_trips:
+            lookup_phone = (req_phone or sess_phone or "").strip()
+            can_lookup_recent = bool(lookup_phone) and (
+                _admin_ok() or (bool(sess_phone) and normalize_ph_phone(sess_phone) == normalize_ph_phone(lookup_phone))
+            )
+            if can_lookup_recent:
+                digits_r = "".join(filter(str.isdigit, lookup_phone))
+                last10_r = digits_r[-10:] if len(digits_r) >= 10 else digits_r
+                norm_r = normalize_ph_phone(lookup_phone) or lookup_phone
+                if len(digits_r) >= 10:
+                    rcur = conn.execute("""
+                        SELECT b.*,
+                               r.name AS rider_name, r.bike_model AS rider_bike,
+                               r.plate_number AS rider_plate, r.color AS rider_color,
+                               r.rating_avg AS rider_rating, r.avatar_url AS rider_avatar
+                        FROM bookings b
+                        LEFT JOIN riders r ON b.rider_id = r.id
+                        WHERE (b.customer_phone = ? OR b.customer_phone = ? OR b.customer_phone LIKE ? OR b.customer_phone LIKE ?)
+                          AND b.status = 'completed'
+                        ORDER BY b.id DESC LIMIT 1
+                    """, (lookup_phone, norm_r, f"%{last10_r}", f"0{last10_r}"))
+                else:
+                    rcur = conn.execute("""
+                        SELECT b.*,
+                               r.name AS rider_name, r.bike_model AS rider_bike,
+                               r.plate_number AS rider_plate, r.color AS rider_color,
+                               r.rating_avg AS rider_rating, r.avatar_url AS rider_avatar
+                        FROM bookings b
+                        LEFT JOIN riders r ON b.rider_id = r.id
+                        WHERE (b.customer_phone = ? OR b.customer_phone = ?)
+                          AND b.status = 'completed'
+                        ORDER BY b.id DESC LIMIT 1
+                    """, (lookup_phone, norm_r))
+                rrow = rcur.fetchone()
+                if rrow:
+                    rc_dict = dict(rrow)
+                    comp_raw = (rc_dict.get("completed_at") or rc_dict.get("created_at") or "").strip()
+                    is_recent = True
+                    if comp_raw:
+                        try:
+                            comp_dt = datetime.fromisoformat(comp_raw.replace("Z", "+00:00"))
+                            if comp_dt.tzinfo is not None:
+                                comp_dt = comp_dt.astimezone(timezone(timedelta(hours=8))).replace(tzinfo=None)
+                            age_sec = (get_now_pht() - comp_dt).total_seconds()
+                            is_recent = (-120 <= age_sec <= 1800)
+                        except ValueError:
+                            is_recent = False
+                    if is_recent:
+                        recent_completed_booking = _scrub_if_not_participant(attach_group_metadata(conn, rc_dict))
+
         if sess_code and (not req_code or req_code.upper() == sess_code.upper()):
             session.pop("active_booking_code", None)
-        return jsonify({"active": False, "booking": None, "active_trips": active_trips})
+        return jsonify({
+            "active": False,
+            "booking": None,
+            "active_trips": active_trips,
+            "recent_completed_booking": recent_completed_booking,
+        })
 
     @app.post("/api/customer/register")
     def api_customer_register():

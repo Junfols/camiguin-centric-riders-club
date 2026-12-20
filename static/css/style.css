@@ -8896,23 +8896,27 @@ body.admin-drawer-open {
 }
 
 @media print {
-  /* Scoped Official Digital Ride Receipt print (Customer or Rider modal active) */
+  /* Scoped Official Digital Ride Receipt print (Customer, Rider, or Global modal active) */
   body:has(#receipt-modal:not(.hidden)) *,
-  body:has(#rider-receipt-modal:not(.hidden)) * {
+  body:has(#rider-receipt-modal:not(.hidden)) *,
+  body:has(#ccrc-global-receipt-modal:not(.hidden)) * {
     visibility: hidden !important;
   }
 
   body:has(#receipt-modal:not(.hidden)) #customer-receipt-paper,
   body:has(#receipt-modal:not(.hidden)) #customer-receipt-paper *,
   body:has(#rider-receipt-modal:not(.hidden)) #rider-receipt-paper,
-  body:has(#rider-receipt-modal:not(.hidden)) #rider-receipt-paper * {
+  body:has(#rider-receipt-modal:not(.hidden)) #rider-receipt-paper *,
+  body:has(#ccrc-global-receipt-modal:not(.hidden)) #ccrc-global-receipt-paper,
+  body:has(#ccrc-global-receipt-modal:not(.hidden)) #ccrc-global-receipt-paper * {
     visibility: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
   body:has(#receipt-modal:not(.hidden)) #customer-receipt-paper,
-  body:has(#rider-receipt-modal:not(.hidden)) #rider-receipt-paper {
+  body:has(#rider-receipt-modal:not(.hidden)) #rider-receipt-paper,
+  body:has(#ccrc-global-receipt-modal:not(.hidden)) #ccrc-global-receipt-paper {
     position: fixed !important;
     top: 16px !important;
     left: 50% !important;

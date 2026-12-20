@@ -178,8 +178,12 @@
         return;
       }
 
+      window._ccrcHistoryBookings = {};
       let html = '<div style="display:flex;flex-direction:column;gap:12px;">';
       list.forEach((b) => {
+        if (b && b.booking_code) {
+          window._ccrcHistoryBookings[b.booking_code] = b;
+        }
         const isOngoing = ['broadcast', 'accepted', 'in_progress'].includes(b.status);
         if (isOngoing && b.booking_code) {
           try {
@@ -273,9 +277,10 @@
                 Fare: <strong style="color:var(--primary);font-size:1.05rem;">₱${fare}</strong>
                 ${rider ? `<span class="text-muted">&bull; Rider: <strong>${rider}</strong></span>` : ''}
               </div>
-              <div style="display:flex;gap:8px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${isCompleted ? `<button type="button" onclick="if(window.ccrcOpenGlobalReceiptModal && window._ccrcHistoryBookings && window._ccrcHistoryBookings['${code}']){window.ccrcOpenGlobalReceiptModal(window._ccrcHistoryBookings['${code}'], {role:'customer', trackUrl:'${trackUrl}', trackLabel:'🗺️ View Trip'});}" class="btn btn-sm btn-primary" style="padding:4px 10px;font-size:0.8rem;font-weight:700;background:#0f172a;border-color:#0f172a;color:#fff;cursor:pointer;">🧾 Receipt (PNG)</button>` : ''}
                 <a href="${trackUrl}" class="btn btn-sm ${isOngoing ? 'btn-primary' : 'btn-outline'}" style="padding:4px 10px;font-size:0.8rem;font-weight:700;">
-                  ${isOngoing ? '🗺️ Live GPS Tracking &rarr;' : 'Track / Receipt 🧾'}
+                  ${isOngoing ? '🗺️ Live GPS Tracking &rarr;' : 'Track Details'}
                 </a>
                 <a href="/?pickup=${encodeURIComponent(b.pickup_address || '')}&dropoff=${encodeURIComponent(b.dropoff_address || '')}&service=${encodeURIComponent(b.service_type || 'pahatud')}" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:0.8rem;">
                   Rebook 🛵

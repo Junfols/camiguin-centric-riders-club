@@ -80,6 +80,16 @@
     #ccrc-trip-status-popup:not(.hidden) {
       display: flex !important;
     }
+    #receipt-modal:not(.hidden),
+    #rider-receipt-modal:not(.hidden),
+    #ccrc-global-receipt-modal:not(.hidden) {
+      display: flex !important;
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 10080 !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
     .ccrc-call-avatar-ring {
       width: 78px;
       height: 78px;
@@ -499,6 +509,10 @@
     function isUserBusyNow() {
       const callModal = document.getElementById("ccrc-call-modal");
       if (callModal && !callModal.classList.contains("hidden")) return true;
+      for (const rId of ["receipt-modal", "rider-receipt-modal", "ccrc-global-receipt-modal"]) {
+        const rm = document.getElementById(rId);
+        if (rm && !rm.classList.contains("hidden")) return true;
+      }
       const ae = document.activeElement;
       if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT")) return true;
       return false;
@@ -619,7 +633,7 @@
     window.addEventListener("focus", () => checkForAppUpdate(false));
     window.addEventListener("online", () => checkForAppUpdate(true));
     setTimeout(() => checkForAppUpdate(true), 4500);
-    setInterval(() => checkForAppUpdate(true), 3 * 60 * 1000);
+    setInterval(() => checkForAppUpdate(true), 45 * 1000);
 
     window.ccrcForceAppRefresh = async function() {
       try {
@@ -2264,6 +2278,263 @@
           return { ok: false, error: err && err.message ? err.message : String(err) };
         }
       };
+    })();
+  </script>
+
+  <!-- Global Official Digital Ride Receipt Modal (Home, Ride History, Rider Earnings, Fallback) -->
+  <div id="ccrc-global-receipt-modal" class="modal-backdrop hidden" onclick="if(event.target===this && window.ccrcCloseGlobalReceiptModal){window.ccrcCloseGlobalReceiptModal();}" role="dialog" aria-modal="true" aria-labelledby="ccrc-global-receipt-heading">
+    <div class="modal-card modal-md ccrc-receipt-modal-card">
+      <div class="modal-header ccrc-receipt-modal-header">
+        <h3 id="ccrc-global-receipt-heading" style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:6px;">🧾 Digital Ride Receipt</h3>
+        <button type="button" id="ccrc-global-receipt-close-x" onclick="if(window.ccrcCloseGlobalReceiptModal){window.ccrcCloseGlobalReceiptModal();}" class="ccrc-receipt-close-x" aria-label="Close receipt">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="ccrc-receipt-paper" id="ccrc-global-receipt-paper">
+          <div class="ccrc-receipt-brand-top">
+            <img src="/static/icons/logo.png?v=3" alt="CCRC" class="ccrc-receipt-logo">
+            <div class="ccrc-receipt-brand-copy">
+              <span class="ccrc-receipt-eyebrow">Official Digital Receipt</span>
+              <h2 class="ccrc-receipt-club-name">CAMIGUIN CENTRIC RIDERS CLUB</h2>
+              <small class="ccrc-receipt-club-sub">Verified Island Transport &bull; Official Island Tariff</small>
+            </div>
+          </div>
+
+          <div class="ccrc-receipt-stamp-row">
+            <span id="g-modal-status-pill" class="ccrc-receipt-status-pill is-completed">✓ TRIP COMPLETED &bull; PAID</span>
+            <span id="g-modal-datetime" class="ccrc-receipt-dt"></span>
+          </div>
+
+          <div class="ccrc-receipt-route-box">
+            <div class="ccrc-receipt-route-row">
+              <span class="ccrc-receipt-route-dot is-pickup" aria-hidden="true"></span>
+              <div>
+                <span class="ccrc-receipt-route-lbl">Pickup</span>
+                <div id="g-modal-pickup" class="ccrc-receipt-route-val">—</div>
+              </div>
+            </div>
+            <div class="ccrc-receipt-route-row">
+              <span class="ccrc-receipt-route-dot is-dropoff" aria-hidden="true"></span>
+              <div>
+                <span class="ccrc-receipt-route-lbl">Destination</span>
+                <div id="g-modal-dropoff" class="ccrc-receipt-route-val">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ccrc-receipt-rows">
+            <div class="ccrc-receipt-row"><span>Booking Code:</span><strong id="g-modal-code" class="ccrc-receipt-mono">CCRC-0000</strong></div>
+            <div class="ccrc-receipt-row"><span>Passenger:</span><strong id="g-modal-customer">-</strong></div>
+            <div class="ccrc-receipt-row"><span>Rider:</span><strong id="g-modal-rider">-</strong></div>
+            <div id="g-modal-plate-row" class="ccrc-receipt-row hidden"><span>Plate No.:</span><strong id="g-modal-plate" class="ccrc-receipt-mono">-</strong></div>
+            <div class="ccrc-receipt-row"><span>Service:</span><span id="g-modal-service" style="text-transform:uppercase;font-weight:700;">-</span></div>
+            <div class="ccrc-receipt-row"><span>Distance:</span><span id="g-modal-km">0 km</span></div>
+            <div class="ccrc-receipt-row"><span>Payment:</span><span id="g-modal-payment" style="text-transform:uppercase;font-weight:700;">CASH</span></div>
+            <div id="g-modal-fare-row" class="ccrc-receipt-row hidden"><span>Delivery Fare:</span><span id="g-modal-fare">₱0</span></div>
+            <div id="g-modal-purchase-row" class="ccrc-receipt-row hidden"><span>Pinalit (gi-input sa rider):</span><span id="g-modal-purchase">₱0</span></div>
+            <div id="g-modal-promo-row" class="ccrc-receipt-row hidden" style="color:#16a34a;"><span>Voucher Discount:</span><strong id="g-modal-discount">-₱0</strong></div>
+          </div>
+
+          <div class="ccrc-receipt-total-bar">
+            <span id="g-modal-total-label">Total Fare</span>
+            <span id="g-modal-total" class="ccrc-receipt-total-amt">₱0</span>
+          </div>
+
+          <div id="g-modal-receipt-img-wrap" class="hidden" style="margin:0 12px 12px;border-top:1px dashed #cbd5e1;padding-top:10px;text-align:center;">
+            <strong style="display:block;font-size:0.8rem;margin-bottom:6px;color:#334155;">Store Official Receipt / Photo Proof:</strong>
+            <a id="g-modal-receipt-img-link" href="#" target="_blank" rel="noopener">
+              <img id="g-modal-receipt-img" src="" alt="Resibo" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;">
+            </a>
+          </div>
+        </div>
+
+        <div class="ccrc-receipt-screenshot-hint">
+          📸 Pwede i-screenshot kining resibo o pindota ang <strong>Download Receipt (PNG)</strong> aron ma-save sa imong cellphone.
+        </div>
+        <div id="global-receipt-dl-feedback" class="ccrc-receipt-dl-feedback hidden"></div>
+
+        <div class="ccrc-receipt-actions">
+          <button type="button" id="global-download-receipt-btn" class="btn btn-primary btn-block ccrc-receipt-btn-dl">
+            ⬇️ Download Receipt (PNG)
+          </button>
+          <div class="ccrc-receipt-actions-row">
+            <button type="button" onclick="window.print()" class="btn btn-outline ccrc-receipt-btn-sub">🖨️ Print / PDF</button>
+            <a id="global-receipt-track-link" href="#" class="btn btn-outline ccrc-receipt-btn-rate hidden" style="text-decoration:none;text-align:center;display:inline-flex;align-items:center;justify-content:center;">⭐ Rate Rider</a>
+          </div>
+          <button type="button" onclick="if(window.ccrcCloseGlobalReceiptModal){window.ccrcCloseGlobalReceiptModal();}" class="btn btn-block ccrc-receipt-btn-close">✕ Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      let _currentGlobalReceiptData = null;
+
+      window.ccrcCloseGlobalReceiptModal = function() {
+        const modal = document.getElementById("ccrc-global-receipt-modal");
+        if (!modal) return;
+        modal.classList.add("hidden");
+        modal.style.display = "none";
+      };
+
+      window.ccrcOpenGlobalReceiptModal = function(jobObj, opts) {
+        const modal = document.getElementById("ccrc-global-receipt-modal");
+        if (!modal || !jobObj) return false;
+        const cfg = opts || {};
+        const role = cfg.role === "rider" ? "rider" : "customer";
+        const j = jobObj;
+
+        if (typeof window.ccrcCloseTripStatusPopup === "function") {
+          try { window.ccrcCloseTripStatusPopup(); } catch (_) {}
+        }
+
+        const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+        const fb = document.getElementById("global-receipt-dl-feedback");
+        if (fb) fb.classList.add("hidden");
+
+        const isComp = String(j.status || "completed").toLowerCase() === "completed";
+        const pill = document.getElementById("g-modal-status-pill");
+        if (pill) {
+          pill.textContent = isComp ? "✓ TRIP COMPLETED • PAID" : "● LIVE TRIP RECEIPT";
+          pill.classList.toggle("is-completed", isComp);
+          pill.classList.toggle("is-live", !isComp);
+        }
+
+        const dtStr = typeof window.ccrcFormatReceiptDateTime === "function"
+          ? window.ccrcFormatReceiptDateTime(j.completed_at || j.updated_at || j.created_at)
+          : String(j.completed_at || j.created_at || "").slice(0, 16).replace("T", " ");
+        setT("g-modal-datetime", dtStr);
+        setT("g-modal-pickup", j.pickup_address || j.pickup_location || "Camiguin Island");
+        setT("g-modal-dropoff", j.dropoff_address || j.dropoff_location || "Camiguin Island");
+        setT("g-modal-code", j.booking_code || "CCRC-0000");
+        setT("g-modal-customer", role === "rider" && j.customer_phone ? `${j.customer_name || "Passenger"} (${j.customer_phone})` : (j.customer_name || "Passenger"));
+        setT("g-modal-rider", j.rider_name || "Club Rider");
+
+        const plateVal = j.rider_plate || "";
+        const plateRow = document.getElementById("g-modal-plate-row");
+        setT("g-modal-plate", plateVal || "-");
+        if (plateRow) plateRow.classList.toggle("hidden", !plateVal);
+
+        const svcRaw = String(j.service_type || "pahatud").toLowerCase();
+        const isTour = svcRaw === "tour_guide" || svcRaw === "tour";
+        const svcLabels = {
+          pahatud: "PAHATUD (PASSENGER)",
+          padala: "PADALA (COURIER)",
+          pabili: "PABILI (BUY-FOR-ME)",
+          pasugo: "PASUGO (ERRAND)",
+          pabayad: "PABAYAD (PORT & BILLS)",
+          tour_guide: "1-DAY TOUR GUIDE",
+          tour: "1-DAY TOUR GUIDE",
+        };
+        setT("g-modal-service", isTour ? "🏝️ 1-DAY TOUR GUIDE" : svcRaw.toUpperCase());
+        setT("g-modal-km", isTour ? "1 Full Day (Fixed Package)" : `${j.estimated_km || 0} km`);
+        setT("g-modal-payment", String(j.payment_method || "CASH").toUpperCase());
+
+        const fareN = Number(j.fare_amount || j.amount || 0);
+        const boughtN = Number(j.purchase_amount || 0);
+        const discN = Number(j.discount_amount || 0);
+        const fmt = (n, d) => "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+        const fareRow = document.getElementById("g-modal-fare-row");
+        const buyRow = document.getElementById("g-modal-purchase-row");
+        if (boughtN > 0) {
+          setT("g-modal-fare", fmt(fareN, 0));
+          setT("g-modal-purchase", fmt(boughtN, 2));
+          if (fareRow) fareRow.classList.remove("hidden");
+          if (buyRow) buyRow.classList.remove("hidden");
+        } else {
+          if (fareRow) fareRow.classList.add("hidden");
+          if (buyRow) buyRow.classList.add("hidden");
+        }
+
+        const promoRow = document.getElementById("g-modal-promo-row");
+        if (discN > 0) {
+          setT("g-modal-discount", "-" + fmt(discN, 0));
+          if (promoRow) promoRow.classList.remove("hidden");
+        } else if (promoRow) {
+          promoRow.classList.add("hidden");
+        }
+
+        setT("g-modal-total-label", role === "rider" ? "Total Collected" : (isTour ? "Package Total" : "Total Fare"));
+        setT("g-modal-total", fmt(fareN + boughtN, boughtN > 0 ? 2 : 0));
+
+        const imgWrap = document.getElementById("g-modal-receipt-img-wrap");
+        const imgLink = document.getElementById("g-modal-receipt-img-link");
+        const imgEl = document.getElementById("g-modal-receipt-img");
+        if (j.receipt_url) {
+          if (imgWrap) imgWrap.classList.remove("hidden");
+          if (imgLink) imgLink.href = j.receipt_url;
+          if (imgEl) imgEl.src = j.receipt_url;
+        } else if (imgWrap) {
+          imgWrap.classList.add("hidden");
+        }
+
+        const trackLink = document.getElementById("global-receipt-track-link");
+        if (trackLink) {
+          if (cfg.trackUrl) {
+            trackLink.href = cfg.trackUrl;
+            trackLink.textContent = cfg.trackLabel || "⭐ Rate Rider";
+            trackLink.classList.remove("hidden");
+          } else {
+            trackLink.classList.add("hidden");
+          }
+        }
+
+        const extraPax = String(j.item_notes || "").toLowerCase().includes("passenger +1");
+        _currentGlobalReceiptData = {
+          role,
+          status: j.status || "completed",
+          bookingCode: j.booking_code || "",
+          createdAt: j.created_at || "",
+          completedAt: j.completed_at || j.updated_at || "",
+          customerName: j.customer_name || "Passenger",
+          riderName: j.rider_name || "Club Rider",
+          riderPlate: plateVal,
+          serviceLabel: svcLabels[svcRaw] || svcRaw.toUpperCase(),
+          isTour,
+          distanceKm: j.estimated_km || 0,
+          extraPassenger: extraPax,
+          paymentMethod: j.payment_method || "CASH",
+          promoCode: j.promo_code || "",
+          discountAmount: discN,
+          fareAmount: fareN,
+          purchaseAmount: boughtN,
+          pickup: j.pickup_address || j.pickup_location || "",
+          dropoff: j.dropoff_address || j.dropoff_location || "",
+          totalLabel: role === "rider" ? "TOTAL COLLECTED" : (isTour ? "PACKAGE TOTAL PAID" : "TOTAL FARE PAID"),
+        };
+
+        modal.style.display = "flex";
+        modal.style.zIndex = "10080";
+        modal.classList.remove("hidden");
+        const card = modal.querySelector(".modal-card");
+        if (card) card.scrollTop = 0;
+
+        if (cfg.chime && typeof window.playDispatchChime === "function") {
+          try { window.playDispatchChime(); } catch (_) {}
+        }
+        if (cfg.vibrate && "vibrate" in navigator) {
+          try { navigator.vibrate([160, 70, 160]); } catch (_) {}
+        }
+        return true;
+      };
+
+      const gDlBtn = document.getElementById("global-download-receipt-btn");
+      if (gDlBtn) {
+        gDlBtn.addEventListener("click", () => {
+          if (!_currentGlobalReceiptData || typeof window.ccrcDownloadReceiptPng !== "function") {
+            window.print();
+            return;
+          }
+          window.ccrcDownloadReceiptPng(_currentGlobalReceiptData, "global-receipt-dl-feedback");
+        });
+      }
+
+      document.addEventListener("keydown", function(ev) {
+        if (ev.key === "Escape") {
+          window.ccrcCloseGlobalReceiptModal();
+        }
+      });
     })();
   </script>
 </body>

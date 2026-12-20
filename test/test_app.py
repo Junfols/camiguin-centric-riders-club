@@ -2957,11 +2957,13 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
             "service_type": "pahatud",
         }).get_json()["booking"]
 
-        # Shared Canvas PNG receipt generator is loaded on customer, rider, and track pages
-        for route in ("/", "/rider", f"/track/{bk['booking_code']}"):
+        # Shared Canvas PNG receipt generator + Global Receipt Modal on customer, rider, history, and track pages
+        for route in ("/", "/rider", "/history", f"/track/{bk['booking_code']}"):
             html = self.client.get(route).get_data(as_text=True)
             self.assertIn("window.ccrcDownloadReceiptPng = async function", html)
             self.assertIn("window.ccrcFormatReceiptDateTime = function", html)
+            self.assertIn('id="ccrc-global-receipt-modal"', html)
+            self.assertIn("window.ccrcOpenGlobalReceiptModal = function", html)
 
         # Customer tracking receipt modal elements
         track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
@@ -2978,9 +2980,11 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         ):
             self.assertIn(token, track_html)
 
-        # Rider receipt modal elements
+        # Rider receipt modal & quick-reopen banner elements
         rider_html = self.client.get("/rider").get_data(as_text=True)
         for token in (
+            'id="rider-last-receipt-bar"',
+            'id="rider-reopen-last-receipt-btn"',
             'id="rider-receipt-paper"',
             'id="r-modal-status-pill"',
             'id="r-modal-datetime"',
@@ -3008,17 +3012,44 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
             "function openRiderReceiptModal",
             "openRiderReceiptModal(completedJob)",
             "window.ccrcDownloadReceiptPng",
+            "rider-txn-receipt-btn",
         ):
             self.assertIn(token, rider_js)
 
         with self.client.get("/static/js/app.js") as a:
             app_js = a.get_data(as_text=True)
-        self.assertIn("Open & Download Receipt", app_js)
+        self.assertIn("ccrcOpenGlobalReceiptModal", app_js)
+        self.assertIn("recent_completed_booking", app_js)
 
         with self.client.get("/static/css/style.css") as c:
             css = c.get_data(as_text=True)
         for token in (".ccrc-receipt-paper", ".ccrc-receipt-total-bar", ".ccrc-receipt-btn-dl"):
             self.assertIn(token, css)
+
+        # Phone-based recent_completed_booking lookup: works for authenticated owner, blocked for stranger
+        from db import get_connection, register_rider, update_booking_status
+        conn = get_connection(self.db_path)
+        try:
+            r_id = register_rider(conn, "Receipt Rider", "09175558899", "pass1234", "Honda Click", "1001-77777", "Mambajao")
+            conn.execute("UPDATE bookings SET rider_id = ? WHERE id = ?", (r_id, bk["id"]))
+            update_booking_status(conn, bk["id"], "completed")
+            conn.commit()
+        finally:
+            conn.close()
+
+        stranger = self.app.test_client()
+        s_resp = stranger.get("/api/customer/active-booking?phone=09175559911").get_json()
+        self.assertIsNone(s_resp.get("recent_completed_booking"))
+
+        with self.client.session_transaction() as sess:
+            sess["customer_phone"] = "09175559911"
+            sess.pop("active_booking_code", None)
+        own_resp = self.client.get("/api/customer/active-booking?phone=09175559911").get_json()
+        self.assertFalse(own_resp["active"])
+        self.assertIsNone(own_resp["booking"])
+        self.assertIsNotNone(own_resp.get("recent_completed_booking"))
+        self.assertEqual(own_resp["recent_completed_booking"]["booking_code"], bk["booking_code"])
+        self.assertEqual(own_resp["recent_completed_booking"]["status"], "completed")
 
 
 if __name__ == "__main__":

@@ -5924,33 +5924,66 @@
           });
         }
       } else {
+        const completedCandidate =
+          (data.booking && data.booking.status === "completed" && (!data.active_trips || data.active_trips.length === 0))
+            ? data.booking
+            : (data.recent_completed_booking && data.recent_completed_booking.status === "completed" && (!data.active_trips || data.active_trips.length === 0))
+              ? data.recent_completed_booking
+              : null;
+
+        if (completedCandidate) {
+          const allDone = data.group_summary
+            ? Number(data.group_summary.active_count || 0) === 0
+            : true;
+          if (allDone) {
+            const seenKey = `ccrc_receipt_popup_seen_${completedCandidate.booking_code || completedCandidate.id}`;
+            let alreadySeen = false;
+            try {
+              alreadySeen = sessionStorage.getItem(seenKey) === "1" || localStorage.getItem(seenKey) === "1";
+            } catch (_) {}
+            if (!alreadySeen) {
+              try {
+                sessionStorage.setItem(seenKey, "1");
+                localStorage.setItem(seenKey, "1");
+              } catch (_) {}
+              if (typeof window.ccrcOpenGlobalReceiptModal === "function") {
+                window.ccrcOpenGlobalReceiptModal(completedCandidate, {
+                  role: "customer",
+                  trackUrl: `/track/${encodeURIComponent(completedCandidate.booking_code)}`,
+                  trackLabel: "⭐ Rate Rider",
+                  chime: true,
+                  vibrate: true,
+                });
+              } else if (typeof window.ccrcShowTripStatusPopup === "function") {
+                const fareVal = Number(completedCandidate.fare_amount || 0) + Number(completedCandidate.purchase_amount || 0);
+                window.ccrcShowTripStatusPopup({
+                  onceKey: `customer:${completedCandidate.booking_code}:completed`,
+                  variant: "accepted",
+                  badge: "TRIP COMPLETED • RECEIPT READY",
+                  title: "Nahuman na ang Imong Biyahe!",
+                  message: "Andam na ang imong Official Digital Receipt — ablihi aron ma-download (.PNG) o ma-screenshot.",
+                  avatarUrl: completedCandidate.rider_avatar || "",
+                  personLabel: "Club Rider",
+                  personName: completedCandidate.rider_name || "Club Rider",
+                  personValue: completedCandidate.rider_name || "",
+                  pickup: completedCandidate.pickup_address || "",
+                  dropoff: completedCandidate.dropoff_address || "",
+                  bookingCode: completedCandidate.booking_code || "",
+                  fareText: fareVal > 0 ? `Total: ₱${Math.round(fareVal)}` : "",
+                  ctaUrl: `/track/${encodeURIComponent(completedCandidate.booking_code)}`,
+                  ctaLabel: "🧾 Open & Download Receipt",
+                  dismissLabel: "Close",
+                });
+              }
+            }
+          }
+        }
+
         if (data.booking && (!data.active_trips || data.active_trips.length === 0)) {
           const allDone = data.group_summary
             ? Number(data.group_summary.active_count || 0) === 0
             : (data.booking.status === "completed" || data.booking.status === "cancelled");
           if (allDone) {
-            if (data.booking.status === "completed" && typeof window.ccrcShowTripStatusPopup === "function") {
-              const cb = data.booking;
-              const fareVal = Number(cb.fare_amount || 0) + Number(cb.purchase_amount || 0);
-              window.ccrcShowTripStatusPopup({
-                onceKey: `customer:${cb.booking_code}:completed`,
-                variant: "accepted",
-                badge: "TRIP COMPLETED • RECEIPT READY",
-                title: "Nahuman na ang Imong Biyahe!",
-                message: "Andam na ang imong Official Digital Receipt — ablihi aron ma-download (.PNG) o ma-screenshot.",
-                avatarUrl: cb.rider_avatar || "",
-                personLabel: "Club Rider",
-                personName: cb.rider_name || "Club Rider",
-                personValue: cb.rider_name || "",
-                pickup: cb.pickup_address || "",
-                dropoff: cb.dropoff_address || "",
-                bookingCode: cb.booking_code || "",
-                fareText: fareVal > 0 ? `Total: ₱${Math.round(fareVal)}` : "",
-                ctaUrl: `/track/${encodeURIComponent(cb.booking_code)}`,
-                ctaLabel: "🧾 Open & Download Receipt",
-                dismissLabel: "Close",
-              });
-            }
             try {
               localStorage.removeItem("ccrc_active_booking");
             } catch (_) {}
@@ -5959,6 +5992,11 @@
             renderExtraActiveTrips([]);
             updateActiveTripNavLinks(null);
           }
+        } else if (!data.booking && (!data.active_trips || data.active_trips.length === 0)) {
+          const card = document.getElementById("customer-active-ride-card");
+          if (card) card.classList.add("hidden");
+          renderExtraActiveTrips([]);
+          updateActiveTripNavLinks(null);
         }
       }
     } catch (_) {}
