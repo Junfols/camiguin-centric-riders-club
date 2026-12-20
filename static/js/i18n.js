@@ -1473,6 +1473,24 @@
       zh: "跑腿 / 配送类型：",
       ja: "お使い・配送の種類：",
     },
+    "🏷️ Passenger Discount / Hangyo": {
+      ceb: "🏷️ Diskwento / Hangyo sa Pasahero",
+      fil: "🏷️ Diskwento / Tawad ng Pasahero",
+      zh: "🏷️ 乘客议价折扣",
+      ja: "🏷️ 乗客割引・料金調整",
+    },
+    "Original Fare:": {
+      ceb: "Orihinal nga Plete:",
+      fil: "Orihinal na Pamasahe:",
+      zh: "原价车费：",
+      ja: "元の運賃：",
+    },
+    "Fare Discount:": {
+      ceb: "Diskwento sa Plete:",
+      fil: "Diskwento sa Pamasahe:",
+      zh: "车费折扣：",
+      ja: "運賃割引：",
+    },
   };
 
   function getStoredLang() {

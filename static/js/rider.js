@@ -1202,6 +1202,7 @@
       }
     }
 
+    renderRiderDiscountSection(job);
     renderRiderReceiptSection(job);
     renderJobOnRiderMap(job);
   }
@@ -1209,10 +1210,172 @@
   function updateRiderFareLabel(job) {
     if (!activeJobFare || !job) return;
     const fare = Number(job.fare_amount) || 0;
+    const disc = Number(job.discount_amount) || 0;
+    const orig = Math.round(fare + disc);
     const bought = Number(job.purchase_amount) || 0;
+    const discTag = disc > 0 ? ` (was ₱${orig.toLocaleString("en-PH")} · -₱${Math.round(disc)} off)` : "";
     activeJobFare.textContent = bought > 0
-      ? `Total to Collect: ₱${Math.round(fare + bought)} (Fare ₱${Math.round(fare)} + Items ₱${bought.toFixed(2)})`
-      : `Fare to Collect: ₱${Math.round(fare)}`;
+      ? `Total to Collect: ₱${Math.round(fare + bought).toLocaleString("en-PH")} (Fare ₱${Math.round(fare)}${discTag} + Items ₱${bought.toFixed(2)})`
+      : `Fare to Collect: ₱${Math.round(fare).toLocaleString("en-PH")}${discTag}`;
+  }
+
+  function renderRiderDiscountSection(job) {
+    const box = document.getElementById("rider-discount-box");
+    const pillsWrap = document.getElementById("rider-discount-quick-pills");
+    const statusPill = document.getElementById("rider-discount-status-pill");
+    const finalInput = document.getElementById("rider-final-fare-input");
+    const resetBtn = document.getElementById("rider-reset-discount-btn");
+    const noteEl = document.getElementById("rider-discount-note");
+    if (!box) return;
+    if (!job || job.status === "completed" || job.status === "cancelled") {
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+
+    const curFare = Number(job.fare_amount) || 0;
+    const curDisc = Number(job.discount_amount) || 0;
+    const origFare = Math.round(curFare + curDisc);
+
+    if (finalInput) {
+      finalInput.max = String(origFare);
+      finalInput.placeholder = origFare > 5
+        ? `Agreed fare (e.g. ${Math.floor((origFare - 1) / 5) * 5})`
+        : "Agreed fare (₱)";
+      if (document.activeElement !== finalInput) {
+        finalInput.value = curDisc > 0 ? String(Math.round(curFare)) : "";
+      }
+    }
+
+    if (statusPill) {
+      if (curDisc > 0) {
+        statusPill.textContent = `-₱${Math.round(curDisc)} Applied ✓`;
+        statusPill.style.background = "#dcfce7";
+        statusPill.style.color = "#15803d";
+      } else {
+        statusPill.textContent = "Optional";
+        statusPill.style.background = "#e2e8f0";
+        statusPill.style.color = "#475569";
+      }
+    }
+
+    if (resetBtn) {
+      resetBtn.classList.toggle("hidden", !(curDisc > 0));
+    }
+
+    if (noteEl) {
+      noteEl.textContent = curDisc > 0
+        ? `Original ₱${origFare.toLocaleString("en-PH")} − ₱${Math.round(curDisc)} discount = Final Fare ₱${Math.round(curFare).toLocaleString("en-PH")} (visible to passenger).`
+        : `Original Fare: ₱${origFare.toLocaleString("en-PH")} • Tap a quick option or type the agreed fare if passenger asks for a discount.`;
+    }
+
+    if (pillsWrap) {
+      const options = [];
+      const seenTargets = new Set();
+      const addOpt = (target, label) => {
+        const t = Math.round(target);
+        if (t < 0 || t >= origFare || seenTargets.has(t)) return;
+        seenTargets.add(t);
+        options.push({ target: t, disc: origFare - t, label });
+      };
+
+      // Smart round-down to nearest ₱5 and ₱10 (e.g., ₱83 -> Round to ₱80 (-₱3)!)
+      const floor5 = Math.floor(origFare / 5) * 5;
+      if (floor5 > 0 && floor5 < origFare) {
+        addOpt(floor5, `Round to ₱${floor5} (-₱${origFare - floor5})`);
+      }
+      const floor10 = Math.floor(origFare / 10) * 10;
+      if (floor10 > 0 && floor10 < origFare) {
+        addOpt(floor10, `Round to ₱${floor10} (-₱${origFare - floor10})`);
+      }
+      if (origFare - 5 >= 10) addOpt(origFare - 5, `-₱5 (₱${origFare - 5})`);
+      if (origFare - 10 >= 10) addOpt(origFare - 10, `-₱10 (₱${origFare - 10})`);
+      if (origFare - 20 >= 20 && options.length < 3) addOpt(origFare - 20, `-₱20 (₱${origFare - 20})`);
+
+      pillsWrap.innerHTML = options.slice(0, 3).map((opt) => {
+        const isActive = curDisc > 0 && Math.abs(curFare - opt.target) < 0.01;
+        return `<button type="button" class="rider-discount-pill${isActive ? " active" : ""}" data-final-fare="${opt.target}">${escapeHtml(opt.label)}</button>`;
+      }).join("");
+    }
+  }
+
+  async function applyRiderFareDiscount(targetFinalFare) {
+    if (!activeJob) {
+      alert("No active trip found.");
+      return;
+    }
+    const curFare = Number(activeJob.fare_amount) || 0;
+    const curDisc = Number(activeJob.discount_amount) || 0;
+    const origFare = Math.round(curFare + curDisc);
+    const cleanFinal = Number(targetFinalFare);
+    if (!Number.isFinite(cleanFinal) || cleanFinal < 0) {
+      alert("Please enter a valid agreed fare amount (for example: 80).");
+      return;
+    }
+    if (cleanFinal > origFare) {
+      alert(`Agreed fare (₱${cleanFinal}) cannot be higher than the original fare (₱${origFare}).`);
+      return;
+    }
+    const applyBtn = document.getElementById("rider-apply-discount-btn");
+    const resetBtn = document.getElementById("rider-reset-discount-btn");
+    if (applyBtn) applyBtn.disabled = true;
+    if (resetBtn) resetBtn.disabled = true;
+    try {
+      const res = await fetch(`/api/bookings/${activeJob.id}/discount`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ final_fare: cleanFinal }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not apply discount.");
+      activeJob.fare_amount = data.fare_amount;
+      activeJob.discount_amount = data.discount_amount;
+      updateRiderFareLabel(activeJob);
+      renderRiderDiscountSection(activeJob);
+      renderRiderReceiptSection(activeJob);
+      pollRiderChat();
+    } catch (err) {
+      alert(err.message || "Could not apply fare discount.");
+    } finally {
+      if (applyBtn) applyBtn.disabled = false;
+      if (resetBtn) resetBtn.disabled = false;
+    }
+  }
+
+  const riderDiscountQuickPills = document.getElementById("rider-discount-quick-pills");
+  if (riderDiscountQuickPills) {
+    riderDiscountQuickPills.addEventListener("click", (e) => {
+      const btn = e.target.closest(".rider-discount-pill");
+      if (!btn) return;
+      const targetVal = parseFloat(btn.getAttribute("data-final-fare"));
+      if (Number.isFinite(targetVal)) {
+        applyRiderFareDiscount(targetVal);
+      }
+    });
+  }
+
+  const riderApplyDiscountBtn = document.getElementById("rider-apply-discount-btn");
+  const riderFinalFareInput = document.getElementById("rider-final-fare-input");
+  const riderResetDiscountBtn = document.getElementById("rider-reset-discount-btn");
+  if (riderApplyDiscountBtn && riderFinalFareInput) {
+    riderApplyDiscountBtn.addEventListener("click", () => {
+      const val = parseFloat(riderFinalFareInput.value);
+      applyRiderFareDiscount(val);
+    });
+    riderFinalFareInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const val = parseFloat(riderFinalFareInput.value);
+        applyRiderFareDiscount(val);
+      }
+    });
+  }
+  if (riderResetDiscountBtn) {
+    riderResetDiscountBtn.addEventListener("click", () => {
+      if (!activeJob) return;
+      const origFare = Math.round((Number(activeJob.fare_amount) || 0) + (Number(activeJob.discount_amount) || 0));
+      applyRiderFareDiscount(origFare);
+    });
   }
 
   function renderRiderReceiptSection(job) {
@@ -1696,12 +1859,20 @@
     if (plateEl) plateEl.textContent = plateVal || "-";
     if (plateRow) plateRow.classList.toggle("hidden", !plateVal);
 
+    const origFareRow = document.getElementById("r-modal-orig-fare-row");
+    const origFareEl = document.getElementById("r-modal-orig-fare");
     const promoRow = document.getElementById("r-modal-promo-row");
+    const promoLabel = document.getElementById("r-modal-promo-label");
     const promoDiscount = document.getElementById("r-modal-discount");
-    if (job.discount_amount && job.discount_amount > 0) {
-      if (promoDiscount) promoDiscount.textContent = `-₱${job.discount_amount}`;
+    const discN = Number(job.discount_amount || 0);
+    if (discN > 0) {
+      if (origFareEl) origFareEl.textContent = `₱${Math.round(fareN + discN).toLocaleString("en-PH")}`;
+      if (promoLabel) promoLabel.textContent = job.promo_code ? `Voucher (${job.promo_code}):` : "Fare Discount:";
+      if (promoDiscount) promoDiscount.textContent = `-₱${Math.round(discN).toLocaleString("en-PH")}`;
+      origFareRow?.classList.remove("hidden");
       promoRow?.classList.remove("hidden");
     } else {
+      origFareRow?.classList.add("hidden");
       promoRow?.classList.add("hidden");
     }
 

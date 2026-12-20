@@ -41,9 +41,9 @@
     </h1>
     <div class="text-muted" style="font-size:0.86rem;">
       {% if booking.service_type in ('tour_guide', 'tour') %}
-        Package Rate: <strong>₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; <strong>🏝️ Fixed 1-Day Package</strong>
+        Package Rate: <strong id="track-live-fare">₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; <strong>🏝️ Fixed 1-Day Package</strong>
       {% else %}
-        Fare: <strong>₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; Distance: <strong>{{ booking.estimated_km }} km</strong>
+        Fare: <strong id="track-live-fare">₱{{ '{:,.0f}'.format(booking.fare_amount) }}</strong> &bull; Distance: <strong>{{ booking.estimated_km }} km</strong>
         {% if booking.service_type in ('surprise', 'surprise_delivery') %}
           &bull; <span class="badge" style="background:#ffe4e6;color:#be123c;border:1px solid #fda4af;font-weight:700;padding:2px 8px;border-radius:999px;font-size:0.75rem;">🎁 Surprise Delivery · Handle With Care</span>
         {% endif %}
@@ -51,6 +51,8 @@
           &bull; <span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700;padding:2px 8px;border-radius:999px;font-size:0.75rem;">👥 Passenger +1 (×2 Fare)</span>
         {% endif %}
       {% endif %}
+      {% set disc_val = booking.discount_amount or 0 %}
+      <span id="track-discount-badge" class="badge {% if not (disc_val > 0) %}hidden{% endif %}" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;padding:2px 8px;border-radius:999px;font-size:0.75rem;margin-left:4px;">🏷️ -₱{{ '{:,.0f}'.format(disc_val) }} Discount</span>
       {% if booking.estimated_budget and booking.estimated_budget > 0 %}
         &bull; Shopping Budget: <strong>₱{{ '{:,.0f}'.format(booking.estimated_budget) }}</strong>
       {% endif %}
@@ -347,9 +349,9 @@
             {% endif %}
             {% endif %}
             <div class="ccrc-receipt-row"><span>Payment:</span><span style="text-transform:uppercase;font-weight:700;">{{ booking.payment_method or 'CASH' }}</span></div>
-            {% if booking.promo_code %}
-            <div class="ccrc-receipt-row" style="color:#16a34a;"><span>Voucher ({{ booking.promo_code }}):</span><strong>-₱{{ '{:,.0f}'.format(booking.discount_amount or 0) }}</strong></div>
-            {% endif %}
+            {% set disc = (booking.discount_amount or 0) %}
+            <div id="modal-orig-fare-row" class="ccrc-receipt-row {% if not (disc > 0) %}hidden{% endif %}"><span>Original Fare:</span><span id="modal-orig-fare">₱{{ '{:,.0f}'.format((booking.fare_amount or 0) + disc) }}</span></div>
+            <div id="modal-promo-row" class="ccrc-receipt-row {% if not (disc > 0) %}hidden{% endif %}" style="color:#16a34a;"><span id="modal-promo-label">{{ 'Voucher (' ~ booking.promo_code ~ '):' if booking.promo_code else 'Fare Discount:' }}</span><strong id="modal-discount-amount">-₱{{ '{:,.0f}'.format(disc) }}</strong></div>
             {% set bought = (booking.purchase_amount or 0) %}
             <div id="modal-fare-row" class="ccrc-receipt-row {% if not bought > 0 %}hidden{% endif %}"><span>Delivery Fare:</span><span>₱<span id="modal-fare-only">{{ '{:,.0f}'.format(booking.fare_amount) }}</span></span></div>
             <div id="modal-purchase-row" class="ccrc-receipt-row {% if not bought > 0 %}hidden{% endif %}"><span>Purchased Items (Rider Input):</span><span>₱<span id="modal-purchase-amount">{{ '{:,.2f}'.format(bought) }}</span></span></div>
@@ -516,6 +518,6 @@
 <script>
   window.INITIAL_BOOKING = {{ booking | tojson }};
 </script>
-<script src="/static/js/track.js?v=51&amp;b={{ app_version }}"></script>
+<script src="/static/js/track.js?v=52&amp;b={{ app_version }}"></script>
 {% endif %}
 {% endblock %}

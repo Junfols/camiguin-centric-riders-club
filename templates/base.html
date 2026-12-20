@@ -2047,7 +2047,10 @@
         rows.push({ label: d.isTour ? "Package" : "Distance", value: d.isTour ? "1 Full Day (Fixed Package)" : (String(d.distanceKm || "0") + " km") });
         if (d.extraPassenger) rows.push({ label: "Passengers", value: "Passenger +1 (×2 Fare)", accent: "#b45309" });
         rows.push({ label: "Payment Method", value: String(d.paymentMethod || "CASH").toUpperCase() });
-        if (discountN > 0) rows.push({ label: d.promoCode ? ("Voucher (" + d.promoCode + ")") : "Voucher Discount", value: "-" + fmtMoney(discountN, 0), accent: "#15803d" });
+        if (discountN > 0) {
+          rows.push({ label: "Original Fare", value: fmtMoney(fareN + discountN, 0) });
+          rows.push({ label: d.promoCode ? ("Voucher (" + d.promoCode + ")") : "Fare Discount", value: "-" + fmtMoney(discountN, 0), accent: "#15803d" });
+        }
         if (boughtN > 0) {
           rows.push({ label: "Delivery Fare", value: fmtMoney(fareN, 0) });
           rows.push({ label: "Purchased Items (Store)", value: fmtMoney(boughtN, 2) });
@@ -2333,7 +2336,8 @@
             <div class="ccrc-receipt-row"><span>Payment:</span><span id="g-modal-payment" style="text-transform:uppercase;font-weight:700;">CASH</span></div>
             <div id="g-modal-fare-row" class="ccrc-receipt-row hidden"><span>Delivery Fare:</span><span id="g-modal-fare">₱0</span></div>
             <div id="g-modal-purchase-row" class="ccrc-receipt-row hidden"><span>Purchased Items (Rider Input):</span><span id="g-modal-purchase">₱0</span></div>
-            <div id="g-modal-promo-row" class="ccrc-receipt-row hidden" style="color:#16a34a;"><span>Voucher Discount:</span><strong id="g-modal-discount">-₱0</strong></div>
+            <div id="g-modal-orig-fare-row" class="ccrc-receipt-row hidden"><span>Original Fare:</span><span id="g-modal-orig-fare">₱0</span></div>
+            <div id="g-modal-promo-row" class="ccrc-receipt-row hidden" style="color:#16a34a;"><span id="g-modal-promo-label">Fare Discount:</span><strong id="g-modal-discount">-₱0</strong></div>
           </div>
 
           <div class="ccrc-receipt-total-bar">
@@ -2452,12 +2456,17 @@
           if (buyRow) buyRow.classList.add("hidden");
         }
 
+        const origRow = document.getElementById("g-modal-orig-fare-row");
         const promoRow = document.getElementById("g-modal-promo-row");
         if (discN > 0) {
+          setT("g-modal-orig-fare", fmt(fareN + discN, 0));
+          setT("g-modal-promo-label", j.promo_code ? `Voucher (${j.promo_code}):` : "Fare Discount:");
           setT("g-modal-discount", "-" + fmt(discN, 0));
+          if (origRow) origRow.classList.remove("hidden");
           if (promoRow) promoRow.classList.remove("hidden");
-        } else if (promoRow) {
-          promoRow.classList.add("hidden");
+        } else {
+          if (origRow) origRow.classList.add("hidden");
+          if (promoRow) promoRow.classList.add("hidden");
         }
 
         setT("g-modal-total-label", role === "rider" ? "Total Collected" : (isTour ? "Package Total" : "Total Fare"));

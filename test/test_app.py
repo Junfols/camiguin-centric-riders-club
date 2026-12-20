@@ -3328,6 +3328,78 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertEqual(purch_res.status_code, 200)
         self.assertAlmostEqual(purch_res.get_json()["purchase_amount"], 1150.50, places=2)
 
+    def test_rider_fare_discount_hangyo_and_receipt_sync(self):
+        """Assigned rider can grant a passenger discount / hangyo (e.g. ₱83 -> ₱80) synced live to chat, tracking, receipt, and ledger."""
+        r_id = self._create_active_rider(name="Rider Hangyo", phone="09173339988")
+        other_rid = self._create_active_rider(name="Other Rider", phone="09173339977")
+
+        # 4.39 km -> 40 + (2.39 * 18) = 83.02 -> rounded to ₱83
+        bk = self.client.post("/api/bookings", json={
+            "service_type": "pahatud",
+            "customer_name": "Juan Passenger",
+            "customer_phone": "09179991122",
+            "pickup_address": "Mambajao Public Market",
+            "dropoff_address": "Yumbing, Mambajao",
+            "road_km": 4.39,
+        }).get_json()["booking"]
+        self.assertEqual(bk["fare_amount"], 83.0)
+
+        # Stranger / unassigned rider cannot apply discount (403)
+        self.assertEqual(
+            self.client.post(f"/api/bookings/{bk['id']}/discount", json={"final_fare": 80}).status_code,
+            403,
+        )
+        self._as_rider(r_id)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept").status_code, 200)
+
+        self._as_rider(other_rid)
+        self.assertEqual(
+            self.client.post(f"/api/bookings/{bk['id']}/discount", json={"final_fare": 80}).status_code,
+            403,
+        )
+
+        # Assigned rider cannot overcharge above original ₱83 (400)
+        self._as_rider(r_id)
+        over_res = self.client.post(f"/api/bookings/{bk['id']}/discount", json={"final_fare": 90})
+        self.assertEqual(over_res.status_code, 400)
+
+        # Assigned rider applies ₱83 -> ₱80 (-₱3 hangyo discount)
+        disc_res = self.client.post(f"/api/bookings/{bk['id']}/discount", json={"final_fare": 80})
+        self.assertEqual(disc_res.status_code, 200)
+        body = disc_res.get_json()
+        self.assertEqual(body["original_fare"], 83.0)
+        self.assertEqual(body["discount_amount"], 3.0)
+        self.assertEqual(body["fare_amount"], 80.0)
+
+        # Idempotent adjustment against original ₱83 (discount_amount=5 -> ₱78, then back to final_fare=80 -> ₱80)
+        disc2 = self.client.post(f"/api/bookings/{bk['id']}/discount", json={"discount_amount": 5}).get_json()
+        self.assertEqual(disc2["fare_amount"], 78.0)
+        self.assertEqual(disc2["discount_amount"], 5.0)
+        disc3 = self.client.post(f"/api/bookings/{bk['id']}/discount", json={"final_fare": 80}).get_json()
+        self.assertEqual(disc3["fare_amount"], 80.0)
+        self.assertEqual(disc3["discount_amount"], 3.0)
+
+        # Tracking page & API reflect ₱80 fare + ₱3 discount, and system chat message notifies customer
+        self._as_no_rider()
+        track_data = self.client.get(f"/api/bookings/track/{bk['booking_code']}").get_json()["booking"]
+        self.assertEqual(track_data["fare_amount"], 80.0)
+        self.assertEqual(track_data["discount_amount"], 3.0)
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn("id=\"track-discount-badge\"", track_html)
+        self.assertIn("Original Fare:", track_html)
+        self.assertIn("Fare Discount:", track_html)
+
+        # Rider completes trip -> transaction ledger records final ₱80 & closed trip rejects further discount edits
+        self._as_rider(r_id)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/status", json={"status": "in_progress"}).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/status", json={"status": "completed"}).status_code, 200)
+        self.assertEqual(
+            self.client.post(f"/api/bookings/{bk['id']}/discount", json={"final_fare": 70}).status_code,
+            400,
+        )
+        txns = self.client.get("/api/rider/transactions").get_json()["transactions"]
+        self.assertEqual(txns[0]["amount"], 80.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -749,8 +749,31 @@
       }
       {
         const fareN = Number(b.fare_amount) || 0;
+        const discN = Number(b.discount_amount) || 0;
         const boughtN = Number(b.purchase_amount) || 0;
         const f = (n, d) => n.toLocaleString("en-PH", { minimumFractionDigits: d, maximumFractionDigits: d });
+        setT("track-live-fare", "₱" + f(fareN, 0));
+        const discBadge = document.getElementById("track-discount-badge");
+        if (discBadge) {
+          if (discN > 0) {
+            discBadge.textContent = `🏷️ -₱${f(discN, 0)} Discount (from ₱${f(fareN + discN, 0)})`;
+            discBadge.classList.remove("hidden");
+          } else {
+            discBadge.classList.add("hidden");
+          }
+        }
+        const origRow = document.getElementById("modal-orig-fare-row");
+        const promoRow = document.getElementById("modal-promo-row");
+        if (discN > 0) {
+          setT("modal-orig-fare", "₱" + f(fareN + discN, 0));
+          setT("modal-promo-label", b.promo_code ? `Voucher (${b.promo_code}):` : "Fare Discount:");
+          setT("modal-discount-amount", "-₱" + f(discN, 0));
+          origRow?.classList.remove("hidden");
+          promoRow?.classList.remove("hidden");
+        } else {
+          origRow?.classList.add("hidden");
+          promoRow?.classList.add("hidden");
+        }
         if (boughtN > 0) {
           setT("modal-fare-only", f(fareN, 0));
           setT("modal-purchase-amount", f(boughtN, 2));

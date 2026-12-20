@@ -2452,6 +2452,45 @@ html, body {
   box-shadow: 0 2px 8px rgba(249, 115, 22, 0.25);
 }
 
+/* Rider Passenger Discount / Hangyo Box */
+.rider-discount-box {
+  background: linear-gradient(180deg, #ecfdf5 0%, #f8fafc 100%);
+  border: 1.5px solid #a7f3d0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.rider-discount-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rider-discount-pill {
+  border: 1.5px solid #6ee7b7;
+  background: #ffffff;
+  color: #065f46;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rider-discount-pill:hover {
+  background: #d1fae5;
+  border-color: #059669;
+}
+
+.rider-discount-pill.active {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+}
+
 /* Hide Book a Ride when Rider is logged in */
 html.is-rider-session .nav-book-item,
 html.is-rider-session #nav-book-link,

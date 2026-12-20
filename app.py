@@ -2930,6 +2930,91 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "total_due": total_due,
         })
 
+    @app.post("/api/bookings/<int:booking_id>/discount")
+    def set_booking_fare_discount(booking_id: int):
+        """Assigned rider (or admin) applies a passenger fare discount / hangyo (e.g. ₱83 -> ₱80).
+        Idempotent against original fare (fare_amount + discount_amount), never allows overcharging."""
+        conn = get_db()
+        booking = get_booking_by_id(conn, booking_id)
+        if not booking:
+            return jsonify({"error": "Booking not found."}), 404
+        rid = _rider_id_from_session()
+        if not (_admin_ok() or (rid and booking.get("rider_id") == rid)):
+            return jsonify({"error": "Only the assigned rider can apply a fare discount."}), 403
+        if booking.get("status") in ("completed", "cancelled"):
+            return jsonify({"error": "This trip is already closed."}), 400
+        limited = _throttle("discount", _client_ip(), 60, 600)
+        if limited:
+            return limited
+
+        data = request.get_json(silent=True) or {}
+        cur_fare = float(booking.get("fare_amount") or 0.0)
+        cur_disc = float(booking.get("discount_amount") or 0.0)
+        original_fare = round(max(0.0, cur_fare + cur_disc), 2)
+
+        raw_final = data.get("final_fare")
+        raw_disc = data.get("discount_amount")
+        if raw_final is not None and str(raw_final).strip() != "":
+            try:
+                new_fare = round(float(raw_final), 2)
+            except (TypeError, ValueError):
+                return jsonify({"error": "Please enter a valid final fare amount."}), 400
+            if new_fare != new_fare or new_fare < 0:
+                return jsonify({"error": "Final fare cannot be negative."}), 400
+            if new_fare > original_fare + 0.001:
+                return jsonify({
+                    "error": f"Final fare (₱{new_fare:,.0f}) cannot exceed the original fare (₱{original_fare:,.0f})."
+                }), 400
+            new_discount = round(max(0.0, original_fare - new_fare), 2)
+            new_fare = round(max(0.0, original_fare - new_discount), 2)
+        elif raw_disc is not None and str(raw_disc).strip() != "":
+            try:
+                new_discount = round(float(raw_disc), 2)
+            except (TypeError, ValueError):
+                return jsonify({"error": "Please enter a valid discount amount."}), 400
+            if new_discount != new_discount or new_discount < 0:
+                return jsonify({"error": "Discount cannot be negative."}), 400
+            if new_discount > original_fare + 0.001:
+                return jsonify({
+                    "error": f"Discount (₱{new_discount:,.0f}) cannot exceed the original fare (₱{original_fare:,.0f})."
+                }), 400
+            new_fare = round(max(0.0, original_fare - new_discount), 2)
+        else:
+            return jsonify({"error": "Please provide either final_fare or discount_amount."}), 400
+
+        reason = (data.get("reason") or "").strip()[:100]
+        purchase_amt = float(booking.get("purchase_amount") or 0.0)
+        total_due = round(new_fare + purchase_amt, 2)
+
+        conn.execute(
+            "UPDATE bookings SET fare_amount = ?, discount_amount = ? WHERE id = ?",
+            (new_fare, new_discount, booking_id),
+        )
+        conn.execute(
+            "UPDATE transactions SET amount = ? WHERE booking_id = ?",
+            (new_fare, booking_id),
+        )
+
+        def _fmt_peso(val: float) -> str:
+            return f"₱{val:,.0f}" if abs(val - round(val)) < 0.005 else f"₱{val:,.2f}"
+
+        if new_discount > 0:
+            note = f"🏷️ Fare discount applied: {_fmt_peso(original_fare)} − {_fmt_peso(new_discount)} = New Fare {_fmt_peso(new_fare)}"
+            if reason:
+                note += f" ({reason})"
+        else:
+            note = f"🏷️ Fare discount removed — restored to original fare {_fmt_peso(original_fare)}"
+        add_booking_message(conn, booking_id, "system", "CCRC", note)
+        conn.commit()
+        return jsonify({
+            "success": True,
+            "original_fare": original_fare,
+            "discount_amount": new_discount,
+            "fare_amount": new_fare,
+            "purchase_amount": purchase_amt,
+            "total_due": total_due,
+        })
+
     @app.post("/api/rider/location")
     def stream_rider_location():
         conn = get_db()
