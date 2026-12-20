@@ -651,6 +651,85 @@
       window.location.reload();
     };
 
+    // =========================================================================
+    // Phase 4: True Background Web Push (VAPID) Helper
+    // =========================================================================
+    function _ccrcUrlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      const output = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) output[i] = rawData.charCodeAt(i);
+      return output;
+    }
+
+    window.ccrcEnableBackgroundPush = async function(opts) {
+      const cfg = opts || {};
+      const role = cfg.role || "customer";
+      const bookingCode = cfg.bookingCode || "";
+      const silent = Boolean(cfg.silent);
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        if (!silent) alert("Background push notifications are not supported on this browser.");
+        return { ok: false, reason: "unsupported" };
+      }
+      let perm = Notification.permission;
+      if (perm === "default") {
+        if (silent) return { ok: false, reason: "default" };
+        perm = await Notification.requestPermission();
+      }
+      if (perm !== "granted") {
+        if (!silent) alert("Please allow Notifications in your browser settings to receive background alerts.");
+        return { ok: false, reason: "denied" };
+      }
+      try {
+        const keyRes = await fetch("/api/push/vapid-public-key");
+        const keyData = await keyRes.json();
+        if (!keyRes.ok || !keyData.public_key) {
+          return { ok: false, reason: "no_vapid" };
+        }
+        const reg = swRegistration || await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: _ccrcUrlBase64ToUint8Array(keyData.public_key),
+          });
+        }
+        const saveRes = await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            role: role,
+            booking_code: bookingCode,
+            subscription: sub.toJSON(),
+          }),
+        });
+        const saveData = await saveRes.json().catch(() => ({}));
+        if (!saveRes.ok) {
+          return { ok: false, reason: saveData.error || "save_failed" };
+        }
+        return { ok: true, subscription: saveData.subscription };
+      } catch (err) {
+        if (!silent) alert("Could not enable background push: " + (err && err.message ? err.message : "unknown error"));
+        return { ok: false, reason: String(err || "error") };
+      }
+    };
+
+    window.ccrcSyncPushButtonState = async function(btnEl, labelOn, labelOff) {
+      if (!btnEl) return;
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        btnEl.textContent = labelOff || "🔔 Alerts";
+        return;
+      }
+      try {
+        const reg = swRegistration || await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        const isOn = Notification.permission === "granted" && Boolean(sub);
+        btnEl.classList.toggle("is-push-on", isOn);
+        btnEl.textContent = isOn ? (labelOn || "🔔 Push: ON") : (labelOff || "🔔 Enable Push");
+      } catch (_) {}
+    };
+
     window.ccrcAdminLogout = function() {
       if (!confirm("Are you sure you want to log out of Club Admin?")) return;
       fetch("/api/admin/logout", { method: "POST" })

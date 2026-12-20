@@ -235,6 +235,12 @@
             <span id="wakelock-status-label" class="rh-telemetry-text"><strong>Screen Awake:</strong> Active</span>
             <button type="button" id="wakelock-toggle-btn" class="rh-telemetry-btn">Awake: ON</button>
           </div>
+
+          <div class="rh-telemetry-pill rh-push-telemetry-pill" id="rider-push-bar">
+            <span class="rh-telemetry-icon">🔔</span>
+            <span class="rh-telemetry-text"><strong>Background Push:</strong> Alerts when screen locked</span>
+            <button type="button" id="rider-push-toggle-btn" class="rh-telemetry-btn ccrc-push-pill-btn" onclick="(async()=>{const b=this;if(!window.ccrcEnableBackgroundPush)return;b.disabled=true;const r=await window.ccrcEnableBackgroundPush({role:'rider'});b.disabled=false;if(r&&r.ok){b.classList.add('is-push-on');b.textContent='🔔 Push: ON';}})();">Enable Push</button>
+          </div>
         </div>
 
         <!-- Idle GPS Timeout Notification Banner -->

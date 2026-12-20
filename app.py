@@ -97,6 +97,12 @@ from db import (
     create_sos_alert,
     list_sos_alerts,
     resolve_sos_alert,
+    admin_assign_booking_rider,
+    get_admin_live_ops_snapshot,
+    upsert_push_subscription,
+    delete_push_subscription,
+    list_push_subscriptions,
+    get_push_subscription_counts,
     get_rider_transaction_summary,
     get_customer_transactions,
     get_financial_summary,
@@ -122,6 +128,7 @@ from db import (
     add_rider_call_signal,
     get_rider_call_session,
 )
+from push_service import get_or_create_vapid_config, dispatch_web_push_async
 
 
 _RATE_BUCKETS: dict[tuple[str, str], deque] = {}
@@ -301,6 +308,47 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             except (TypeError, ValueError):
                 pass
         return None
+
+    def _notify_push(
+        conn,
+        *,
+        title: str,
+        body: str,
+        url: str = "/",
+        tag: str = "ccrc-push",
+        role: str | None = None,
+        rider_id: int | None = None,
+        customer_phone: str | None = None,
+        booking_code: str | None = None,
+        online_riders_only: bool = False,
+    ) -> int:
+        """Queues non-blocking Web Push notifications for matching subscribed devices."""
+        if app.config.get("TESTING"):
+            return 0
+        try:
+            subs = list_push_subscriptions(
+                conn,
+                role=role,
+                rider_id=rider_id,
+                customer_phone=customer_phone,
+                booking_code=booking_code,
+                online_riders_only=online_riders_only,
+            )
+            if not subs:
+                return 0
+            vapid_cfg = get_or_create_vapid_config(conn)
+            dispatch_web_push_async(
+                app.config.get("DB_PATH"),
+                subs,
+                vapid_cfg,
+                title=title,
+                body=body,
+                url=url,
+                tag=tag,
+            )
+            return len(subs)
+        except Exception:
+            return 0
 
     def _is_booking_customer(booking: dict) -> bool:
         if not booking:
@@ -2018,6 +2066,17 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         per_rider_out = group_summary["per_rider_fare"] if group_summary else (booking["fare_amount"] if booking else fare_amount)
         total_fare_out = group_summary["total_fare"] if group_summary else (booking["fare_amount"] if booking else fare_amount)
 
+        if booking:
+            _notify_push(
+                conn,
+                title=f"🛵 New {service_type.replace('_', ' ').title()} Request • ₱{round(float(per_rider_out or 0))}",
+                body=f"{booking.get('pickup_address', '')} → {booking.get('dropoff_address', '')}",
+                url="/rider",
+                tag=f"ccrc-new-{booking.get('booking_code', '')}",
+                role="rider",
+                online_riders_only=True,
+            )
+
         return jsonify({
             "success": True,
             "message": msg_text,
@@ -2947,6 +3006,17 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
         conn.commit()
         updated_job = attach_group_metadata(conn, get_booking_by_id(conn, int(claimed_id)))
+        if updated_job:
+            _notify_push(
+                conn,
+                title="🛵 Rider Accepted Your Booking!",
+                body=f"{updated_job.get('rider_name') or 'Your CCRC Rider'} is heading to your pickup now.",
+                url=f"/track/{updated_job.get('booking_code', '')}",
+                tag=f"ccrc-acc-{updated_job.get('booking_code', '')}",
+                role="customer",
+                customer_phone=updated_job.get("customer_phone"),
+                booking_code=updated_job.get("booking_code"),
+            )
         return jsonify({
             "success": True,
             "message": "Booking accepted successfully!",
@@ -3011,6 +3081,16 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 sender_role="rider",
                 sender_name=rider_name,
                 message="📍 I have arrived at your pickup point! Please head out when ready.",
+            )
+            _notify_push(
+                conn,
+                title="📍 Your Rider Has Arrived at Pickup!",
+                body=f"{rider_name} is waiting outside at {target.get('pickup_address', 'your pickup point')}.",
+                url=f"/track/{target.get('booking_code', '')}",
+                tag=f"ccrc-arr-{target.get('booking_code', '')}",
+                role="customer",
+                customer_phone=target.get("customer_phone"),
+                booking_code=target.get("booking_code"),
             )
         conn.commit()
         updated_job = get_booking_by_id(conn, booking_id)
@@ -3181,6 +3261,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             f"🚨 EMERGENCY SOS ALERT sent to CCRC Dispatch!{note_part}{gps_part}",
         )
         conn.commit()
+        _notify_push(
+            conn,
+            title=f"🚨 EMERGENCY SOS — {booking['booking_code']}",
+            body=f"{reporter_name} needs help!{note_part}" + (f" GPS: {lat:.4f}, {lng:.4f}" if (lat is not None and lng is not None) else ""),
+            url="/admin",
+            tag="ccrc-sos",
+            role="admin",
+        )
         return jsonify({
             "success": True,
             "alert": alert,
@@ -3519,6 +3607,124 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             return jsonify({"error": "SOS alert not found."}), 404
         conn.commit()
         return jsonify({"success": True, "resolved_id": alert_id})
+
+    # -------------------------------------------------------------------------
+    # Phase 4: Admin Live Operations Map, 1-Click Dispatch & Web Push APIs
+    # -------------------------------------------------------------------------
+    @app.get("/api/admin/live-ops")
+    def admin_live_ops_snapshot():
+        if not _admin_ok():
+            return jsonify({"error": "Admin access required."}), 403
+        conn = get_db()
+        snap = get_admin_live_ops_snapshot(conn)
+        snap["push_counts"] = get_push_subscription_counts(conn)
+        return jsonify({"success": True, **snap})
+
+    @app.post("/api/admin/bookings/<int:booking_id>/assign")
+    def admin_assign_booking(booking_id: int):
+        if not _admin_ok():
+            return jsonify({"error": "Admin access required."}), 403
+        conn = get_db()
+        data = request.get_json(silent=True) or {}
+        try:
+            rider_id = int(data.get("rider_id") or 0)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid rider_id."}), 400
+        if rider_id <= 0:
+            return jsonify({"error": "Please select an active rider to assign."}), 400
+
+        note = (data.get("note") or "").strip()[:160]
+        ok, msg, updated_booking = admin_assign_booking_rider(conn, booking_id, rider_id, note=note)
+        if not ok or not updated_booking:
+            conn.rollback()
+            return jsonify({"error": msg}), 400
+        conn.commit()
+
+        _notify_push(
+            conn,
+            title=f"⚡ Dispatch Assigned Trip {updated_booking.get('booking_code', '')}",
+            body=f"Pickup: {updated_booking.get('pickup_address', '')} → {updated_booking.get('dropoff_address', '')}",
+            url="/rider",
+            tag=f"ccrc-assign-{updated_booking.get('booking_code', '')}",
+            role="rider",
+            rider_id=rider_id,
+        )
+        _notify_push(
+            conn,
+            title="🛵 Rider Assigned by CCRC Dispatch!",
+            body=f"{updated_booking.get('rider_name') or 'Your rider'} is heading to your pickup now.",
+            url=f"/track/{updated_booking.get('booking_code', '')}",
+            tag=f"ccrc-acc-{updated_booking.get('booking_code', '')}",
+            role="customer",
+            customer_phone=updated_booking.get("customer_phone"),
+            booking_code=updated_booking.get("booking_code"),
+        )
+        return jsonify({"success": True, "message": msg, "booking": updated_booking})
+
+    @app.get("/api/push/vapid-public-key")
+    def api_get_vapid_public_key():
+        conn = get_db()
+        cfg = get_or_create_vapid_config(conn)
+        return jsonify({
+            "success": True,
+            "enabled": bool(cfg.get("public_key")),
+            "public_key": cfg.get("public_key", ""),
+        })
+
+    @app.post("/api/push/subscribe")
+    def api_push_subscribe():
+        conn = get_db()
+        data = request.get_json(silent=True) or {}
+        sub = data.get("subscription") if isinstance(data.get("subscription"), dict) else data
+        endpoint = (sub.get("endpoint") or "").strip()
+        keys = sub.get("keys") if isinstance(sub.get("keys"), dict) else {}
+        p256dh = (keys.get("p256dh") or data.get("p256dh") or "").strip()
+        auth = (keys.get("auth") or data.get("auth") or "").strip()
+        if not endpoint or not endpoint.startswith(("https://", "http://")) or not p256dh or not auth:
+            return jsonify({"error": "Invalid push subscription payload."}), 400
+
+        req_role = (data.get("role") or "customer").strip().lower()
+        rider_id = None
+        customer_phone = ""
+        booking_code = (data.get("booking_code") or "").strip().upper()[:32]
+
+        if req_role == "admin":
+            if not _admin_ok():
+                return jsonify({"error": "Admin login required for admin push alerts."}), 403
+        elif req_role == "rider":
+            rider_id = _rider_id_from_session()
+            if not rider_id:
+                return jsonify({"error": "Rider login required for rider push alerts."}), 401
+        else:
+            req_role = "customer"
+            customer_phone = (session.get("customer_phone") or data.get("customer_phone") or "").strip()
+            if not booking_code:
+                booking_code = (session.get("active_booking_code") or "").strip().upper()
+
+        saved = upsert_push_subscription(
+            conn,
+            role=req_role,
+            endpoint=endpoint,
+            p256dh=p256dh,
+            auth=auth,
+            rider_id=rider_id,
+            customer_phone=customer_phone,
+            booking_code=booking_code,
+            user_agent=request.headers.get("User-Agent", ""),
+        )
+        conn.commit()
+        return jsonify({"success": True, "subscription": saved}), 201
+
+    @app.post("/api/push/unsubscribe")
+    def api_push_unsubscribe():
+        conn = get_db()
+        data = request.get_json(silent=True) or {}
+        endpoint = (data.get("endpoint") or "").strip()
+        if not endpoint:
+            return jsonify({"error": "Missing endpoint."}), 400
+        deleted = delete_push_subscription(conn, endpoint)
+        conn.commit()
+        return jsonify({"success": True, "deleted": deleted})
 
     @app.post("/api/admin/customers/<int:customer_id>/toggle-verify")
     def admin_toggle_customer_verify(customer_id: int):

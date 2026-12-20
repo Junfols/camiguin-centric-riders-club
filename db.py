@@ -4578,8 +4578,27 @@ def _create_sqlite_schema(conn: DatabaseConnection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            role TEXT NOT NULL DEFAULT 'customer',
+            rider_id INTEGER DEFAULT NULL,
+            customer_phone TEXT NOT NULL DEFAULT '',
+            booking_code TEXT NOT NULL DEFAULT '',
+            endpoint TEXT NOT NULL UNIQUE,
+            p256dh TEXT NOT NULL,
+            auth TEXT NOT NULL,
+            user_agent TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_saved_places_phone ON customer_saved_places(customer_phone)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_sos_alerts_status ON sos_alerts(status, id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_push_subs_role ON push_subscriptions(role, rider_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_push_subs_phone ON push_subscriptions(customer_phone)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_booking ON booking_messages(booking_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_sessions_booking ON call_sessions(booking_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_signals_call ON call_signals(call_id, id)")
@@ -4923,8 +4942,27 @@ def _create_postgres_schema(conn: DatabaseConnection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id SERIAL PRIMARY KEY,
+            role VARCHAR(24) NOT NULL DEFAULT 'customer',
+            rider_id INTEGER DEFAULT NULL,
+            customer_phone VARCHAR(32) NOT NULL DEFAULT '',
+            booking_code VARCHAR(32) NOT NULL DEFAULT '',
+            endpoint TEXT NOT NULL UNIQUE,
+            p256dh TEXT NOT NULL,
+            auth TEXT NOT NULL,
+            user_agent TEXT DEFAULT '',
+            created_at VARCHAR(32) NOT NULL,
+            updated_at VARCHAR(32) NOT NULL
+        )
+        """
+    )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_saved_places_phone ON customer_saved_places(customer_phone)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_sos_alerts_status ON sos_alerts(status, id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_push_subs_role ON push_subscriptions(role, rider_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_push_subs_phone ON push_subscriptions(customer_phone)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_rider_call_sessions_callee ON rider_call_sessions(callee_rider_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_rider_call_signals_call ON rider_call_signals(call_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status)")
@@ -9442,5 +9480,252 @@ def resolve_sos_alert(
         (now, (resolved_by or "admin")[:64], alert_id),
     )
     return True
+
+
+# -----------------------------------------------------------------------------
+# Phase 4: Admin Live Operations Map, 1-Click Dispatch & Web Push Subscriptions
+# -----------------------------------------------------------------------------
+def admin_assign_booking_rider(
+    conn: DatabaseConnection,
+    booking_id: int,
+    rider_id: int,
+    note: str = "",
+) -> tuple[bool, str, dict[str, Any] | None]:
+    """Admin 1-click assigns or reassigns an active/broadcast booking to a specific verified rider."""
+    booking = get_booking_by_id(conn, booking_id)
+    if not booking:
+        return False, "Booking not found.", None
+    if booking.get("status") in ("completed", "cancelled"):
+        return False, "Cannot assign a completed or cancelled booking.", None
+
+    rider = get_rider_by_id(conn, rider_id)
+    if not rider or rider.get("status") != "active":
+        return False, "Selected rider must be an active verified club rider.", None
+
+    now = get_now_pht().isoformat(timespec="seconds")
+    prev_rider_id = booking.get("rider_id")
+    is_reassign = bool(prev_rider_id and int(prev_rider_id) != int(rider_id))
+    clean_note = (note or "").strip()[:160]
+
+    if is_reassign:
+        new_t_count = int(booking.get("transfer_count") or 0) + 1
+        reason = clean_note or "Admin Dispatch Reassignment"
+        conn.execute(
+            """
+            UPDATE bookings
+            SET rider_id = ?,
+                status = 'accepted',
+                accepted_at = COALESCE(accepted_at, ?),
+                arrived_at = NULL,
+                transferred_from_rider_id = ?,
+                transfer_reason = ?,
+                transfer_count = ?
+            WHERE id = ?
+            """,
+            (rider_id, now, int(prev_rider_id), reason, new_t_count, booking_id),
+        )
+    else:
+        conn.execute(
+            """
+            UPDATE bookings
+            SET rider_id = ?,
+                status = 'accepted',
+                accepted_at = COALESCE(accepted_at, ?)
+            WHERE id = ?
+            """,
+            (rider_id, now, booking_id),
+        )
+
+    rider_label = f"{rider['name']} ({rider.get('bike_model') or 'Motorcycle'} • {rider.get('plate_number') or ''})".strip()
+    verb = "reassigned" if is_reassign else "assigned"
+    note_part = f" ({clean_note})" if clean_note else ""
+    add_booking_message(
+        conn,
+        booking_id=booking_id,
+        sender_role="rider",
+        sender_name="CCRC Dispatch",
+        message=f"🛡️ Club Dispatch {verb} this trip to {rider_label}{note_part}. Your rider is heading to you!",
+    )
+    updated = get_booking_by_id(conn, booking_id)
+    return True, f"Booking {verb} to {rider['name']}.", updated
+
+
+def get_admin_live_ops_snapshot(conn: DatabaseConnection) -> dict[str, Any]:
+    """Returns real-time snapshot of all active riders, ongoing bookings, and active SOS alerts for Admin Ops Map."""
+    rider_rows = conn.execute(
+        """
+        SELECT id, name, phone, bike_model, plate_number, municipality,
+               is_online, last_lat, last_lng, last_active_at, rating_avg, total_trips, status
+        FROM riders
+        WHERE status = 'active'
+        ORDER BY is_online DESC, id DESC
+        """
+    ).fetchall()
+
+    active_bookings_rows = conn.execute(
+        """
+        SELECT b.*,
+               r.name AS rider_name, r.phone AS rider_phone, r.plate_number AS rider_plate, r.bike_model AS rider_bike
+        FROM bookings b
+        LEFT JOIN riders r ON r.id = b.rider_id
+        WHERE b.status IN ('broadcast', 'accepted', 'in_progress')
+        ORDER BY CASE b.status WHEN 'broadcast' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, b.id DESC
+        LIMIT 80
+        """
+    ).fetchall()
+    active_bookings = [dict(b) for b in active_bookings_rows]
+
+    busy_map: dict[int, dict[str, Any]] = {}
+    for b in active_bookings:
+        rid = b.get("rider_id")
+        if rid and b.get("status") in ("accepted", "in_progress"):
+            busy_map[int(rid)] = b
+
+    riders_out: list[dict[str, Any]] = []
+    for rr in rider_rows:
+        r = dict(rr)
+        rid = int(r["id"])
+        active_b = busy_map.get(rid)
+        if active_b:
+            r["work_status"] = "busy"
+            r["active_booking_code"] = active_b.get("booking_code") or ""
+            r["active_booking_status"] = active_b.get("status") or ""
+        elif int(r.get("is_online") or 0) == 1:
+            r["work_status"] = "available"
+            r["active_booking_code"] = ""
+            r["active_booking_status"] = ""
+        else:
+            r["work_status"] = "offline"
+            r["active_booking_code"] = ""
+            r["active_booking_status"] = ""
+        riders_out.append(r)
+
+    sos_alerts = list_sos_alerts(conn, active_only=True, limit=25)
+    return {
+        "riders": riders_out,
+        "bookings": active_bookings,
+        "sos_alerts": sos_alerts,
+        "counts": {
+            "online_available": sum(1 for r in riders_out if r["work_status"] == "available"),
+            "on_trip": sum(1 for r in riders_out if r["work_status"] == "busy"),
+            "waiting_broadcast": sum(1 for b in active_bookings if b.get("status") == "broadcast"),
+            "active_sos": len(sos_alerts),
+        },
+    }
+
+
+def upsert_push_subscription(
+    conn: DatabaseConnection,
+    role: str,
+    endpoint: str,
+    p256dh: str,
+    auth: str,
+    rider_id: int | None = None,
+    customer_phone: str = "",
+    booking_code: str = "",
+    user_agent: str = "",
+) -> dict[str, Any]:
+    now = get_now_pht().isoformat(timespec="seconds")
+    clean_role = role if role in ("rider", "customer", "admin") else "customer"
+    clean_ep = (endpoint or "").strip()[:1000]
+    clean_p256 = (p256dh or "").strip()[:255]
+    clean_auth = (auth or "").strip()[:255]
+    clean_phone = normalize_ph_phone(customer_phone) if customer_phone else ""
+    clean_code = (booking_code or "").strip().upper()[:32]
+    clean_ua = (user_agent or "").strip()[:240]
+
+    existing = conn.execute("SELECT id FROM push_subscriptions WHERE endpoint = ?", (clean_ep,)).fetchone()
+    if existing:
+        sub_id = int(existing["id"])
+        conn.execute(
+            """
+            UPDATE push_subscriptions
+            SET role = ?, rider_id = ?, customer_phone = ?, booking_code = ?,
+                p256dh = ?, auth = ?, user_agent = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (clean_role, rider_id, clean_phone, clean_code, clean_p256, clean_auth, clean_ua, now, sub_id),
+        )
+    else:
+        sub_id = conn.insert_returning_id(
+            """
+            INSERT INTO push_subscriptions (
+                role, rider_id, customer_phone, booking_code, endpoint, p256dh, auth, user_agent, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (clean_role, rider_id, clean_phone, clean_code, clean_ep, clean_p256, clean_auth, clean_ua, now, now),
+        )
+    return {
+        "id": sub_id,
+        "role": clean_role,
+        "rider_id": rider_id,
+        "customer_phone": clean_phone,
+        "booking_code": clean_code,
+        "endpoint": clean_ep,
+        "updated_at": now,
+    }
+
+
+def delete_push_subscription(conn: DatabaseConnection, endpoint: str) -> bool:
+    clean_ep = (endpoint or "").strip()
+    if not clean_ep:
+        return False
+    row = conn.execute("SELECT id FROM push_subscriptions WHERE endpoint = ?", (clean_ep,)).fetchone()
+    if not row:
+        return False
+    conn.execute("DELETE FROM push_subscriptions WHERE endpoint = ?", (clean_ep,))
+    return True
+
+
+def list_push_subscriptions(
+    conn: DatabaseConnection,
+    role: str | None = None,
+    rider_id: int | None = None,
+    customer_phone: str | None = None,
+    booking_code: str | None = None,
+    online_riders_only: bool = False,
+) -> list[dict[str, Any]]:
+    where: list[str] = []
+    params: list[Any] = []
+    join_sql = ""
+    if online_riders_only:
+        join_sql = "JOIN riders r ON r.id = p.rider_id AND r.status = 'active' AND r.is_online = 1"
+    if role:
+        where.append("p.role = ?")
+        params.append(role)
+    if rider_id is not None:
+        where.append("p.rider_id = ?")
+        params.append(int(rider_id))
+    if customer_phone:
+        norm = normalize_ph_phone(customer_phone)
+        if booking_code:
+            where.append("(p.customer_phone = ? OR UPPER(p.booking_code) = ?)")
+            params.extend([norm, booking_code.strip().upper()])
+        else:
+            where.append("p.customer_phone = ?")
+            params.append(norm)
+    elif booking_code:
+        where.append("UPPER(p.booking_code) = ?")
+        params.append(booking_code.strip().upper())
+
+    where_sql = f"WHERE {' AND '.join(where)}" if where else ""
+    rows = conn.execute(
+        f"SELECT p.* FROM push_subscriptions p {join_sql} {where_sql} ORDER BY p.id DESC LIMIT 200",
+        tuple(params),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_push_subscription_counts(conn: DatabaseConnection) -> dict[str, int]:
+    rows = conn.execute("SELECT role, COUNT(*) AS c FROM push_subscriptions GROUP BY role").fetchall()
+    counts = {"rider": 0, "customer": 0, "admin": 0, "total": 0}
+    for r in rows:
+        role = str(r["role"] or "")
+        cnt = int(r["c"] or 0)
+        if role in counts:
+            counts[role] = cnt
+        counts["total"] += cnt
+    return counts
+
 
 

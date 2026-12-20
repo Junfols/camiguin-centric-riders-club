@@ -195,6 +195,10 @@
         </div>
 
         <div class="admin-command-hero-actions">
+          <button type="button" id="admin-push-toggle-btn" class="admin-qr-btn admin-push-btn" onclick="enableAdminBackgroundPush(this)" title="Enable background Push Alerts for SOS & bookings">
+            <span>🔔</span>
+            <span>Push Alerts</span>
+          </button>
           <button type="button" id="open-admin-qr-btn" onclick="window.openCcrcQrModal('main', true)" class="admin-qr-btn">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/></svg>
             <span>Share App QR</span>
@@ -513,11 +517,35 @@
 
       <!-- TAB 2: BOOKINGS PANE -->
       <div id="pane-bookings" class="admin-tab-pane hidden">
+        <!-- Live Island Operations Map & Radar (Phase 4) -->
+        <div class="admin-panel-card admin-live-ops-card" id="admin-live-ops-card">
+          <div class="admin-panel-head" style="margin-bottom:10px;">
+            <div class="admin-panel-title-group">
+              <h2 class="admin-panel-title">🗺️ Live Operations Map &amp; Dispatch Radar</h2>
+              <p class="admin-panel-desc">Monitor online riders, active trips, waiting broadcasts, and SOS pins across Camiguin in real time.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="admin-ops-layer-street" class="admin-ops-layer-btn active" onclick="setAdminOpsMapLayer('street')">🗺️ Street</button>
+              <button type="button" id="admin-ops-layer-sat" class="admin-ops-layer-btn" onclick="setAdminOpsMapLayer('satellite')">🛰️ Satellite</button>
+              <button type="button" id="admin-ops-refresh-btn" class="admin-ops-layer-btn" onclick="refreshAdminLiveOps(true)">↻ Refresh</button>
+            </div>
+          </div>
+
+          <div class="admin-ops-pills" id="admin-ops-pills">
+            <span class="admin-ops-pill is-avail">🟢 Available: <strong id="ops-cnt-avail">0</strong></span>
+            <span class="admin-ops-pill is-busy">🟠 On Trip: <strong id="ops-cnt-busy">0</strong></span>
+            <span class="admin-ops-pill is-wait">📡 Waiting Broadcast: <strong id="ops-cnt-wait">0</strong></span>
+            <span class="admin-ops-pill is-sos">🚨 Active SOS: <strong id="ops-cnt-sos">0</strong></span>
+          </div>
+
+          <div id="admin-ops-map" class="admin-ops-map" aria-label="Live Camiguin Operations Map"></div>
+        </div>
+
         <div class="admin-panel-card">
           <div class="admin-panel-head">
             <div class="admin-panel-title-group">
               <h2 class="admin-panel-title">Recent Island Bookings <span class="admin-panel-count">(Latest 50)</span></h2>
-              <p class="admin-panel-desc">Real-time dispatch feed, passenger routes, and live GPS tracking links.</p>
+              <p class="admin-panel-desc">Real-time dispatch feed, 1-click rider assignment, passenger routes, and live GPS tracking links.</p>
             </div>
             <span id="bookings-visible-badge" class="admin-pill is-info">
               Showing {{ bookings|length }} of {{ bookings|length }}
@@ -556,12 +584,12 @@
                   <th>Pickup &rarr; Dropoff</th>
                   <th>Fare</th>
                   <th>Rider</th>
-                  <th style="text-align:right;">Live Track</th>
+                  <th style="text-align:right;">Dispatch &amp; Track</th>
                 </tr>
               </thead>
               <tbody>
                 {% for b in bookings %}
-                <tr class="booking-row" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}">
+                <tr class="booking-row" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}" data-booking-id="{{ b.id }}">
                   <td>
                     <span class="admin-mono-code">{{ b.booking_code or b.code }}</span>
                     {% if b.created_at %}
@@ -604,11 +632,20 @@
                       <span class="admin-cell-sub">Unassigned</span>
                     {% endif %}
                   </td>
-                  <td style="text-align:right;white-space:nowrap;">
-                    {% if b.handover_photo_url %}
-                      <a href="{{ b.handover_photo_url }}" target="_blank" rel="noopener" class="admin-act-btn is-neutral" style="background:#ccfbf1;color:#0f766e;border-color:#99f6e4;margin-right:4px;" title="View Proof of Handover Photo{% if b.handover_recipient_name %} (Received by {{ b.handover_recipient_name }}){% endif %}">📸 Proof</a>
-                    {% endif %}
-                    <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="admin-act-btn is-neutral">Track GPS</a>
+                  <td style="text-align:right;min-width:128px;">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;align-items:center;">
+                      {% if b.status in ('broadcast', 'accepted', 'in_progress') %}
+                        <button type="button" class="admin-act-btn admin-dispatch-trigger-btn {% if b.status == 'broadcast' %}is-assign{% else %}is-reassign{% endif %}"
+                                style="margin-right:0;"
+                                onclick='openAdminDispatchModal({{ {"id": b.id, "booking_code": (b.booking_code or b.code), "service_type": b.service_type, "status": b.status, "customer_name": b.customer_name, "pickup_address": (b.pickup_address or b.pickup_location or ""), "dropoff_address": (b.dropoff_address or b.dropoff_location or ""), "pickup_lat": b.pickup_lat, "pickup_lng": b.pickup_lng, "fare_amount": (b.fare_amount or 0), "rider_id": b.rider_id, "rider_name": (b.rider_name or "")} | tojson }})'>
+                          {% if b.status == 'broadcast' %}⚡ Dispatch{% else %}🔁 Reassign{% endif %}
+                        </button>
+                      {% endif %}
+                      {% if b.handover_photo_url %}
+                        <a href="{{ b.handover_photo_url }}" target="_blank" rel="noopener" class="admin-act-btn is-neutral" style="background:#ccfbf1;color:#0f766e;border-color:#99f6e4;" title="View Proof of Handover Photo{% if b.handover_recipient_name %} (Received by {{ b.handover_recipient_name }}){% endif %}">📸 Proof</a>
+                      {% endif %}
+                      <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="admin-act-btn is-neutral">Track GPS</a>
+                    </div>
                   </td>
                 </tr>
                 {% else %}
@@ -622,7 +659,7 @@
           <!-- Mobile Cards View -->
           <div class="admin-mobile-view">
             {% for b in bookings %}
-            <div class="mobile-record-card booking-card" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}">
+            <div class="mobile-record-card booking-card" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}" data-booking-id="{{ b.id }}">
               <div class="mobile-record-row-top">
                 <div>
                   <div class="admin-card-code-row">
@@ -673,10 +710,16 @@
                 </div>
               </div>
 
-              <div class="admin-card-footer-action">
-                <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="admin-track-link-btn">
+              <div class="admin-card-footer-action" style="display:flex;gap:8px;flex-wrap:wrap;">
+                {% if b.status in ('broadcast', 'accepted', 'in_progress') %}
+                  <button type="button" class="admin-dispatch-mobile-btn {% if b.status == 'broadcast' %}is-assign{% else %}is-reassign{% endif %}"
+                          onclick='openAdminDispatchModal({{ {"id": b.id, "booking_code": (b.booking_code or b.code), "service_type": b.service_type, "status": b.status, "customer_name": b.customer_name, "pickup_address": (b.pickup_address or b.pickup_location or ""), "dropoff_address": (b.dropoff_address or b.dropoff_location or ""), "pickup_lat": b.pickup_lat, "pickup_lng": b.pickup_lng, "fare_amount": (b.fare_amount or 0), "rider_id": b.rider_id, "rider_name": (b.rider_name or "")} | tojson }})'>
+                    {% if b.status == 'broadcast' %}⚡ 1-Click Dispatch Rider{% else %}🔁 Reassign Rider{% endif %}
+                  </button>
+                {% endif %}
+                <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="admin-track-link-btn" style="flex:1;">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                  <span>View Real-Time Tracking &amp; Route</span>
+                  <span>Live Track &amp; Route</span>
                 </a>
               </div>
             </div>
@@ -1336,6 +1379,32 @@
     </ol>
     <div style="text-align:right;">
       <button type="button" class="btn btn-primary" onclick="closeGdriveGuideModal()" style="padding:6px 16px;">Nasabtan / Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin 1-Click Dispatch & Reassign Modal (Phase 4) -->
+<div id="admin-dispatch-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-dispatch-heading" onclick="if(event.target===this){closeAdminDispatchModal();}">
+  <div class="modal-card modal-md admin-dispatch-modal-card">
+    <div class="modal-header admin-dispatch-modal-head">
+      <h3 id="admin-dispatch-heading" style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:7px;color:#fff;">
+        <span>⚡</span> 1-Click Rider Dispatch / Reassign
+      </h3>
+      <button type="button" onclick="closeAdminDispatchModal()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:1.3rem;cursor:pointer;line-height:1;" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:16px 18px;max-height:80vh;overflow-y:auto;">
+      <div id="admin-dispatch-booking-summary" class="admin-dispatch-summary"></div>
+      <div style="margin:10px 0 12px;">
+        <label for="admin-dispatch-note" style="display:block;font-size:0.75rem;font-weight:700;color:#475569;margin-bottom:4px;">Dispatch Note (Optional)</label>
+        <input type="text" id="admin-dispatch-note" maxlength="160" placeholder="e.g. Nearest available rider near Balbagon Port" class="sos-note-input">
+      </div>
+      <div id="admin-dispatch-feedback" class="hidden" style="margin-bottom:10px;padding:9px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;"></div>
+      <div style="font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;margin-bottom:8px;">
+        Active Club Riders (Nearest Online First)
+      </div>
+      <div id="admin-dispatch-riders-list" class="admin-dispatch-riders-list">
+        <div class="empty-state" style="padding:14px;">Loading active club riders...</div>
+      </div>
     </div>
   </div>
 </div>
@@ -2545,6 +2614,321 @@
 
   if (document.getElementById("admin-sos-banner-wrap")) {
     setInterval(pollAdminSosAlerts, 8000);
+  }
+
+  // =========================================================================
+  // Phase 4: Admin Live Operations Map, 1-Click Dispatch & Background Push
+  // =========================================================================
+  window.enableAdminBackgroundPush = async function(btn) {
+    if (!window.ccrcEnableBackgroundPush) return;
+    if (btn) btn.disabled = true;
+    const res = await window.ccrcEnableBackgroundPush({ role: "admin" });
+    if (btn) {
+      btn.disabled = false;
+      if (res && res.ok) {
+        btn.classList.add("is-push-on");
+        btn.innerHTML = "<span>🔔</span><span>Push: ON</span>";
+      }
+    }
+  };
+  (function syncAdminPushUi() {
+    const btn = document.getElementById("admin-push-toggle-btn");
+    if (btn && window.ccrcSyncPushButtonState) {
+      window.ccrcSyncPushButtonState(btn, "🔔 Push: ON", "🔔 Push Alerts");
+    }
+  })();
+
+  let adminOpsMap = null;
+  let adminOpsStreetLayer = null;
+  let adminOpsSatLayer = null;
+  let adminOpsMarkersLayer = null;
+  let latestAdminOpsSnapshot = null;
+  let currentDispatchBooking = null;
+
+  function _haversineKm(lat1, lng1, lat2, lng2) {
+    if ([lat1, lng1, lat2, lng2].some((v) => v == null || isNaN(Number(v)))) return null;
+    const R = 6371;
+    const dLat = (Number(lat2) - Number(lat1)) * Math.PI / 180;
+    const dLng = (Number(lng2) - Number(lng1)) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2
+      + Math.cos(Number(lat1) * Math.PI / 180) * Math.cos(Number(lat2) * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function ensureAdminOpsMap() {
+    const mapEl = document.getElementById("admin-ops-map");
+    if (!mapEl || typeof L === "undefined") return null;
+    if (!adminOpsMap) {
+      adminOpsMap = L.map("admin-ops-map", { zoomControl: true }).setView([9.1732, 124.7299], 12);
+      adminOpsStreetLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap",
+      });
+      adminOpsSatLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri",
+      });
+      adminOpsStreetLayer.addTo(adminOpsMap);
+      adminOpsMarkersLayer = L.layerGroup().addTo(adminOpsMap);
+    }
+    setTimeout(() => { try { adminOpsMap.invalidateSize(); } catch (_) {} }, 120);
+    return adminOpsMap;
+  }
+
+  window.setAdminOpsMapLayer = function(mode) {
+    const m = ensureAdminOpsMap();
+    if (!m || !adminOpsStreetLayer || !adminOpsSatLayer) return;
+    const stBtn = document.getElementById("admin-ops-layer-street");
+    const satBtn = document.getElementById("admin-ops-layer-sat");
+    if (mode === "satellite") {
+      if (m.hasLayer(adminOpsStreetLayer)) m.removeLayer(adminOpsStreetLayer);
+      if (!m.hasLayer(adminOpsSatLayer)) adminOpsSatLayer.addTo(m);
+      if (stBtn) stBtn.classList.remove("active");
+      if (satBtn) satBtn.classList.add("active");
+    } else {
+      if (m.hasLayer(adminOpsSatLayer)) m.removeLayer(adminOpsSatLayer);
+      if (!m.hasLayer(adminOpsStreetLayer)) adminOpsStreetLayer.addTo(m);
+      if (stBtn) stBtn.classList.add("active");
+      if (satBtn) satBtn.classList.remove("active");
+    }
+  };
+
+  function _makeOpsPin(emoji, bg, ring) {
+    return L.divIcon({
+      className: "admin-ops-marker-icon",
+      html: `<div style="width:32px;height:32px;border-radius:50%;background:${bg};border:2.5px solid ${ring};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 4px 12px rgba(15,23,42,0.32);">${emoji}</div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
+      popupAnchor: [0, -16],
+    });
+  }
+
+  window.refreshAdminLiveOps = async function(fitBounds) {
+    if (!document.getElementById("admin-live-ops-card")) return;
+    try {
+      const res = await fetch("/api/admin/live-ops");
+      if (!res.ok) return;
+      const snap = await res.json();
+      if (!snap || !snap.success) return;
+      latestAdminOpsSnapshot = snap;
+
+      const c = snap.counts || {};
+      const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v || 0); };
+      setT("ops-cnt-avail", c.online_available);
+      setT("ops-cnt-busy", c.on_trip);
+      setT("ops-cnt-wait", c.waiting_broadcast);
+      setT("ops-cnt-sos", c.active_sos);
+
+      const map = ensureAdminOpsMap();
+      if (!map || !adminOpsMarkersLayer) return;
+      adminOpsMarkersLayer.clearLayers();
+      const pts = [];
+
+      // Plot Riders
+      (snap.riders || []).forEach((r) => {
+        if (r.last_lat == null || r.last_lng == null || isNaN(Number(r.last_lat))) return;
+        const lat = Number(r.last_lat), lng = Number(r.last_lng);
+        pts.push([lat, lng]);
+        const isBusy = r.work_status === "busy";
+        const isAvail = r.work_status === "available";
+        const bg = isBusy ? "#ea580c" : (isAvail ? "#16a34a" : "#64748b");
+        const label = isBusy ? `🟠 On Trip (${_escSosHtml(r.active_booking_code)})` : (isAvail ? "🟢 Available Online" : "⚪ Offline");
+        const m = L.marker([lat, lng], { icon: _makeOpsPin("🛵", bg, "#ffffff") });
+        m.bindPopup(`
+          <div style="font-family:inherit;min-width:170px;">
+            <strong>${_escSosHtml(r.name)}</strong><br>
+            <small>${_escSosHtml(r.bike_model)} &bull; ${_escSosHtml(r.plate_number)}</small><br>
+            <span style="font-size:0.76rem;font-weight:700;">${label}</span>
+          </div>
+        `);
+        adminOpsMarkersLayer.addLayer(m);
+      });
+
+      // Plot Waiting Broadcast & Active Bookings
+      (snap.bookings || []).forEach((b) => {
+        if (b.pickup_lat == null || b.pickup_lng == null || isNaN(Number(b.pickup_lat))) return;
+        const lat = Number(b.pickup_lat), lng = Number(b.pickup_lng);
+        pts.push([lat, lng]);
+        const isBroadcast = b.status === "broadcast";
+        const bg = isBroadcast ? "#d97706" : "#0284c7";
+        const emoji = isBroadcast ? "📡" : "📍";
+        const bJson = JSON.stringify({
+          id: b.id, booking_code: b.booking_code, service_type: b.service_type,
+          status: b.status, customer_name: b.customer_name,
+          pickup_address: b.pickup_address || "", dropoff_address: b.dropoff_address || "",
+          pickup_lat: b.pickup_lat, pickup_lng: b.pickup_lng,
+          fare_amount: b.fare_amount || 0, rider_id: b.rider_id || null, rider_name: b.rider_name || "",
+        }).replace(/'/g, "&#39;");
+        const m = L.marker([lat, lng], { icon: _makeOpsPin(emoji, bg, "#fef3c7") });
+        m.bindPopup(`
+          <div style="font-family:inherit;min-width:190px;">
+            <strong>${_escSosHtml(b.booking_code)}</strong> (₱${Math.round(Number(b.fare_amount || 0))})<br>
+            <small>${_escSosHtml(b.customer_name)}: ${_escSosHtml(b.pickup_address)} &rarr; ${_escSosHtml(b.dropoff_address)}</small><br>
+            <button type="button" onclick='openAdminDispatchModal(${bJson})' style="margin-top:6px;background:#ea580c;color:#fff;border:none;border-radius:7px;padding:5px 10px;font-size:0.75rem;font-weight:700;cursor:pointer;width:100%;">
+              ${isBroadcast ? "⚡ 1-Click Dispatch Rider" : "🔁 Reassign Rider"}
+            </button>
+          </div>
+        `);
+        adminOpsMarkersLayer.addLayer(m);
+      });
+
+      // Plot Active SOS Alerts
+      (snap.sos_alerts || []).forEach((s) => {
+        if (s.lat == null || s.lng == null || isNaN(Number(s.lat))) return;
+        const lat = Number(s.lat), lng = Number(s.lng);
+        pts.push([lat, lng]);
+        const m = L.marker([lat, lng], { icon: _makeOpsPin("🚨", "#dc2626", "#fecaca") });
+        m.bindPopup(`
+          <div style="font-family:inherit;min-width:180px;">
+            <strong style="color:#dc2626;">🚨 SOS: ${_escSosHtml(s.booking_code)}</strong><br>
+            <span>${_escSosHtml(s.customer_name || s.reporter_name)}</span><br>
+            ${s.note ? `<small>&ldquo;${_escSosHtml(s.note)}&rdquo;</small><br>` : ""}
+            <a href="https://maps.google.com/?q=${lat},${lng}" target="_blank" rel="noopener" style="font-size:0.75rem;font-weight:700;">Open Exact Google Maps Pin &rarr;</a>
+          </div>
+        `);
+        adminOpsMarkersLayer.addLayer(m);
+      });
+
+      if (fitBounds && pts.length > 0) {
+        try {
+          if (pts.length === 1) map.setView(pts[0], 14);
+          else map.fitBounds(pts, { padding: [36, 36], maxZoom: 15 });
+        } catch (_) {}
+      }
+    } catch (_) {}
+  };
+
+  window.closeAdminDispatchModal = function() {
+    const m = document.getElementById("admin-dispatch-modal");
+    if (m) m.classList.add("hidden");
+    currentDispatchBooking = null;
+  };
+
+  window.openAdminDispatchModal = async function(bookingObj) {
+    currentDispatchBooking = bookingObj;
+    const modal = document.getElementById("admin-dispatch-modal");
+    const summaryEl = document.getElementById("admin-dispatch-booking-summary");
+    const listEl = document.getElementById("admin-dispatch-riders-list");
+    const fbEl = document.getElementById("admin-dispatch-feedback");
+    const noteEl = document.getElementById("admin-dispatch-note");
+    if (!modal || !bookingObj) return;
+
+    if (fbEl) fbEl.classList.add("hidden");
+    if (noteEl) noteEl.value = "";
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <strong style="font-family:monospace;font-size:0.9rem;color:#0f172a;">${_escSosHtml(bookingObj.booking_code)}</strong>
+          <span class="admin-pill is-accent">₱${Math.round(Number(bookingObj.fare_amount || 0))}</span>
+        </div>
+        <div style="font-size:0.8rem;color:#334155;">
+          <strong>${_escSosHtml(bookingObj.customer_name || "Passenger")}</strong>: ${_escSosHtml(bookingObj.pickup_address)} &rarr; ${_escSosHtml(bookingObj.dropoff_address)}
+        </div>
+        ${bookingObj.rider_name ? `<div style="font-size:0.76rem;color:#64748b;margin-top:3px;">Currently assigned: <strong>${_escSosHtml(bookingObj.rider_name)}</strong></div>` : ""}
+      `;
+    }
+    if (listEl) listEl.innerHTML = `<div class="empty-state" style="padding:14px;">Loading active club riders...</div>`;
+    modal.classList.remove("hidden");
+
+    await refreshAdminLiveOps(false);
+    const riders = (latestAdminOpsSnapshot && latestAdminOpsSnapshot.riders) ? latestAdminOpsSnapshot.riders.slice() : [];
+    if (!riders.length) {
+      if (listEl) listEl.innerHTML = `<div class="empty-state" style="padding:14px;">No active verified riders found.</div>`;
+      return;
+    }
+
+    riders.forEach((r) => {
+      r._distKm = _haversineKm(bookingObj.pickup_lat, bookingObj.pickup_lng, r.last_lat, r.last_lng);
+    });
+    const rankMap = { available: 0, busy: 1, offline: 2 };
+    riders.sort((a, b) => {
+      const ra = rankMap[a.work_status] ?? 2;
+      const rb = rankMap[b.work_status] ?? 2;
+      if (ra !== rb) return ra - rb;
+      const da = a._distKm == null ? 9999 : a._distKm;
+      const db = b._distKm == null ? 9999 : b._distKm;
+      return da - db;
+    });
+
+    if (listEl) {
+      listEl.innerHTML = riders.map((r) => {
+        const isCurrent = bookingObj.rider_id && Number(bookingObj.rider_id) === Number(r.id);
+        const distTxt = r._distKm != null ? `${r._distKm.toFixed(1)} km away` : "GPS pending";
+        const statusChip = r.work_status === "available"
+          ? `<span class="admin-dispatch-status is-avail">🟢 Online Available</span>`
+          : (r.work_status === "busy"
+            ? `<span class="admin-dispatch-status is-busy">🟠 On Trip (${_escSosHtml(r.active_booking_code)})</span>`
+            : `<span class="admin-dispatch-status is-off">⚪ Offline</span>`);
+        return `
+          <div class="admin-dispatch-rider-card ${isCurrent ? "is-current" : ""}">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:0.88rem;color:#0f172a;">${_escSosHtml(r.name)}</strong>
+                ${statusChip}
+              </div>
+              <div style="font-size:0.75rem;color:#475569;margin-top:2px;">
+                🏍️ ${_escSosHtml(r.bike_model)} &bull; ${_escSosHtml(r.plate_number)} &bull; ★ ${Number(r.rating_avg || 5).toFixed(1)} &bull; <strong>${distTxt}</strong>
+              </div>
+            </div>
+            <button type="button" class="admin-dispatch-go-btn" ${isCurrent ? "disabled" : ""} onclick="executeAdminDispatchAssign(${Number(bookingObj.id)}, ${Number(r.id)}, this)">
+              ${isCurrent ? "Current" : "Assign →"}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+  };
+
+  window.executeAdminDispatchAssign = async function(bookingId, riderId, btnEl) {
+    const fbEl = document.getElementById("admin-dispatch-feedback");
+    const note = (document.getElementById("admin-dispatch-note")?.value || "").trim();
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Assigning..."; }
+    try {
+      const res = await fetch(`/api/admin/bookings/${encodeURIComponent(bookingId)}/assign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rider_id: riderId, note: note }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not assign rider.");
+      if (fbEl) {
+        fbEl.textContent = "✅ " + (data.message || "Rider assigned! Reloading live bookings...");
+        fbEl.style.background = "#ecfdf5";
+        fbEl.style.color = "#065f46";
+        fbEl.style.border = "1px solid #6ee7b7";
+        fbEl.classList.remove("hidden");
+      }
+      await refreshAdminLiveOps(false);
+      setTimeout(() => window.location.reload(), 700);
+    } catch (err) {
+      if (fbEl) {
+        fbEl.textContent = "⚠️ " + (err.message || "Failed to assign rider.");
+        fbEl.style.background = "#fef2f2";
+        fbEl.style.color = "#991b1b";
+        fbEl.style.border = "1px solid #fca5a5";
+        fbEl.classList.remove("hidden");
+      }
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Assign →"; }
+    }
+  };
+
+  // Hook switchAdminTab so Live Operations Map initializes cleanly when Bookings tab opens
+  if (typeof window.switchAdminTab === "function") {
+    const _origSwitchAdminTab = window.switchAdminTab;
+    window.switchAdminTab = function(tabName, fromDrawer) {
+      _origSwitchAdminTab(tabName, fromDrawer);
+      if (tabName === "bookings") {
+        setTimeout(() => refreshAdminLiveOps(true), 90);
+      }
+    };
+  }
+  if (document.getElementById("admin-live-ops-card")) {
+    setInterval(() => {
+      const pane = document.getElementById("pane-bookings");
+      if (pane && !pane.classList.contains("hidden")) {
+        refreshAdminLiveOps(false);
+      }
+    }, 10000);
   }
 </script>
 {% endblock %}

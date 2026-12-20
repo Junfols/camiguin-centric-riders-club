@@ -134,6 +134,42 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Camiguin Centric Riders Club",
+    body: "You have a new live trip update.",
+    url: "/",
+    tag: "ccrc-push",
+    icon: "/static/icons/icon-192.png",
+    badge: "/static/icons/icon-192.png",
+  };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") {
+        payload = Object.assign(payload, parsed);
+      }
+    } catch (_) {
+      try {
+        const txt = event.data.text();
+        if (txt) payload.body = txt;
+      } catch (_) {}
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon || "/static/icons/icon-192.png",
+      badge: payload.badge || "/static/icons/icon-192.png",
+      tag: payload.tag || "ccrc-push",
+      renotify: true,
+      requireInteraction: payload.tag === "ccrc-sos",
+      vibrate: payload.tag === "ccrc-sos" ? [300, 100, 300, 100, 300] : [220, 90, 220],
+      data: { url: payload.url || "/" },
+    })
+  );
+});
+
 self.addEventListener("message", (event) => {
   const msg = event.data || {};
   if (msg.type === "SHOW_NOTIFICATION" && self.registration && self.registration.showNotification) {

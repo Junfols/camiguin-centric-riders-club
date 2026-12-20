@@ -12825,6 +12825,211 @@ body.ccrc-has-broadcast-dock {
   transform: translateY(-1px);
 }
 
+/* ============================================================================
+   PHASE 4: ADMIN LIVE OPERATIONS MAP, 1-CLICK DISPATCH & BACKGROUND PUSH
+   ============================================================================ */
+.ccrc-push-pill-btn.is-push-on,
+.admin-push-btn.is-push-on {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  border-color: #15803d !important;
+}
+
+.admin-live-ops-card {
+  margin-bottom: 16px;
+}
+
+.admin-ops-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-ops-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.admin-ops-pill.is-avail {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.admin-ops-pill.is-busy {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.admin-ops-pill.is-wait {
+  background: #fefce8;
+  border-color: #fde047;
+  color: #854d0e;
+}
+
+.admin-ops-pill.is-sos {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.admin-ops-layer-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-ops-layer-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.admin-ops-map {
+  height: 340px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1.5px solid #e2e8f0;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.admin-dispatch-trigger-btn {
+  margin-right: 4px;
+  cursor: pointer;
+  font-weight: 700 !important;
+}
+
+.admin-dispatch-trigger-btn.is-assign,
+.admin-dispatch-mobile-btn.is-assign {
+  background: linear-gradient(135deg, #f97316, #ea580c) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+.admin-dispatch-trigger-btn.is-reassign,
+.admin-dispatch-mobile-btn.is-reassign {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+}
+
+.admin-dispatch-mobile-btn {
+  flex: 1;
+  min-width: 150px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+
+.admin-dispatch-modal-card {
+  border-radius: 18px !important;
+  overflow: hidden;
+  border: 2px solid #fdba74;
+  padding: 0 !important;
+}
+
+.admin-dispatch-modal-head {
+  background: linear-gradient(135deg, #0f172a, #ea580c) !important;
+  color: #ffffff !important;
+  padding: 14px 18px !important;
+  margin: 0 !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.admin-dispatch-modal-head h3 {
+  color: #ffffff !important;
+}
+
+.admin-dispatch-summary {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.admin-dispatch-riders-list {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-dispatch-rider-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.admin-dispatch-rider-card.is-current {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  opacity: 0.78;
+}
+
+.admin-dispatch-status {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.admin-dispatch-status.is-avail {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.admin-dispatch-status.is-busy {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.admin-dispatch-status.is-off {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.admin-dispatch-go-btn {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 8px 13px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-dispatch-go-btn:disabled {
+  background: #cbd5e1;
+  color: #475569;
+  cursor: not-allowed;
+}
+
 @media print {
   .ccrc-chat-fab,
   .ccrc-chat-modal-backdrop,

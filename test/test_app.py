@@ -3837,6 +3837,230 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('id="rider-wallet-modal"', rider_html)
         self.assertIn('id="rider-compliment-wall"', rider_html)
 
+    def test_admin_live_ops_map_and_one_click_dispatch_reassign(self):
+        """Phase 4: Admin Live Ops snapshot, 1-Click Dispatch/Reassign, transfer tracking, and /admin UI."""
+        r1 = self._create_active_rider("Junrey Nearest", "09171110071", "Honda Click 125i")
+        r2 = self._create_active_rider("Carlo Backup", "09171110072", "Yamaha NMAX 155")
+
+        # Update rider GPS locations so both appear on Live Ops Map
+        self._as_rider(r1)
+        self.assertEqual(self.client.post("/api/rider/location", json={"lat": 9.2535, "lng": 124.7150}).status_code, 200)
+        self._as_rider(r2)
+        self.assertEqual(self.client.post("/api/rider/location", json={"lat": 9.2400, "lng": 124.7000}).status_code, 200)
+        self._as_no_rider()
+
+        # Create a waiting broadcast booking with pickup coordinates
+        created = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Katrina Ops",
+                "customer_phone": "09175550071",
+                "pickup_address": "Balbagon Port",
+                "dropoff_address": "Mambajao Centro",
+                "pickup_lat": 9.2540,
+                "pickup_lng": 124.7160,
+                "dropoff_lat": 9.2520,
+                "dropoff_lng": 124.7100,
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        bk = created.get_json()["booking"]
+
+        # Trigger an active SOS alert on this booking
+        sos = self.client.post(
+            f"/api/bookings/{bk['booking_code']}/sos",
+            json={"lat": 9.2540, "lng": 124.7160, "note": "Need quick dispatch assistance"},
+        )
+        self.assertEqual(sos.status_code, 201)
+
+        # Non-admin must get 403 on live-ops and assign endpoints
+        self.assertEqual(self.client.get("/api/admin/live-ops").status_code, 403)
+        self.assertEqual(
+            self.client.post(f"/api/admin/bookings/{bk['id']}/assign", json={"rider_id": r1}).status_code,
+            403,
+        )
+
+        # Authenticate as Admin
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+
+        # Live Ops snapshot reflects 2 online available riders, 1 waiting broadcast, 1 active SOS
+        snap = self.client.get("/api/admin/live-ops").get_json()
+        self.assertTrue(snap["success"])
+        self.assertEqual(snap["counts"]["online_available"], 2)
+        self.assertEqual(snap["counts"]["on_trip"], 0)
+        self.assertEqual(snap["counts"]["waiting_broadcast"], 1)
+        self.assertEqual(snap["counts"]["active_sos"], 1)
+
+        # 1-Click Assign moves broadcast -> accepted for Rider 1 and posts dispatch chat message
+        assign1 = self.client.post(
+            f"/api/admin/bookings/{bk['id']}/assign",
+            json={"rider_id": r1, "note": "Nearest rider at Balbagon Port"},
+        )
+        self.assertEqual(assign1.status_code, 200)
+        b1 = assign1.get_json()["booking"]
+        self.assertEqual(b1["status"], "accepted")
+        self.assertEqual(b1["rider_id"], r1)
+        self.assertEqual(b1.get("transfer_count") or 0, 0)
+
+        # Live Ops snapshot now shows 1 available, 1 on_trip, 0 waiting_broadcast
+        snap2 = self.client.get("/api/admin/live-ops").get_json()
+        self.assertEqual(snap2["counts"]["online_available"], 1)
+        self.assertEqual(snap2["counts"]["on_trip"], 1)
+        self.assertEqual(snap2["counts"]["waiting_broadcast"], 0)
+
+        # 1-Click Reassign transfers trip from Rider 1 -> Rider 2 with transfer tracking
+        assign2 = self.client.post(
+            f"/api/admin/bookings/{bk['id']}/assign",
+            json={"rider_id": r2, "note": "Rider 1 flat tire"},
+        )
+        self.assertEqual(assign2.status_code, 200)
+        b2 = assign2.get_json()["booking"]
+        self.assertEqual(b2["status"], "accepted")
+        self.assertEqual(b2["rider_id"], r2)
+        self.assertEqual(b2["transfer_count"], 1)
+        self.assertEqual(b2["transferred_from_rider_id"], r1)
+
+        # Booking chat contains CCRC Dispatch assignment & reassignment notices
+        self._as_rider(r2)
+        msgs = self.client.get(f"/api/chat/{bk['id']}/messages?after=0").get_json()["messages"]
+        self.assertTrue(any("Club Dispatch assigned" in (m.get("message") or "") for m in msgs))
+        self.assertTrue(any("Club Dispatch reassigned" in (m.get("message") or "") for m in msgs))
+
+        # Complete the booking -> Admin cannot reassign completed booking (400)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/status", json={"status": "completed"}).status_code, 200)
+        self._as_no_rider()
+        assign_done = self.client.post(
+            f"/api/admin/bookings/{bk['id']}/assign",
+            json={"rider_id": r1},
+        )
+        self.assertEqual(assign_done.status_code, 400)
+
+        # /admin SSR HTML renders Phase 4 Live Operations Map, Dispatch Modal & Push Alerts button
+        admin_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn('id="admin-live-ops-card"', admin_html)
+        self.assertIn('id="admin-ops-map"', admin_html)
+        self.assertIn('id="admin-dispatch-modal"', admin_html)
+        self.assertIn('id="admin-push-toggle-btn"', admin_html)
+
+    def test_vapid_web_push_keys_and_subscription_lifecycle(self):
+        """Phase 4: VAPID keypair auto-generation (private key kept hidden), role-auth push subscribe/upsert/unsubscribe, and SW push handler."""
+        from db import get_connection, get_push_subscription_counts, get_settings
+
+        # 1. Auto-generate stable P-256 VAPID public key
+        vk1 = self.client.get("/api/push/vapid-public-key")
+        self.assertEqual(vk1.status_code, 200)
+        vk1_json = vk1.get_json()
+        self.assertTrue(vk1_json["enabled"])
+        pub_key = vk1_json["public_key"]
+        self.assertGreater(len(pub_key), 60)
+
+        # Calling again returns the exact same persisted public key
+        vk2 = self.client.get("/api/push/vapid-public-key").get_json()
+        self.assertEqual(vk2["public_key"], pub_key)
+
+        # Private VAPID keys must NOT be exposed by db.get_settings()
+        conn = get_connection(self.db_path)
+        try:
+            public_settings = get_settings(conn)
+            self.assertNotIn("_vapid_private_pem", public_settings)
+            self.assertNotIn("_vapid_public_key", public_settings)
+        finally:
+            conn.close()
+
+        # 2. Role authorization checks on /api/push/subscribe
+        sample_sub = {
+            "endpoint": "https://fcm.googleapis.com/fcm/send/test-endpoint-001",
+            "keys": {"p256dh": "BTestP256dhKeyValue1234567890", "auth": "TestAuthSecret123"},
+        }
+        self.assertEqual(
+            self.client.post("/api/push/subscribe", json={"role": "admin", "subscription": sample_sub}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post("/api/push/subscribe", json={"role": "rider", "subscription": sample_sub}).status_code,
+            401,
+        )
+
+        # 3. Customer subscription succeeds and upserts cleanly on duplicate endpoint
+        c_sub = self.client.post(
+            "/api/push/subscribe",
+            json={
+                "role": "customer",
+                "customer_phone": "0917 555 0088",
+                "booking_code": "CCRC-TEST1",
+                "subscription": sample_sub,
+            },
+        )
+        self.assertEqual(c_sub.status_code, 201)
+        self.assertEqual(c_sub.get_json()["subscription"]["customer_phone"], "09175550088")
+
+        c_sub_dup = self.client.post(
+            "/api/push/subscribe",
+            json={
+                "role": "customer",
+                "customer_phone": "09175550088",
+                "booking_code": "CCRC-TEST2",
+                "subscription": sample_sub,
+            },
+        )
+        self.assertEqual(c_sub_dup.status_code, 201)
+        self.assertEqual(c_sub_dup.get_json()["subscription"]["id"], c_sub.get_json()["subscription"]["id"])
+
+        # 4. Rider & Admin subscriptions save cleanly when authenticated
+        r1 = self._create_active_rider("Push Rider", "09171110088", "Honda Beat")
+        self._as_rider(r1)
+        r_ep = "https://fcm.googleapis.com/fcm/send/test-rider-endpoint-002"
+        r_sub = self.client.post(
+            "/api/push/subscribe",
+            json={"role": "rider", "subscription": {"endpoint": r_ep, "keys": sample_sub["keys"]}},
+        )
+        self.assertEqual(r_sub.status_code, 201)
+        self.assertEqual(r_sub.get_json()["subscription"]["rider_id"], r1)
+        self._as_no_rider()
+
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+        a_ep = "https://fcm.googleapis.com/fcm/send/test-admin-endpoint-003"
+        a_sub = self.client.post(
+            "/api/push/subscribe",
+            json={"role": "admin", "subscription": {"endpoint": a_ep, "keys": sample_sub["keys"]}},
+        )
+        self.assertEqual(a_sub.status_code, 201)
+
+        # Verify subscription counts across all 3 roles
+        conn = get_connection(self.db_path)
+        try:
+            counts = get_push_subscription_counts(conn)
+            self.assertEqual(counts["customer"], 1)
+            self.assertEqual(counts["rider"], 1)
+            self.assertEqual(counts["admin"], 1)
+            self.assertEqual(counts["total"], 3)
+        finally:
+            conn.close()
+
+        # 5. Unsubscribe removes the endpoint cleanly
+        unsub = self.client.post("/api/push/unsubscribe", json={"endpoint": r_ep})
+        self.assertEqual(unsub.status_code, 200)
+        self.assertTrue(unsub.get_json()["deleted"])
+
+        conn = get_connection(self.db_path)
+        try:
+            counts2 = get_push_subscription_counts(conn)
+            self.assertEqual(counts2["rider"], 0)
+            self.assertEqual(counts2["total"], 2)
+        finally:
+            conn.close()
+
+        # 6. Service Worker script serves native background push handler & Rider Hub includes push button
+        sw_js = self.client.get("/sw.js").get_data(as_text=True)
+        self.assertIn('addEventListener("push"', sw_js)
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        self.assertIn('id="rider-push-toggle-btn"', rider_html)
+
 
 if __name__ == "__main__":
     unittest.main()
