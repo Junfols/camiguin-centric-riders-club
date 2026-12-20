@@ -4222,6 +4222,9 @@ def init_db(conn: DatabaseConnection) -> None:
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handover_photo_url TEXT DEFAULT ''",
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handover_recipient_name VARCHAR(120) DEFAULT ''",
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handover_photo_at VARCHAR(32) DEFAULT NULL",
+            "ALTER TABLE riders ADD COLUMN IF NOT EXISTS maya_number VARCHAR(32) DEFAULT ''",
+            "ALTER TABLE riders ADD COLUMN IF NOT EXISTS maya_qr_url TEXT DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS compliment_tags TEXT DEFAULT ''",
             "CREATE INDEX IF NOT EXISTS idx_bookings_group_code ON bookings(group_code)",
         ]:
             try:
@@ -4240,6 +4243,8 @@ def init_db(conn: DatabaseConnection) -> None:
             "ALTER TABLE riders ADD COLUMN email TEXT DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN gcash_number TEXT DEFAULT ''",
             "ALTER TABLE riders ADD COLUMN gcash_qr_url TEXT DEFAULT ''",
+            "ALTER TABLE riders ADD COLUMN maya_number TEXT DEFAULT ''",
+            "ALTER TABLE riders ADD COLUMN maya_qr_url TEXT DEFAULT ''",
             "ALTER TABLE customers ADD COLUMN avatar_url TEXT DEFAULT ''",
             "ALTER TABLE customers ADD COLUMN email TEXT DEFAULT ''",
             "ALTER TABLE customers ADD COLUMN password_hash TEXT DEFAULT ''",
@@ -4257,6 +4262,7 @@ def init_db(conn: DatabaseConnection) -> None:
             "ALTER TABLE bookings ADD COLUMN handover_photo_url TEXT DEFAULT ''",
             "ALTER TABLE bookings ADD COLUMN handover_recipient_name TEXT DEFAULT ''",
             "ALTER TABLE bookings ADD COLUMN handover_photo_at TEXT DEFAULT NULL",
+            "ALTER TABLE reviews ADD COLUMN compliment_tags TEXT DEFAULT ''",
             "CREATE INDEX IF NOT EXISTS idx_bookings_group_code ON bookings(group_code)",
         ]:
             try:
@@ -5731,6 +5737,8 @@ def get_booking_by_id(conn: DatabaseConnection, booking_id: int) -> dict[str, An
                r.avatar_url AS rider_avatar, r.license_no AS rider_license,
                COALESCE(r.gcash_number, '') AS rider_gcash_number,
                COALESCE(r.gcash_qr_url, '') AS rider_gcash_qr,
+               COALESCE(r.maya_number, '') AS rider_maya_number,
+               COALESCE(r.maya_qr_url, '') AS rider_maya_qr,
                COALESCE(tr.name, '') AS transferred_from_rider_name,
                COALESCE(c.is_verified, 0) AS customer_verified,
                COALESCE(c.total_rides, 0) AS customer_total_rides,
@@ -5757,6 +5765,8 @@ def get_booking_by_code(conn: DatabaseConnection, booking_code: str) -> dict[str
                r.avatar_url AS rider_avatar, r.license_no AS rider_license,
                COALESCE(r.gcash_number, '') AS rider_gcash_number,
                COALESCE(r.gcash_qr_url, '') AS rider_gcash_qr,
+               COALESCE(r.maya_number, '') AS rider_maya_number,
+               COALESCE(r.maya_qr_url, '') AS rider_maya_qr,
                COALESCE(tr.name, '') AS transferred_from_rider_name,
                COALESCE(c.is_verified, 0) AS customer_verified,
                COALESCE(c.total_rides, 0) AS customer_total_rides,
@@ -5786,6 +5796,8 @@ def get_bookings_by_group_code(conn: DatabaseConnection, group_code: str) -> lis
                r.avatar_url AS rider_avatar, r.license_no AS rider_license,
                COALESCE(r.gcash_number, '') AS rider_gcash_number,
                COALESCE(r.gcash_qr_url, '') AS rider_gcash_qr,
+               COALESCE(r.maya_number, '') AS rider_maya_number,
+               COALESCE(r.maya_qr_url, '') AS rider_maya_qr,
                COALESCE(tr.name, '') AS transferred_from_rider_name,
                COALESCE(c.is_verified, 0) AS customer_verified,
                COALESCE(c.total_rides, 0) AS customer_total_rides,
@@ -7715,10 +7727,10 @@ def restore_full_backup(
                     INSERT INTO riders (
                         id, name, phone, password_hash, bike_model, plate_number,
                         municipality, color, license_no, avatar_url, email,
-                        gcash_number, gcash_qr_url, status,
+                        gcash_number, gcash_qr_url, maya_number, maya_qr_url, status,
                         is_online, last_lat, last_lng, last_active_at, total_trips,
                         rating_avg, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         r_id,
@@ -7734,6 +7746,8 @@ def restore_full_backup(
                         r.get("email", ""),
                         r.get("gcash_number", ""),
                         r.get("gcash_qr_url", ""),
+                        r.get("maya_number", ""),
+                        r.get("maya_qr_url", ""),
                         r.get("status", "active"),
                         int(r.get("is_online") or 0),
                         r.get("last_lat"),
@@ -7750,10 +7764,10 @@ def restore_full_backup(
                     INSERT INTO riders (
                         name, phone, password_hash, bike_model, plate_number,
                         municipality, color, license_no, avatar_url, email,
-                        gcash_number, gcash_qr_url, status,
+                        gcash_number, gcash_qr_url, maya_number, maya_qr_url, status,
                         is_online, last_lat, last_lng, last_active_at, total_trips,
                         rating_avg, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         r.get("name", "Unknown Rider"),
@@ -7768,6 +7782,8 @@ def restore_full_backup(
                         r.get("email", ""),
                         r.get("gcash_number", ""),
                         r.get("gcash_qr_url", ""),
+                        r.get("maya_number", ""),
+                        r.get("maya_qr_url", ""),
                         r.get("status", "active"),
                         int(r.get("is_online") or 0),
                         r.get("last_lat"),
@@ -7983,8 +7999,8 @@ def restore_full_backup(
             if rv_id is not None:
                 conn.execute(
                     """
-                    INSERT INTO reviews (id, booking_id, rider_id, customer_name, rating, comment, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO reviews (id, booking_id, rider_id, customer_name, rating, comment, compliment_tags, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         rv_id,
@@ -7993,14 +8009,15 @@ def restore_full_backup(
                         rv.get("customer_name", "Customer"),
                         int(rv.get("rating") or 5),
                         rv.get("comment", ""),
+                        rv.get("compliment_tags", "") or "",
                         rv.get("created_at") or get_now_pht().isoformat(),
                     ),
                 )
             else:
                 conn.execute(
                     """
-                    INSERT INTO reviews (booking_id, rider_id, customer_name, rating, comment, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO reviews (booking_id, rider_id, customer_name, rating, comment, compliment_tags, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         rv.get("booking_id"),
@@ -8008,6 +8025,7 @@ def restore_full_backup(
                         rv.get("customer_name", "Customer"),
                         int(rv.get("rating") or 5),
                         rv.get("comment", ""),
+                        rv.get("compliment_tags", "") or "",
                         rv.get("created_at") or get_now_pht().isoformat(),
                     ),
                 )
@@ -8304,7 +8322,7 @@ def reset_launch_data(
                     for fname in media_pat.findall(str(val)):
                         kept_media.add(fname)
 
-    _collect_media("SELECT avatar_url, gcash_qr_url FROM riders")
+    _collect_media("SELECT avatar_url, gcash_qr_url, maya_qr_url FROM riders")
     _collect_media("SELECT avatar_url FROM customers")
     _collect_media("SELECT receipt_url, handover_photo_url, item_notes FROM bookings")
     _collect_media("SELECT media_url, message FROM booking_messages")
@@ -8908,19 +8926,57 @@ def apply_promo_code(conn: DatabaseConnection, code: str) -> bool:
     return (cur.rowcount if hasattr(cur, "rowcount") else 0) > 0
 
 # -------------------------------------------------------------------------
-# Rider Ratings & Reviews
+# Rider Ratings, Quick Compliment Badges & E-Wallet QR Profile
 # -------------------------------------------------------------------------
-def create_review(conn: DatabaseConnection, booking_id: int | None, rider_id: int, customer_name: str, rating: int, comment: str = "") -> dict[str, Any]:
+COMPLIMENT_TAG_CATALOG: dict[str, str] = {
+    "polite": "😊 Polite & Respectful",
+    "safe_driver": "🛵 Safe Driver",
+    "fast_pickup": "⚡ Fast Pickup",
+    "clean_bike": "✨ Clean Bike",
+    "great_care": "🎁 Careful Handling",
+}
+
+
+def normalize_compliment_tags(raw_tags: Any) -> list[str]:
+    """Normalizes compliment tag keys (list or comma-separated string) against COMPLIMENT_TAG_CATALOG."""
+    if not raw_tags:
+        return []
+    if isinstance(raw_tags, str):
+        items = [p.strip().lower() for p in raw_tags.split(",")]
+    elif isinstance(raw_tags, (list, tuple, set)):
+        items = [str(p or "").strip().lower() for p in raw_tags]
+    else:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for key in items:
+        if key in COMPLIMENT_TAG_CATALOG and key not in seen:
+            seen.add(key)
+            out.append(key)
+    return out
+
+
+def create_review(
+    conn: DatabaseConnection,
+    booking_id: int | None,
+    rider_id: int,
+    customer_name: str,
+    rating: int,
+    comment: str = "",
+    compliment_tags: Any = None,
+) -> dict[str, Any]:
     now_iso = get_now_pht().isoformat(timespec="seconds")
     rating = max(1, min(5, int(rating)))
     clean_name = (customer_name or "").strip() or "Island Passenger"
     clean_comment = (comment or "").strip()
+    norm_tags = normalize_compliment_tags(compliment_tags)
+    tags_csv = ",".join(norm_tags)
     review_id = conn.insert_returning_id(
         """
-        INSERT INTO reviews (booking_id, rider_id, customer_name, rating, comment, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO reviews (booking_id, rider_id, customer_name, rating, comment, compliment_tags, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (booking_id, rider_id, clean_name, rating, clean_comment, now_iso)
+        (booking_id, rider_id, clean_name, rating, clean_comment, tags_csv, now_iso)
     )
     # Recalculate average rating for rider (do NOT increment total_trips here; handled on booking completion)
     avg_row = conn.execute("SELECT AVG(rating) as avg_r, COUNT(*) as cnt FROM reviews WHERE rider_id = ?", (rider_id,)).fetchone()
@@ -8934,22 +8990,88 @@ def create_review(conn: DatabaseConnection, booking_id: int | None, rider_id: in
         "customer_name": clean_name,
         "rating": rating,
         "comment": clean_comment,
+        "compliment_tags": norm_tags,
         "created_at": now_iso,
     }
+
 
 def get_review_by_booking_id(conn: DatabaseConnection, booking_id: int) -> dict[str, Any] | None:
     row = conn.execute(
         "SELECT * FROM reviews WHERE booking_id = ? ORDER BY id DESC LIMIT 1",
         (booking_id,),
     ).fetchone()
-    return dict(row) if row else None
+    if not row:
+        return None
+    d = dict(row)
+    d["compliment_tags"] = normalize_compliment_tags(d.get("compliment_tags"))
+    return d
+
 
 def get_rider_reviews(conn: DatabaseConnection, rider_id: int, limit: int = 10) -> list[dict[str, Any]]:
     rows = conn.execute(
         f"SELECT * FROM reviews WHERE rider_id = ? ORDER BY id DESC LIMIT {int(limit)}",
         (rider_id,)
     ).fetchall()
-    return [dict(r) for r in rows]
+    result: list[dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        d["compliment_tags"] = normalize_compliment_tags(d.get("compliment_tags"))
+        result.append(d)
+    return result
+
+
+def get_rider_compliment_summary(conn: DatabaseConnection, rider_id: int) -> list[dict[str, Any]]:
+    """Aggregates earned quick compliment badges across all reviews for a rider."""
+    rows = conn.execute(
+        "SELECT compliment_tags FROM reviews WHERE rider_id = ? AND compliment_tags IS NOT NULL AND compliment_tags != ''",
+        (rider_id,),
+    ).fetchall()
+    counts: dict[str, int] = {}
+    for r in rows:
+        for key in normalize_compliment_tags(r["compliment_tags"]):
+            counts[key] = counts.get(key, 0) + 1
+    badges = [
+        {"key": k, "label": COMPLIMENT_TAG_CATALOG[k], "count": cnt}
+        for k, cnt in counts.items()
+        if cnt > 0 and k in COMPLIMENT_TAG_CATALOG
+    ]
+    badges.sort(key=lambda item: (-item["count"], item["key"]))
+    return badges
+
+
+def update_rider_wallet_profile(
+    conn: DatabaseConnection,
+    rider_id: int,
+    gcash_number: str | None = None,
+    gcash_qr_url: str | None = None,
+    maya_number: str | None = None,
+    maya_qr_url: str | None = None,
+) -> dict[str, Any] | None:
+    """Updates a rider's GCash & Maya numbers and QR code image URLs."""
+    sets: list[str] = []
+    params: list[Any] = []
+    if gcash_number is not None:
+        raw_num = str(gcash_number).strip()
+        sets.append("gcash_number = ?")
+        params.append(normalize_ph_phone(raw_num) if raw_num else "")
+    if gcash_qr_url is not None:
+        sets.append("gcash_qr_url = ?")
+        params.append(str(gcash_qr_url).strip())
+    if maya_number is not None:
+        raw_m = str(maya_number).strip()
+        sets.append("maya_number = ?")
+        params.append(normalize_ph_phone(raw_m) if raw_m else "")
+    if maya_qr_url is not None:
+        sets.append("maya_qr_url = ?")
+        params.append(str(maya_qr_url).strip())
+    if sets:
+        params.append(rider_id)
+        conn.execute(f"UPDATE riders SET {', '.join(sets)} WHERE id = ?", tuple(params))
+    row = conn.execute(
+        "SELECT id, name, phone, gcash_number, gcash_qr_url, maya_number, maya_qr_url FROM riders WHERE id = ?",
+        (rider_id,),
+    ).fetchone()
+    return dict(row) if row else None
 
 # -------------------------------------------------------------------------
 # Nearest Rider ETA Calculation

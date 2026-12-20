@@ -197,6 +197,11 @@
         <div class="rider-stars" style="color:#f59e0b;font-size:0.85rem;">
           ★ <strong>{{ booking.rider_rating or 5.0 }}</strong> (Verified CCRC Member)
         </div>
+        <div id="track-rider-badges" class="track-rider-badges {% if not rider_compliment_badges %}hidden{% endif %}">
+          {% for cb in (rider_compliment_badges or [])[:4] %}
+            <span class="track-rider-badge-chip">{{ cb.label }} <strong>&times;{{ cb.count }}</strong></span>
+          {% endfor %}
+        </div>
       </div>
     </div>
 
@@ -207,6 +212,46 @@
       <a id="rider-sms-btn" href="sms:{{ booking.rider_phone }}" class="btn btn-outline" style="text-align:center;">
         💬 Send SMS
       </a>
+    </div>
+  </div>
+
+  <!-- Rider GCash & Maya Scan-to-Pay QR Card (Phase 3) -->
+  {% set has_gcash = (booking.rider_gcash_qr or booking.rider_gcash_number) %}
+  {% set has_maya = (booking.rider_maya_qr or booking.rider_maya_number) %}
+  <div id="track-ewallet-card" class="card track-ewallet-card {% if not (has_gcash or has_maya) %}hidden{% endif %}">
+    <div class="track-ewallet-head">
+      <div>
+        <span class="track-ewallet-eyebrow">💳 Cashless E-Wallet Payment</span>
+        <h3 class="track-ewallet-title">Scan to Pay Rider Directly</h3>
+      </div>
+      <span id="track-ewallet-due-pill" class="track-ewallet-due-pill">
+        Due: ₱{{ '{:,.0f}'.format((booking.fare_amount or 0) + (booking.purchase_amount or 0)) }}
+      </span>
+    </div>
+
+    <div id="track-ewallet-tabs" class="track-ewallet-tabs">
+      <button type="button" id="track-ewallet-tab-gcash" data-wallet-tab="gcash" class="track-ewallet-tab is-gcash {% if not has_gcash %}hidden{% endif %} active">
+        💙 GCash
+      </button>
+      <button type="button" id="track-ewallet-tab-maya" data-wallet-tab="maya" class="track-ewallet-tab is-maya {% if not has_maya %}hidden{% endif %}">
+        💚 Maya
+      </button>
+    </div>
+
+    <div id="track-ewallet-panel-body" class="track-ewallet-body">
+      <div id="track-ewallet-qr-wrap" class="track-ewallet-qr-wrap hidden">
+        <a id="track-ewallet-qr-link" href="#" target="_blank" rel="noopener" title="Tap QR to view full screen">
+          <img id="track-ewallet-qr-img" src="" alt="Rider E-Wallet QR Code" class="track-ewallet-qr-img">
+        </a>
+        <small class="track-ewallet-qr-hint">📱 Scan with your GCash / Maya app (tap QR to enlarge)</small>
+      </div>
+      <div id="track-ewallet-num-row" class="track-ewallet-num-row hidden">
+        <div>
+          <span id="track-ewallet-num-lbl" class="track-ewallet-num-lbl">Rider GCash Number</span>
+          <strong id="track-ewallet-num-val" class="track-ewallet-num-val"></strong>
+        </div>
+        <button type="button" id="track-ewallet-copy-btn" class="btn btn-sm track-ewallet-copy-btn">📋 Copy</button>
+      </div>
     </div>
   </div>
 
@@ -654,6 +699,6 @@
 <script>
   window.INITIAL_BOOKING = {{ booking | tojson }};
 </script>
-<script src="/static/js/track.js?v=54&amp;b={{ app_version }}"></script>
+<script src="/static/js/track.js?v=55&amp;b={{ app_version }}"></script>
 {% endif %}
 {% endblock %}

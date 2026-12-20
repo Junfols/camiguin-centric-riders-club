@@ -105,6 +105,10 @@ from db import (
     apply_promo_code,
     create_review,
     get_rider_reviews,
+    COMPLIMENT_TAG_CATALOG,
+    normalize_compliment_tags,
+    get_rider_compliment_summary,
+    update_rider_wallet_profile,
     calculate_nearest_rider_eta,
     is_hinterland_route,
     create_call_session,
@@ -1632,8 +1636,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
                 c_name = (item.get("customer_name") or default_customer_name or "Passenger").strip()[:80]
                 c_text = (item.get("comment") or "").strip()[:500]
+                c_tags = normalize_compliment_tags(item.get("compliment_tags"))
                 rating_val = max(1, min(5, rating_val))
-                rev = create_review(conn, slot_bid, r_id, c_name, rating_val, c_text)
+                rev = create_review(conn, slot_bid, r_id, c_name, rating_val, c_text, compliment_tags=c_tags)
                 if rev:
                     saved_reviews.append(rev)
 
@@ -1658,6 +1663,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             return jsonify({"error": "Rider ID and rating are required."}), 400
         customer_name = (data.get("customer_name") or "Passenger").strip()
         comment = (data.get("comment") or "").strip()
+        compliment_tags = normalize_compliment_tags(data.get("compliment_tags"))
         booking_id = data.get("booking_id")
         try:
             booking_id = int(booking_id) if booking_id else None
@@ -1680,7 +1686,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         rating = max(1, min(5, rating))
         comment = comment[:500]
         customer_name = customer_name[:80]
-        review = create_review(conn, slot_booking_id, rider_id, customer_name, rating, comment)
+        review = create_review(conn, slot_booking_id, rider_id, customer_name, rating, comment, compliment_tags=compliment_tags)
         return jsonify({"success": True, "review": review, "reviews": [review], "saved_count": 1}), 201
 
     @app.get("/api/reviews/<int:rider_id>")
@@ -1689,12 +1695,20 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         limit = request.args.get("limit", 10, type=int) or 10
         limit = max(1, min(200, limit))
         reviews = get_rider_reviews(conn, rider_id, limit=limit)
+        compliment_badges = get_rider_compliment_summary(conn, rider_id)
         stats = conn.execute(
             "SELECT COUNT(*) AS n, AVG(rating) AS avg_rating FROM reviews WHERE rider_id = ?", (rider_id,)
         ).fetchone()
         total = int((stats["n"] if stats else 0) or 0)
         average = round(float(stats["avg_rating"]), 2) if total and stats["avg_rating"] is not None else None
-        return jsonify({"success": True, "reviews": reviews, "total": total, "average": average})
+        return jsonify({
+            "success": True,
+            "reviews": reviews,
+            "compliment_badges": compliment_badges,
+            "catalog": COMPLIMENT_TAG_CATALOG,
+            "total": total,
+            "average": average,
+        })
 
     @app.get("/api/riders/online")
     def api_online_riders():
@@ -2424,7 +2438,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             safe_booking = booking
         else:
             safe_booking = {k: v for k, v in booking.items() if k not in ("customer_phone",)}
-        return render_template("track.html", booking=safe_booking, active_nav="track")
+        rider_badges = get_rider_compliment_summary(conn, int(booking["rider_id"])) if booking.get("rider_id") else []
+        return render_template("track.html", booking=safe_booking, rider_compliment_badges=rider_badges, active_nav="track")
 
     @app.get("/api/bookings/track/<booking_code>")
     def api_track_booking(booking_code: str):
@@ -2465,7 +2480,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                        r.last_lng AS rider_lng, r.rating_avg AS rider_rating,
                        r.avatar_url AS rider_avatar, r.license_no AS rider_license,
                        COALESCE(r.gcash_number, '') AS rider_gcash_number,
-                       COALESCE(r.gcash_qr_url, '') AS rider_gcash_qr
+                       COALESCE(r.gcash_qr_url, '') AS rider_gcash_qr,
+                       COALESCE(r.maya_number, '') AS rider_maya_number,
+                       COALESCE(r.maya_qr_url, '') AS rider_maya_qr
                 FROM bookings b
                 LEFT JOIN riders r ON r.id = b.rider_id
                 WHERE b.customer_phone = ? AND b.created_at = ?
@@ -2517,6 +2534,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             gb["is_reviewed"] = bool(gb_id and gb_id in reviewed_map)
             gb["review_rating"] = reviewed_map.get(gb_id) if gb_id else None
 
+        rider_compliment_badges = (
+            get_rider_compliment_summary(conn, int(booking["rider_id"]))
+            if booking.get("rider_id")
+            else []
+        )
+
         if not _is_booking_participant(booking):
             booking = {k: v for k, v in booking.items() if k not in ("customer_phone",)}
             group_bookings = [
@@ -2533,6 +2556,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "distance_to_dropoff_km": distance_to_dropoff_km,
             "eta_to_pickup_mins": estimate_eta_minutes(distance_to_pickup_km),
             "eta_to_dropoff_mins": estimate_eta_minutes(distance_to_dropoff_km),
+            "rider_compliment_badges": rider_compliment_badges,
         })
 
     # -------------------------------------------------------------------------
@@ -2553,6 +2577,64 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             except Exception as e:
                 print("Error updating rider offline status on logout:", e)
         return jsonify({"success": True})
+
+    @app.get("/api/rider/wallet")
+    def api_get_rider_wallet():
+        rider_id = _rider_id_from_session()
+        if not rider_id:
+            return jsonify({"error": "Rider login required."}), 401
+        conn = get_db()
+        row = conn.execute(
+            "SELECT id, name, phone, gcash_number, gcash_qr_url, maya_number, maya_qr_url FROM riders WHERE id = ?",
+            (rider_id,),
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Rider not found."}), 404
+        return jsonify({"success": True, "wallet": dict(row)})
+
+    @app.post("/api/rider/wallet")
+    def api_save_rider_wallet():
+        """Saves authenticated rider's GCash & Maya account numbers and QR code images."""
+        rider_id = _rider_id_from_session()
+        if not rider_id:
+            return jsonify({"error": "Rider login required."}), 401
+        limited = _throttle("upload", _client_ip(), 30, 600)
+        if limited:
+            return limited
+
+        conn = get_db()
+        data = request.get_json(silent=True) or {}
+        gcash_num = data.get("gcash_number") if "gcash_number" in data else None
+        maya_num = data.get("maya_number") if "maya_number" in data else None
+        gcash_qr_url = "" if data.get("clear_gcash_qr") else None
+        maya_qr_url = "" if data.get("clear_maya_qr") else None
+
+        try:
+            ts = int(datetime.now().timestamp())
+            raw_gcash_img = (data.get("gcash_qr_image") or "").strip()
+            if raw_gcash_img and "," in raw_gcash_img:
+                raw_bytes, mimetype, _ext = _decode_image(raw_gcash_img, 6 * 1024 * 1024)
+                gcash_qr_url = save_uploaded_media(conn, f"wallet_gcash_{rider_id}_{ts}.jpg", raw_bytes, mimetype)
+
+            raw_maya_img = (data.get("maya_qr_image") or "").strip()
+            if raw_maya_img and "," in raw_maya_img:
+                raw_bytes, mimetype, _ext = _decode_image(raw_maya_img, 6 * 1024 * 1024)
+                maya_qr_url = save_uploaded_media(conn, f"wallet_maya_{rider_id}_{ts}.jpg", raw_bytes, mimetype)
+
+            wallet = update_rider_wallet_profile(
+                conn,
+                rider_id=rider_id,
+                gcash_number=gcash_num,
+                gcash_qr_url=gcash_qr_url,
+                maya_number=maya_num,
+                maya_qr_url=maya_qr_url,
+            )
+            conn.commit()
+            return jsonify({"success": True, "wallet": wallet, "message": "E-Wallet QR & numbers saved!"})
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+        except Exception as e:
+            return jsonify({"error": f"Could not save E-Wallet profile: {str(e)}"}), 500
 
     @app.post("/api/rider/login")
     def rider_login():

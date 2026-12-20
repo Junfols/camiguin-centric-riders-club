@@ -3209,6 +3209,14 @@
   const REVIEWS_PREVIEW_COUNT = 3;
   let riderReviewsExpanded = false;
 
+  const RIDER_COMPLIMENT_LABELS = {
+    polite: "😊 Polite & Respectful",
+    safe_driver: "🛵 Safe Driver",
+    fast_pickup: "⚡ Fast Pickup",
+    clean_bike: "✨ Clean Bike",
+    great_care: "🎁 Careful Handling",
+  };
+
   async function loadRiderReviews() {
     if (!currentRider) return;
     try {
@@ -3216,6 +3224,8 @@
       if (!res.ok) return;
       const data = await res.json();
       const reviews = data.reviews || [];
+      const complimentBadges = Array.isArray(data.compliment_badges) ? data.compliment_badges : [];
+      const catalogMap = Object.assign({}, RIDER_COMPLIMENT_LABELS, data.catalog || {});
       // total / average come from the server, so they stay correct even with hundreds of reviews
       const totalReviews = Number.isFinite(Number(data.total)) ? Number(data.total) : reviews.length;
 
@@ -3234,6 +3244,24 @@
       if (headerVal) headerVal.textContent = avgFormatted;
       if (headerCnt) headerCnt.textContent = `(${totalReviews} review${totalReviews === 1 ? "" : "s"})`;
       if (cardPill) cardPill.textContent = `★ ${avgFormatted}`;
+
+      // Render Rider Motivational Compliment Badges Wall
+      const wallWrap = document.getElementById("rider-compliment-wall");
+      const wallList = document.getElementById("rider-compliment-badges-list");
+      if (wallWrap && wallList) {
+        if (complimentBadges.length > 0) {
+          wallList.innerHTML = complimentBadges.map((b) => `
+            <span class="rh-compliment-pill">
+              <span>${escapeHtml(b.label || catalogMap[b.key] || b.key)}</span>
+              <strong class="rh-compliment-pill-cnt">&times;${Number(b.count || 1)}</strong>
+            </span>
+          `).join("");
+          wallWrap.classList.remove("hidden");
+        } else {
+          wallList.innerHTML = "";
+          wallWrap.classList.add("hidden");
+        }
+      }
 
       const listEl = document.getElementById("rider-reviews-list");
       if (!listEl) return;
@@ -3266,9 +3294,13 @@
         const ratingNum = Math.max(1, Math.min(5, Number(rv.rating || 5)));
         const starsHtml = "★".repeat(ratingNum) + '<span style="color:#cbd5e1;">' + "★".repeat(5 - ratingNum) + "</span>";
         const dateStr = rv.created_at ? rv.created_at.slice(0, 16).replace("T", " ") : "";
+        const rvTags = Array.isArray(rv.compliment_tags) ? rv.compliment_tags : [];
+        const tagsHtml = rvTags.length
+          ? `<div class="rh-review-tags-row">${rvTags.map((k) => `<span class="rh-review-tag-chip">${escapeHtml(catalogMap[k] || k)}</span>`).join("")}</div>`
+          : "";
         const commentHtml = rv.comment
           ? `<div style="margin-top:8px;font-size:0.84rem;color:#334155;background:#f8fafc;padding:8px 11px;border-radius:9px;border-left:3px solid #f59e0b;line-height:1.4;">&ldquo;${escapeHtml(rv.comment)}&rdquo;</div>`
-          : `<div style="margin-top:4px;font-size:0.76rem;color:#94a3b8;font-style:italic;">No written comment</div>`;
+          : (!rvTags.length ? `<div style="margin-top:4px;font-size:0.76rem;color:#94a3b8;font-style:italic;">No written comment</div>` : "");
 
         return `
           <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 13px;">
@@ -3281,11 +3313,198 @@
                 ${starsHtml} <strong style="font-size:0.82rem;color:#b45309;">(${ratingNum}.0)</strong>
               </div>
             </div>
+            ${tagsHtml}
             ${commentHtml}
           </div>
         `;
       }).join("");
     } catch (_) {}
+  }
+
+  // =========================================================================
+  // Phase 3: Rider GCash & Maya QR Pay Setup Controller
+  // =========================================================================
+  const openWalletBtn = document.getElementById("open-rider-wallet-btn");
+  const walletModal = document.getElementById("rider-wallet-modal");
+  const closeWalletBtn = document.getElementById("close-rider-wallet-btn");
+  const saveWalletBtn = document.getElementById("save-rider-wallet-btn");
+  const walletFeedback = document.getElementById("rider-wallet-feedback");
+
+  const gcashNumIn = document.getElementById("rider-gcash-number-input");
+  const gcashFileIn = document.getElementById("rider-gcash-qr-file");
+  const gcashPrevWrap = document.getElementById("rider-gcash-qr-preview-wrap");
+  const gcashPrevImg = document.getElementById("rider-gcash-qr-preview");
+  const gcashClearBtn = document.getElementById("rider-gcash-qr-clear-btn");
+  const gcashStatusEl = document.getElementById("rider-gcash-status");
+  const gcashBtnLbl = document.getElementById("rider-gcash-qr-btn-lbl");
+
+  const mayaNumIn = document.getElementById("rider-maya-number-input");
+  const mayaFileIn = document.getElementById("rider-maya-qr-file");
+  const mayaPrevWrap = document.getElementById("rider-maya-qr-preview-wrap");
+  const mayaPrevImg = document.getElementById("rider-maya-qr-preview");
+  const mayaClearBtn = document.getElementById("rider-maya-qr-clear-btn");
+  const mayaStatusEl = document.getElementById("rider-maya-status");
+  const mayaBtnLbl = document.getElementById("rider-maya-qr-btn-lbl");
+
+  let pendingGcashQrDataUrl = "";
+  let pendingMayaQrDataUrl = "";
+  let clearGcashQrFlag = false;
+  let clearMayaQrFlag = false;
+
+  function _renderWalletModalState(w) {
+    const gNum = (w && w.gcash_number) || "";
+    const gQr = (w && w.gcash_qr_url) || "";
+    const mNum = (w && w.maya_number) || "";
+    const mQr = (w && w.maya_qr_url) || "";
+    if (gcashNumIn) gcashNumIn.value = gNum;
+    if (mayaNumIn) mayaNumIn.value = mNum;
+
+    if (gQr) {
+      if (gcashPrevImg) gcashPrevImg.src = gQr;
+      if (gcashPrevWrap) gcashPrevWrap.classList.remove("hidden");
+      if (gcashBtnLbl) gcashBtnLbl.textContent = "Replace GCash QR Image";
+    } else {
+      if (gcashPrevImg) gcashPrevImg.src = "";
+      if (gcashPrevWrap) gcashPrevWrap.classList.add("hidden");
+      if (gcashBtnLbl) gcashBtnLbl.textContent = "Upload GCash QR Image";
+    }
+    if (gcashStatusEl) {
+      gcashStatusEl.textContent = (gQr && gNum) ? "✓ QR & Number Active" : (gQr ? "✓ QR Active" : (gNum ? "✓ Number Set" : "Not set"));
+      gcashStatusEl.classList.toggle("is-active", Boolean(gQr || gNum));
+    }
+
+    if (mQr) {
+      if (mayaPrevImg) mayaPrevImg.src = mQr;
+      if (mayaPrevWrap) mayaPrevWrap.classList.remove("hidden");
+      if (mayaBtnLbl) mayaBtnLbl.textContent = "Replace Maya QR Image";
+    } else {
+      if (mayaPrevImg) mayaPrevImg.src = "";
+      if (mayaPrevWrap) mayaPrevWrap.classList.add("hidden");
+      if (mayaBtnLbl) mayaBtnLbl.textContent = "Upload Maya QR Image";
+    }
+    if (mayaStatusEl) {
+      mayaStatusEl.textContent = (mQr && mNum) ? "✓ QR & Number Active" : (mQr ? "✓ QR Active" : (mNum ? "✓ Number Set" : "Not set"));
+      mayaStatusEl.classList.toggle("is-active", Boolean(mQr || mNum));
+    }
+  }
+
+  async function openRiderWalletModal() {
+    if (!walletModal) return;
+    pendingGcashQrDataUrl = "";
+    pendingMayaQrDataUrl = "";
+    clearGcashQrFlag = false;
+    clearMayaQrFlag = false;
+    if (walletFeedback) walletFeedback.classList.add("hidden");
+    walletModal.classList.remove("hidden");
+    try {
+      const res = await fetch("/api/rider/wallet");
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.wallet) _renderWalletModalState(data.wallet);
+      }
+    } catch (_) {}
+  }
+
+  if (openWalletBtn) openWalletBtn.addEventListener("click", openRiderWalletModal);
+  if (closeWalletBtn && walletModal) closeWalletBtn.addEventListener("click", () => walletModal.classList.add("hidden"));
+
+  if (gcashFileIn) {
+    gcashFileIn.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        pendingGcashQrDataUrl = await resizeImageToDataUrl(file, 900, 900, 0.88);
+        clearGcashQrFlag = false;
+        if (gcashPrevImg) gcashPrevImg.src = pendingGcashQrDataUrl;
+        if (gcashPrevWrap) gcashPrevWrap.classList.remove("hidden");
+        if (gcashBtnLbl) gcashBtnLbl.textContent = "Change GCash QR Image";
+      } catch (err) {
+        alert("Could not read GCash QR image: " + err.message);
+      } finally {
+        gcashFileIn.value = "";
+      }
+    });
+  }
+  if (gcashClearBtn) {
+    gcashClearBtn.addEventListener("click", () => {
+      pendingGcashQrDataUrl = "";
+      clearGcashQrFlag = true;
+      if (gcashPrevImg) gcashPrevImg.src = "";
+      if (gcashPrevWrap) gcashPrevWrap.classList.add("hidden");
+      if (gcashBtnLbl) gcashBtnLbl.textContent = "Upload GCash QR Image";
+    });
+  }
+
+  if (mayaFileIn) {
+    mayaFileIn.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        pendingMayaQrDataUrl = await resizeImageToDataUrl(file, 900, 900, 0.88);
+        clearMayaQrFlag = false;
+        if (mayaPrevImg) mayaPrevImg.src = pendingMayaQrDataUrl;
+        if (mayaPrevWrap) mayaPrevWrap.classList.remove("hidden");
+        if (mayaBtnLbl) mayaBtnLbl.textContent = "Change Maya QR Image";
+      } catch (err) {
+        alert("Could not read Maya QR image: " + err.message);
+      } finally {
+        mayaFileIn.value = "";
+      }
+    });
+  }
+  if (mayaClearBtn) {
+    mayaClearBtn.addEventListener("click", () => {
+      pendingMayaQrDataUrl = "";
+      clearMayaQrFlag = true;
+      if (mayaPrevImg) mayaPrevImg.src = "";
+      if (mayaPrevWrap) mayaPrevWrap.classList.add("hidden");
+      if (mayaBtnLbl) mayaBtnLbl.textContent = "Upload Maya QR Image";
+    });
+  }
+
+  if (saveWalletBtn) {
+    saveWalletBtn.addEventListener("click", async () => {
+      saveWalletBtn.disabled = true;
+      const origTxt = saveWalletBtn.textContent;
+      saveWalletBtn.textContent = "⏳ Saving E-Wallet QR...";
+      try {
+        const payload = {
+          gcash_number: gcashNumIn ? gcashNumIn.value.trim() : "",
+          maya_number: mayaNumIn ? mayaNumIn.value.trim() : "",
+          clear_gcash_qr: clearGcashQrFlag,
+          clear_maya_qr: clearMayaQrFlag,
+        };
+        if (pendingGcashQrDataUrl) payload.gcash_qr_image = pendingGcashQrDataUrl;
+        if (pendingMayaQrDataUrl) payload.maya_qr_image = pendingMayaQrDataUrl;
+
+        const res = await fetch("/api/rider/wallet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not save wallet profile.");
+        pendingGcashQrDataUrl = "";
+        pendingMayaQrDataUrl = "";
+        clearGcashQrFlag = false;
+        clearMayaQrFlag = false;
+        if (data.wallet) _renderWalletModalState(data.wallet);
+        if (walletFeedback) {
+          walletFeedback.className = "rh-wallet-feedback is-ok";
+          walletFeedback.textContent = "✅ GCash & Maya QR details saved! Passengers can now scan to pay you directly.";
+          walletFeedback.classList.remove("hidden");
+        }
+      } catch (err) {
+        if (walletFeedback) {
+          walletFeedback.className = "rh-wallet-feedback is-err";
+          walletFeedback.textContent = "⚠️ " + (err.message || "Error saving E-Wallet profile.");
+          walletFeedback.classList.remove("hidden");
+        }
+      } finally {
+        saveWalletBtn.disabled = false;
+        saveWalletBtn.textContent = origTxt;
+      }
+    });
   }
 
   const reviewsToggleBtn = document.getElementById("rider-reviews-toggle");

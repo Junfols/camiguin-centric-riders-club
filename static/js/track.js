@@ -872,6 +872,11 @@
         }
       }
 
+      syncTrackEwalletCard(b);
+      if (Array.isArray(data.rider_compliment_badges)) {
+        syncTrackRiderBadges(data.rider_compliment_badges);
+      }
+
       const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       if (b.rider_name) setT("modal-rider-name", b.rider_name);
       if (b.rider_plate) {
@@ -1441,6 +1446,126 @@
     });
   }
 
+  // =========================================================================
+  // Phase 3: Rider GCash & Maya Scan-to-Pay QR Card + Compliment Badges
+  // =========================================================================
+  let selectedEwalletTab = (String(booking.payment_method || "").toLowerCase() === "maya") ? "maya" : "gcash";
+  let lastEwalletBooking = booking;
+
+  function syncTrackRiderBadges(badges) {
+    const wrap = document.getElementById("track-rider-badges");
+    if (!wrap) return;
+    const list = Array.isArray(badges) ? badges.slice(0, 4) : [];
+    if (!list.length) {
+      wrap.classList.add("hidden");
+      wrap.innerHTML = "";
+      return;
+    }
+    wrap.innerHTML = list.map((cb) => `
+      <span class="track-rider-badge-chip">${escapeHtml(cb.label || cb.key)} <strong>&times;${Number(cb.count || 1)}</strong></span>
+    `).join("");
+    wrap.classList.remove("hidden");
+  }
+
+  function _renderSelectedEwalletTab() {
+    const b = lastEwalletBooking || booking || {};
+    const card = document.getElementById("track-ewallet-card");
+    if (!card) return;
+    const gNum = (b.rider_gcash_number || "").trim();
+    const gQr = (b.rider_gcash_qr || "").trim();
+    const mNum = (b.rider_maya_number || "").trim();
+    const mQr = (b.rider_maya_qr || "").trim();
+    const hasG = Boolean(gNum || gQr);
+    const hasM = Boolean(mNum || mQr);
+
+    if (!hasG && !hasM) {
+      card.classList.add("hidden");
+      return;
+    }
+    card.classList.remove("hidden");
+    if (selectedEwalletTab === "maya" && !hasM && hasG) selectedEwalletTab = "gcash";
+    if (selectedEwalletTab === "gcash" && !hasG && hasM) selectedEwalletTab = "maya";
+
+    const tabG = document.getElementById("track-ewallet-tab-gcash");
+    const tabM = document.getElementById("track-ewallet-tab-maya");
+    if (tabG) {
+      tabG.classList.toggle("hidden", !hasG);
+      tabG.classList.toggle("active", selectedEwalletTab === "gcash");
+    }
+    if (tabM) {
+      tabM.classList.toggle("hidden", !hasM);
+      tabM.classList.toggle("active", selectedEwalletTab === "maya");
+    }
+
+    const totalDue = (Number(b.fare_amount) || 0) + (Number(b.purchase_amount) || 0);
+    const duePill = document.getElementById("track-ewallet-due-pill");
+    if (duePill) {
+      duePill.textContent = `Due: ₱${totalDue.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
+    }
+
+    const activeQr = selectedEwalletTab === "maya" ? mQr : gQr;
+    const activeNum = selectedEwalletTab === "maya" ? mNum : gNum;
+    const activeBrand = selectedEwalletTab === "maya" ? "Maya" : "GCash";
+
+    const qrWrap = document.getElementById("track-ewallet-qr-wrap");
+    const qrLink = document.getElementById("track-ewallet-qr-link");
+    const qrImg = document.getElementById("track-ewallet-qr-img");
+    if (qrWrap && qrImg && qrLink) {
+      if (activeQr) {
+        qrImg.src = activeQr;
+        qrLink.href = activeQr;
+        qrWrap.classList.remove("hidden");
+      } else {
+        qrWrap.classList.add("hidden");
+      }
+    }
+
+    const numRow = document.getElementById("track-ewallet-num-row");
+    const numLbl = document.getElementById("track-ewallet-num-lbl");
+    const numVal = document.getElementById("track-ewallet-num-val");
+    if (numRow && numVal) {
+      if (activeNum) {
+        if (numLbl) numLbl.textContent = `Rider ${activeBrand} Number`;
+        numVal.textContent = activeNum;
+        numRow.classList.remove("hidden");
+      } else {
+        numRow.classList.add("hidden");
+      }
+    }
+  }
+
+  function syncTrackEwalletCard(b) {
+    if (!b) return;
+    lastEwalletBooking = b;
+    _renderSelectedEwalletTab();
+  }
+
+  document.querySelectorAll("#track-ewallet-tabs .track-ewallet-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.getAttribute("data-wallet-tab");
+      if (tab === "gcash" || tab === "maya") {
+        selectedEwalletTab = tab;
+        _renderSelectedEwalletTab();
+      }
+    });
+  });
+
+  const ewalletCopyBtn = document.getElementById("track-ewallet-copy-btn");
+  if (ewalletCopyBtn) {
+    ewalletCopyBtn.addEventListener("click", async () => {
+      const num = (document.getElementById("track-ewallet-num-val")?.textContent || "").trim();
+      if (!num) return;
+      try {
+        await navigator.clipboard.writeText(num);
+        ewalletCopyBtn.textContent = "✓ Copied!";
+        setTimeout(() => { ewalletCopyBtn.textContent = "📋 Copy"; }, 2000);
+      } catch (_) {
+        prompt("Copy rider number:", num);
+      }
+    });
+  }
+  syncTrackEwalletCard(booking);
+
   const openReceiptBtn = document.getElementById("view-receipt-btn");
   const closeReceiptBtn = document.getElementById("close-receipt-btn");
   const receiptModal = document.getElementById("receipt-modal");
@@ -1616,10 +1741,11 @@
   };
 
   const COMPLIMENT_CHIPS = [
-    { label: "😊 Polite & Respectful", text: "Very polite and respectful! 😊" },
-    { label: "🛵 Safe Driver", text: "Safe and smooth driver! 🛵" },
-    { label: "⚡ Fast Pickup", text: "Arrived quickly at pickup! ⚡" },
-    { label: "✨ Clean Bike", text: "Clean and comfortable motorcycle! ✨" }
+    { key: "polite", label: "😊 Polite & Respectful", text: "Very polite and respectful! 😊" },
+    { key: "safe_driver", label: "🛵 Safe Driver", text: "Safe and smooth driver! 🛵" },
+    { key: "fast_pickup", label: "⚡ Fast Pickup", text: "Arrived quickly at pickup! ⚡" },
+    { key: "clean_bike", label: "✨ Clean Bike", text: "Clean and comfortable motorcycle! ✨" },
+    { key: "great_care", label: "🎁 Careful Handling", text: "Handled my trip & items with great care! 🎁" }
   ];
 
   function getSlotStorageKey(slot) {
@@ -1722,7 +1848,7 @@
         ? `<span style="background:#1d4ed8;color:#fff;font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;">Rider #${slotNum}</span>`
         : "";
       const chipsHtml = COMPLIMENT_CHIPS.map((c) => `
-        <button type="button" class="m-chip-btn" data-chip="${escapeHtml(c.text)}" style="background:#fff7ed;border:1px solid #fdba74;color:#c2410c;border-radius:999px;padding:4px 9px;font-size:0.72rem;font-weight:600;cursor:pointer;">
+        <button type="button" class="m-chip-btn" data-tag="${escapeHtml(c.key)}" data-chip="${escapeHtml(c.text)}" aria-pressed="false">
           ${escapeHtml(c.label)}
         </button>
       `).join("");
@@ -1754,7 +1880,7 @@
           <div class="multi-star-label" style="font-size:0.8rem;font-weight:600;color:#64748b;margin-bottom:8px;">Tap a star to rate (1–5 stars)</div>
           <input type="hidden" class="multi-selected-rating" name="${prefix}_rating_${escapeHtml(String(r.id))}" value="0">
 
-          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-bottom:8px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:8px;">
             ${chipsHtml}
           </div>
 
@@ -1797,13 +1923,9 @@
       if (chipBtn) {
         const card = chipBtn.closest(".multi-rider-rating-card");
         if (!card) return;
-        const txt = chipBtn.getAttribute("data-chip") || "";
-        const commentBox = card.querySelector(".multi-review-comment");
-        if (!commentBox || !txt) return;
-        if (!commentBox.value.includes(txt)) {
-          commentBox.value = commentBox.value ? `${commentBox.value.trim()} ${txt}` : txt;
-        }
-        chipBtn.style.background = "#fed7aa";
+        const nowSelected = !chipBtn.classList.contains("is-selected");
+        chipBtn.classList.toggle("is-selected", nowSelected);
+        chipBtn.setAttribute("aria-pressed", nowSelected ? "true" : "false");
       }
     });
   }
@@ -1823,6 +1945,9 @@
       const rawVal = parseInt(card.querySelector(".multi-selected-rating")?.value || "0", 10);
       const rating = (rawVal >= 1 && rawVal <= 5) ? rawVal : 0;
       const comment = (card.querySelector(".multi-review-comment")?.value || "").trim();
+      const complimentTags = Array.from(card.querySelectorAll(".m-chip-btn.is-selected"))
+        .map((btn) => btn.getAttribute("data-tag") || "")
+        .filter(Boolean);
       if (bookingId && riderId) {
         items.push({
           booking_id: bookingId,
@@ -1831,6 +1956,7 @@
           rider_name: riderName,
           rating: rating,
           comment: comment,
+          compliment_tags: complimentTags,
           cardEl: card,
           customer_name: latestPrimaryBooking.customer_name || booking.customer_name || "Passenger"
         });
@@ -2063,6 +2189,7 @@
             rider_id: items[0].rider_id,
             rating: items[0].rating,
             comment: items[0].comment,
+            compliment_tags: items[0].compliment_tags || [],
             customer_name: items[0].customer_name
           }
         : {
@@ -2072,6 +2199,7 @@
               rider_id: it.rider_id,
               rating: it.rating,
               comment: it.comment,
+              compliment_tags: it.compliment_tags || [],
               customer_name: it.customer_name
             }))
           };

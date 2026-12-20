@@ -3702,6 +3702,141 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('id="active-job-handover-section"', rider_html)
         self.assertIn('id="rider-handover-prompt-modal"', rider_html)
 
+    def test_rider_ewallet_gcash_maya_qr_and_track_display(self):
+        """Phase 3: Rider uploads GCash & Maya QR + numbers, exposed live on /track and servable via /media."""
+        r1 = self._create_active_rider("Carlo Wallet", "09171110061", "WAL-301")
+
+        # Unauthenticated cannot access rider wallet API
+        self.assertEqual(self.client.get("/api/rider/wallet").status_code, 401)
+        self.assertEqual(self.client.post("/api/rider/wallet", json={}).status_code, 401)
+
+        tiny_png = (
+            "data:image/png;base64,"
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        )
+        self._as_rider(r1)
+        save_res = self.client.post(
+            "/api/rider/wallet",
+            json={
+                "gcash_number": "0917 888 1122",
+                "maya_number": "0918 777 3344",
+                "gcash_qr_image": tiny_png,
+                "maya_qr_image": tiny_png,
+            },
+        )
+        self.assertEqual(save_res.status_code, 200)
+        w = save_res.get_json()["wallet"]
+        self.assertEqual(w["gcash_number"], "09178881122")
+        self.assertEqual(w["maya_number"], "09187773344")
+        self.assertTrue(w["gcash_qr_url"].startswith("/media/wallet_gcash_"))
+        self.assertTrue(w["maya_qr_url"].startswith("/media/wallet_maya_"))
+        self.assertEqual(self.client.get(w["gcash_qr_url"]).status_code, 200)
+        self.assertEqual(self.client.get(w["maya_qr_url"]).status_code, 200)
+
+        # Create booking and assign rider -> /track shows GCash & Maya QR Pay card
+        self._as_no_rider()
+        created = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Ana Digital",
+                "customer_phone": "09175550061",
+                "pickup_address": "Balbagon Port",
+                "dropoff_address": "Mambajao Centro",
+                "payment_method": "gcash",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        bk = created.get_json()["booking"]
+        self._as_rider(r1)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept", json={}).status_code, 200)
+        self._as_no_rider()
+
+        t_json = self.client.get(f"/api/bookings/track/{bk['booking_code']}").get_json()["booking"]
+        self.assertEqual(t_json["rider_gcash_number"], "09178881122")
+        self.assertEqual(t_json["rider_maya_number"], "09187773344")
+        self.assertEqual(t_json["rider_gcash_qr"], w["gcash_qr_url"])
+        self.assertEqual(t_json["rider_maya_qr"], w["maya_qr_url"])
+
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn('id="track-ewallet-card"', track_html)
+        self.assertIn("Scan to Pay Rider Directly", track_html)
+
+        # Clear GCash QR cleanly while keeping Maya QR
+        self._as_rider(r1)
+        clr = self.client.post("/api/rider/wallet", json={"clear_gcash_qr": True}).get_json()["wallet"]
+        self.assertEqual(clr["gcash_qr_url"], "")
+        self.assertEqual(clr["maya_qr_url"], w["maya_qr_url"])
+
+    def test_structured_compliment_tags_persisted_and_tallied(self):
+        """Phase 3: Quick compliment tags persist on reviews, tally per rider, and appear on /track and /api/reviews."""
+        r1 = self._create_active_rider("Miko FiveStar", "09171110062", "BAD-302")
+
+        # Complete two trips and rate with overlapping compliment tags
+        codes = []
+        for idx, tags in enumerate([
+            ["polite", "safe_driver", "great_care", "bogus_invalid_tag"],
+            ["polite", "fast_pickup"],
+        ], start=1):
+            self._as_no_rider()
+            c = self.client.post(
+                "/api/bookings",
+                json={
+                    "service_type": "pahatud",
+                    "customer_name": f"Passenger {idx}",
+                    "customer_phone": f"0917555006{idx + 2}",
+                    "pickup_address": "Balbagon Port",
+                    "dropoff_address": "Agoho",
+                },
+            ).get_json()["booking"]
+            codes.append(c["booking_code"])
+            self._as_rider(r1)
+            self.assertEqual(self.client.post(f"/api/bookings/{c['id']}/accept", json={}).status_code, 200)
+            self.assertEqual(self.client.post(f"/api/bookings/{c['id']}/status", json={"status": "completed"}).status_code, 200)
+            self._as_no_rider()
+
+            # Set session active booking code so customer review is authorized
+            with self.client.session_transaction() as sess:
+                sess["active_booking_code"] = c["booking_code"]
+            rev = self.client.post(
+                "/api/reviews",
+                json={
+                    "booking_id": c["id"],
+                    "rider_id": r1,
+                    "rating": 5,
+                    "comment": f"Awesome ride #{idx}",
+                    "compliment_tags": tags,
+                    "customer_name": f"Passenger {idx}",
+                },
+            )
+            self.assertEqual(rev.status_code, 201)
+            saved_tags = rev.get_json()["review"]["compliment_tags"]
+            self.assertNotIn("bogus_invalid_tag", saved_tags)
+            self.assertIn("polite", saved_tags)
+
+        # Rider reviews API returns aggregated compliment_badges sorted by count
+        rev_data = self.client.get(f"/api/reviews/{r1}").get_json()
+        badges = {b["key"]: b["count"] for b in rev_data["compliment_badges"]}
+        self.assertEqual(badges.get("polite"), 2)
+        self.assertEqual(badges.get("safe_driver"), 1)
+        self.assertEqual(badges.get("fast_pickup"), 1)
+        self.assertEqual(badges.get("great_care"), 1)
+        self.assertEqual(rev_data["compliment_badges"][0]["key"], "polite")
+
+        # Tracking API & SSR page expose rider_compliment_badges
+        t_data = self.client.get(f"/api/bookings/track/{codes[-1]}").get_json()
+        self.assertEqual(t_data["rider_compliment_badges"][0]["key"], "polite")
+        self.assertEqual(t_data["rider_compliment_badges"][0]["count"], 2)
+        track_html = self.client.get(f"/track/{codes[-1]}").get_data(as_text=True)
+        self.assertIn('id="track-rider-badges"', track_html)
+        self.assertIn("Polite &amp; Respectful", track_html)
+
+        # Rider Hub HTML includes My QR Pay & Compliment Wall
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        self.assertIn('id="open-rider-wallet-btn"', rider_html)
+        self.assertIn('id="rider-wallet-modal"', rider_html)
+        self.assertIn('id="rider-compliment-wall"', rider_html)
+
 
 if __name__ == "__main__":
     unittest.main()

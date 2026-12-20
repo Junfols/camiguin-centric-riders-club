@@ -252,11 +252,15 @@
         </div>
 
         <!-- Quick Tools Dock -->
-        <div class="rh-quick-dock" role="toolbar" aria-label="Rider Quick Actions">
+        <div class="rh-quick-dock rh-quick-dock--4" role="toolbar" aria-label="Rider Quick Actions">
           <a id="btn-view-rider-id" href="#" target="_blank" class="rh-dock-btn rh-dock-btn--id">
             <span class="rh-dock-icon">🪪</span>
             <span class="rh-dock-label">Club ID</span>
           </a>
+          <button type="button" id="open-rider-wallet-btn" class="rh-dock-btn rh-dock-btn--wallet">
+            <span class="rh-dock-icon">💳</span>
+            <span class="rh-dock-label">My QR Pay</span>
+          </button>
           <button type="button" id="open-rider-qr-btn" onclick="window.openCcrcQrModal('main', true)" class="rh-dock-btn rh-dock-btn--qr">
             <span class="rh-dock-icon">📲</span>
             <span class="rh-dock-label">Share QR</span>
@@ -835,6 +839,11 @@
           </div>
         </div>
 
+        <div id="rider-compliment-wall" class="rh-compliment-wall hidden" aria-label="Earned Passenger Compliment Badges">
+          <span class="rh-compliment-wall-lbl">🏆 Top Passenger Compliments</span>
+          <div id="rider-compliment-badges-list" class="rh-compliment-badges-list"></div>
+        </div>
+
         <div id="rider-reviews-list" class="rh-reviews-list">
           <div class="empty-state rh-reviews-empty">
             <span class="text-muted">No passenger ratings yet. Star ratings and feedback will appear here after completed trips!</span>
@@ -1032,10 +1041,73 @@
     </div>
   </div>
 </div>
+
+<!-- Rider GCash & Maya E-Wallet QR Setup Modal (Phase 3) -->
+<div id="rider-wallet-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rider-wallet-heading" onclick="if(event.target===this){this.classList.add('hidden');}">
+  <div class="modal-card modal-md rh-wallet-modal-card">
+    <div class="modal-header rh-wallet-modal-head">
+      <h3 id="rider-wallet-heading" style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:7px;color:#fff;">
+        <span>💳</span> My GCash &amp; Maya QR Pay
+      </h3>
+      <button type="button" id="close-rider-wallet-btn" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:1.3rem;cursor:pointer;line-height:1;" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:16px 18px;max-height:80vh;overflow-y:auto;">
+      <p style="font-size:0.83rem;color:#475569;margin:0 0 12px;line-height:1.45;">
+        Upload your personal <strong>GCash</strong> and/or <strong>Maya</strong> QR code so passengers can scan and pay you directly on the live tracking page!
+      </p>
+
+      <!-- GCash Section -->
+      <div class="rh-wallet-box is-gcash">
+        <div class="rh-wallet-box-head">
+          <span class="rh-wallet-brand-pill is-gcash">💙 GCash</span>
+          <span id="rider-gcash-status" class="rh-wallet-status">Not set</span>
+        </div>
+        <label for="rider-gcash-number-input" class="rh-purchase-label">GCash Mobile Number</label>
+        <input type="tel" id="rider-gcash-number-input" maxlength="20" placeholder="e.g. 0917 123 4567" class="rh-purchase-input">
+        <div id="rider-gcash-qr-preview-wrap" class="rh-wallet-qr-preview-wrap hidden">
+          <img id="rider-gcash-qr-preview" src="" alt="GCash QR Preview" class="rh-wallet-qr-img">
+          <button type="button" id="rider-gcash-qr-clear-btn" class="rh-wallet-clear-btn">✕ Remove QR</button>
+        </div>
+        <div style="margin-top:8px;">
+          <label for="rider-gcash-qr-file" class="btn btn-sm rh-wallet-upload-btn is-gcash">
+            📷 <span id="rider-gcash-qr-btn-lbl">Upload GCash QR Image</span>
+          </label>
+          <input type="file" id="rider-gcash-qr-file" accept="image/*" style="display:none;">
+        </div>
+      </div>
+
+      <!-- Maya Section -->
+      <div class="rh-wallet-box is-maya">
+        <div class="rh-wallet-box-head">
+          <span class="rh-wallet-brand-pill is-maya">💚 Maya</span>
+          <span id="rider-maya-status" class="rh-wallet-status">Not set</span>
+        </div>
+        <label for="rider-maya-number-input" class="rh-purchase-label">Maya Mobile Number</label>
+        <input type="tel" id="rider-maya-number-input" maxlength="20" placeholder="e.g. 0918 765 4321" class="rh-purchase-input">
+        <div id="rider-maya-qr-preview-wrap" class="rh-wallet-qr-preview-wrap hidden">
+          <img id="rider-maya-qr-preview" src="" alt="Maya QR Preview" class="rh-wallet-qr-img">
+          <button type="button" id="rider-maya-qr-clear-btn" class="rh-wallet-clear-btn">✕ Remove QR</button>
+        </div>
+        <div style="margin-top:8px;">
+          <label for="rider-maya-qr-file" class="btn btn-sm rh-wallet-upload-btn is-maya">
+            📷 <span id="rider-maya-qr-btn-lbl">Upload Maya QR Image</span>
+          </label>
+          <input type="file" id="rider-maya-qr-file" accept="image/*" style="display:none;">
+        </div>
+      </div>
+
+      <div id="rider-wallet-feedback" class="rh-wallet-feedback hidden"></div>
+
+      <button type="button" id="save-rider-wallet-btn" class="btn btn-primary btn-block rh-wallet-save-btn">
+        💾 Save E-Wallet QR &amp; Numbers
+      </button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/rider.js?v=60&amp;b={{ app_version }}"></script>
+<script src="/static/js/rider.js?v=61&amp;b={{ app_version }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     function updateIdButton() {
