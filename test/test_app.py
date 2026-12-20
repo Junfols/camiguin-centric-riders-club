@@ -4061,6 +4061,72 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         rider_html = self.client.get("/rider").get_data(as_text=True)
         self.assertIn('id="rider-push-toggle-btn"', rider_html)
 
+    def test_customer_history_returns_saved_ratings_and_compliments(self):
+        """Regression: Customer /history API must return saved review_rating, review_comment, compliment labels & already_reviewed."""
+        phone = "09175550148"
+        self._create_customer(name="Angeline Dangan", phone=phone, password="password123")
+        r1 = self._create_active_rider("Jungie Gomez", "09171110099", "Honda Click 125i")
+
+        # Create 2 completed trips for this customer
+        bookings = []
+        for idx in range(2):
+            self._as_no_rider()
+            created = self.client.post(
+                "/api/bookings",
+                json={
+                    "service_type": "surprise_delivery" if idx == 0 else "pahatud",
+                    "customer_name": "Angeline Dangan",
+                    "customer_phone": phone,
+                    "pickup_address": "Mr. DIY Camiguin, Mambajao",
+                    "dropoff_address": "Bug-ong, Mambajao",
+                },
+            )
+            self.assertEqual(created.status_code, 201)
+            bk = created.get_json()["booking"]
+            self._as_rider(r1)
+            self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept", json={}).status_code, 200)
+            self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/status", json={"status": "completed"}).status_code, 200)
+            bookings.append(bk)
+
+        # Log in as the customer and rate ONLY the first trip
+        self._as_no_rider()
+        with self.client.session_transaction() as sess:
+            sess["customer_phone"] = phone
+
+        rated_bk = bookings[0]
+        unrated_bk = bookings[1]
+        rev = self.client.post(
+            "/api/reviews",
+            json={
+                "booking_id": rated_bk["id"],
+                "rider_id": r1,
+                "rating": 5,
+                "comment": "Super buotan ug paspas kaayo!",
+                "compliment_tags": ["polite", "great_care"],
+                "customer_name": "Angeline Dangan",
+            },
+        )
+        self.assertEqual(rev.status_code, 201)
+
+        # Fetch customer ride history -> rated trip shows already_reviewed=True + stars + comment + tags; unrated shows False
+        h_resp = self.client.get(f"/api/customer/history/{phone}")
+        self.assertEqual(h_resp.status_code, 200)
+        by_id = {b["id"]: b for b in h_resp.get_json()["history"]}
+
+        rated_item = by_id[rated_bk["id"]]
+        self.assertTrue(rated_item["already_reviewed"])
+        self.assertIsNotNone(rated_item["review_id"])
+        self.assertEqual(rated_item["review_rating"], 5)
+        self.assertEqual(rated_item["review_comment"], "Super buotan ug paspas kaayo!")
+        self.assertEqual(rated_item["review_compliment_tags"], ["polite", "great_care"])
+        self.assertIn("😊 Polite & Respectful", rated_item["review_compliment_labels"])
+        self.assertIn("🎁 Careful Handling", rated_item["review_compliment_labels"])
+
+        unrated_item = by_id[unrated_bk["id"]]
+        self.assertFalse(unrated_item["already_reviewed"])
+        self.assertIsNone(unrated_item["review_id"])
+        self.assertIsNone(unrated_item["review_rating"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -120,7 +120,7 @@
     profileCard.classList.add("hidden");
 
     try {
-      const res = await fetch(`/api/customer/history/${encodeURIComponent(phone)}`);
+      const res = await fetch(`/api/customer/history/${encodeURIComponent(phone)}`, { cache: "no-store" });
       if (!res.ok) {
         let errMsg = `Server error (${res.status})`;
         try {
@@ -178,6 +178,14 @@
         return;
       }
 
+      const HIST_COMPLIMENTS = [
+        { key: "polite", label: "😊 Polite & Respectful" },
+        { key: "safe_driver", label: "🛵 Safe Driver" },
+        { key: "fast_pickup", label: "⚡ Fast Pickup" },
+        { key: "clean_bike", label: "✨ Clean Bike" },
+        { key: "great_care", label: "🎁 Careful Handling" },
+      ];
+
       window._ccrcHistoryBookings = {};
       let html = '<div style="display:flex;flex-direction:column;gap:12px;">';
       list.forEach((b) => {
@@ -217,17 +225,30 @@
         const alreadyReviewed = Boolean(b.already_reviewed || b.review_id);
         const revRating = Math.max(1, Math.min(5, Number(b.review_rating || 5)));
         const revStarsStr = "★".repeat(revRating) + "☆".repeat(5 - revRating);
+        const revTagLabels = Array.isArray(b.review_compliment_labels) ? b.review_compliment_labels : [];
 
         let reviewSectionHtml = '';
         if (isCompleted && hasRider) {
           if (alreadyReviewed) {
+            const tagsHtml = revTagLabels.length
+              ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${revTagLabels.map((lbl) => `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:999px;padding:2px 8px;font-size:0.72rem;font-weight:700;">${escapeHtml(lbl)}</span>`).join("")}</div>`
+              : "";
             reviewSectionHtml = `
-              <div style="margin-top:10px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:0.82rem;">
-                <span style="color:#15803d;font-weight:700;">✓ Rated Rider (${rider || 'Club Rider'}): <span style="color:#d97706;">${revStarsStr} (${revRating}/5)</span></span>
-                ${b.review_comment ? `<span style="color:#334155;font-style:italic;">"${escapeHtml(b.review_comment)}"</span>` : ''}
+              <div class="history-rated-summary" style="margin-top:10px;padding:10px 12px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;font-size:0.82rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                  <span style="color:#15803d;font-weight:800;">✓ Rated Rider (${rider || 'Club Rider'})</span>
+                  <span style="color:#d97706;font-weight:800;letter-spacing:0.04em;">${revStarsStr} (${revRating}/5)</span>
+                </div>
+                ${tagsHtml}
+                ${b.review_comment ? `<div style="color:#334155;font-style:italic;margin-top:5px;">&ldquo;${escapeHtml(b.review_comment)}&rdquo;</div>` : ''}
               </div>
             `;
           } else {
+            const chipsHtml = HIST_COMPLIMENTS.map((c) => `
+              <button type="button" class="hist-compliment-chip" data-booking-id="${b.id}" data-tag="${c.key}" style="border:1px solid #fed7aa;background:#ffffff;color:#7c2d12;border-radius:999px;padding:3px 9px;font-size:0.72rem;font-weight:700;cursor:pointer;">
+                ${c.label}
+              </button>
+            `).join("");
             reviewSectionHtml = `
               <div class="history-review-box" id="history-review-box-${b.id}" style="margin-top:10px;padding:12px;background:#fffaf5;border:1.5px solid #fed7aa;border-radius:10px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -244,6 +265,9 @@
                 </div>
                 <div id="history-rating-hint-${b.id}" style="font-size:0.74rem;color:#64748b;margin-top:4px;text-align:right;">Tap 1–5 stars to rate</div>
                 <input type="hidden" id="history-rating-val-${b.id}" value="0">
+                <div class="hist-compliment-row" id="history-compliments-${b.id}" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">
+                  ${chipsHtml}
+                </div>
                 <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
                   <input type="text" id="history-rating-comment-${b.id}" placeholder="Write a compliment or feedback (optional)..." maxlength="250" style="flex:1;min-width:170px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;">
                   <button type="button" class="btn btn-sm btn-primary history-submit-review-btn" data-booking-id="${b.id}" data-rider-id="${b.rider_id}" data-customer-name="${escapeHtml(b.customer_name || 'Passenger')}" data-rider-name="${rider || 'Club Rider'}" style="padding:7px 14px;font-size:0.8rem;font-weight:700;white-space:nowrap;">
@@ -371,6 +395,15 @@
       return;
     }
 
+    const chipBtn = e.target.closest(".hist-compliment-chip");
+    if (chipBtn) {
+      const selected = chipBtn.classList.toggle("is-selected");
+      chipBtn.style.background = selected ? "#ea580c" : "#ffffff";
+      chipBtn.style.color = selected ? "#ffffff" : "#7c2d12";
+      chipBtn.style.borderColor = selected ? "#ea580c" : "#fed7aa";
+      return;
+    }
+
     const submitBtn = e.target.closest(".history-submit-review-btn");
     if (submitBtn && !submitBtn.disabled) {
       const bId = parseInt(submitBtn.getAttribute("data-booking-id") || "0", 10);
@@ -379,6 +412,10 @@
       const rName = submitBtn.getAttribute("data-rider-name") || "Club Rider";
       const ratingVal = parseInt(document.getElementById(`history-rating-val-${bId}`)?.value || "0", 10);
       const commentVal = (document.getElementById(`history-rating-comment-${bId}`)?.value || "").trim();
+      const compRow = document.getElementById(`history-compliments-${bId}`);
+      const selectedChips = compRow ? Array.from(compRow.querySelectorAll(".hist-compliment-chip.is-selected")) : [];
+      const selectedTags = selectedChips.map((el) => el.getAttribute("data-tag") || "").filter(Boolean);
+      const selectedLabels = selectedChips.map((el) => el.textContent.trim()).filter(Boolean);
       if (!bId || !rId) return;
       if (!ratingVal || ratingVal < 1 || ratingVal > 5) {
         const hintEl = document.getElementById(`history-rating-hint-${bId}`);
@@ -408,6 +445,7 @@
             rider_id: rId,
             rating: ratingVal,
             comment: commentVal,
+            compliment_tags: selectedTags,
             customer_name: cName,
           }),
         });
@@ -415,14 +453,24 @@
         if (res.ok && data.success) {
           const box = document.getElementById(`history-review-box-${bId}`);
           const starsStr = "★".repeat(ratingVal) + "☆".repeat(5 - ratingVal);
+          const tagsHtml = selectedLabels.length
+            ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${selectedLabels.map((lbl) => `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:999px;padding:2px 8px;font-size:0.72rem;font-weight:700;">${escapeHtml(lbl)}</span>`).join("")}</div>`
+            : "";
           if (box) {
             box.outerHTML = `
-              <div style="margin-top:10px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:0.82rem;">
-                <span style="color:#15803d;font-weight:700;">✓ Thank you! Rated Rider (${escapeHtml(rName)}): <span style="color:#d97706;">${starsStr} (${ratingVal}/5)</span></span>
-                ${commentVal ? `<span style="color:#334155;font-style:italic;">"${escapeHtml(commentVal)}"</span>` : ''}
+              <div class="history-rated-summary" style="margin-top:10px;padding:10px 12px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;font-size:0.82rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                  <span style="color:#15803d;font-weight:800;">✓ Thank you! Rated Rider (${escapeHtml(rName)})</span>
+                  <span style="color:#d97706;font-weight:800;letter-spacing:0.04em;">${starsStr} (${ratingVal}/5)</span>
+                </div>
+                ${tagsHtml}
+                ${commentVal ? `<div style="color:#334155;font-style:italic;margin-top:5px;">&ldquo;${escapeHtml(commentVal)}&rdquo;</div>` : ''}
               </div>
             `;
           }
+        } else if (res.status === 409) {
+          const curPhone = phoneInput.value.trim();
+          if (curPhone) loadHistory(curPhone);
         } else {
           alert(data.error || "Could not submit rating.");
           submitBtn.disabled = false;

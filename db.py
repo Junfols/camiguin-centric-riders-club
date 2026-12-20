@@ -8637,7 +8637,60 @@ def get_customer_ride_history(conn: DatabaseConnection, phone: str, limit: int =
             """,
             (clean_p,)
         ).fetchall()
-    return [dict(r) for r in rows]
+    result = [dict(r) for r in rows]
+    booking_ids = [int(d["id"]) for d in result if d.get("id") is not None]
+    rev_by_pair: dict[tuple[int, int], dict[str, Any]] = {}
+    rev_by_booking: dict[int, dict[str, Any]] = {}
+    if booking_ids:
+        placeholders = ",".join(["?"] * len(booking_ids))
+        rev_rows = conn.execute(
+            f"""
+            SELECT id, booking_id, rider_id, rating, comment, compliment_tags, created_at
+            FROM reviews
+            WHERE booking_id IN ({placeholders})
+            ORDER BY id DESC
+            """,
+            tuple(booking_ids),
+        ).fetchall()
+        for rv in rev_rows:
+            rd = dict(rv)
+            bid = rd.get("booking_id")
+            rid = rd.get("rider_id")
+            if bid is None:
+                continue
+            bid_i = int(bid)
+            if bid_i not in rev_by_booking:
+                rev_by_booking[bid_i] = rd
+            if rid is not None:
+                pair = (bid_i, int(rid))
+                if pair not in rev_by_pair:
+                    rev_by_pair[pair] = rd
+
+    for d in result:
+        bid_i = int(d["id"]) if d.get("id") is not None else 0
+        rid_i = int(d["rider_id"]) if d.get("rider_id") is not None else None
+        rv = (rev_by_pair.get((bid_i, rid_i)) if rid_i is not None else None) or rev_by_booking.get(bid_i)
+        if rv:
+            norm_tags = normalize_compliment_tags(rv.get("compliment_tags"))
+            d["already_reviewed"] = True
+            d["review_id"] = int(rv["id"])
+            d["review_rating"] = int(rv["rating"])
+            d["review_comment"] = rv.get("comment") or ""
+            d["review_compliment_tags"] = norm_tags
+            d["review_compliment_labels"] = [
+                COMPLIMENT_TAG_CATALOG[k] for k in norm_tags if k in COMPLIMENT_TAG_CATALOG
+            ]
+            d["review_created_at"] = rv.get("created_at") or ""
+        else:
+            d["already_reviewed"] = False
+            d["review_id"] = None
+            d["review_rating"] = None
+            d["review_comment"] = ""
+            d["review_compliment_tags"] = []
+            d["review_compliment_labels"] = []
+            d["review_created_at"] = ""
+
+    return result
 
 
 def get_customer_active_bookings(
