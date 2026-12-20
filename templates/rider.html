@@ -3,30 +3,33 @@
 {% block title %}Rider Dispatch Hub — {{ club.name }}{% endblock %}
 
 {% block content %}
-<div class="container page-narrow" style="padding-top:1.5rem;padding-bottom:3rem;">
+<div class="container rh-container">
   <!-- Auth Screen (if not logged in) -->
-  <div id="rider-auth-section" class="card">
-    <div class="auth-header text-center">
-      <img src="/static/icons/logo.png" alt="CCRC Logo" style="width:72px;height:72px;object-fit:contain;border-radius:50%;margin:0 auto 8px;display:block;box-shadow:0 4px 14px rgba(249,115,22,0.25);">
-      <h2 style="margin:8px 0 4px;">Rider Dispatch Portal</h2>
-      <p class="text-muted">Log in with your registered mobile number to receive island booking dispatches in Camiguin.</p>
-      <div style="margin-top:10px;display:flex;justify-content:center;">
-        <button type="button" id="rider-auth-install-btn" class="ccrc-install-btn" onclick="if(window.ccrcTriggerInstallApp){window.ccrcTriggerInstallApp();}" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;font-size:0.78rem;font-weight:700;padding:6px 14px;border-radius:9999px;border:1.5px solid #1e293b;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,0.16);">
-          <span>📥</span> <span>Install App</span>
+  <div id="rider-auth-section" class="card rh-auth-card">
+    <div class="auth-header text-center rh-auth-header">
+      <div class="rh-auth-logo-ring">
+        <img src="/static/icons/logo.png" alt="CCRC Logo" class="rh-auth-logo">
+      </div>
+      <span class="rh-auth-eyebrow">Official Club Dispatch</span>
+      <h2 class="rh-auth-title">Rider Dispatch Portal</h2>
+      <p class="text-muted rh-auth-sub">Sign in with your registered mobile number or email to receive live island dispatches across Camiguin.</p>
+      <div class="rh-auth-install-wrap">
+        <button type="button" id="rider-auth-install-btn" class="ccrc-install-btn rh-auth-install-btn" onclick="if(window.ccrcTriggerInstallApp){window.ccrcTriggerInstallApp();}">
+          <span>📥</span> <span>Install Rider App</span>
         </button>
       </div>
     </div>
 
     <!-- Login Form -->
-    <form id="rider-login-form" style="margin-top:1.5rem;">
+    <form id="rider-login-form" class="rh-auth-form">
       <div class="form-group">
         <label for="login-phone">Phone Number or Email *</label>
-        <input type="text" id="login-phone" name="phone" required placeholder="0917 123 4567 o email@gmail.com">
+        <input type="text" id="login-phone" name="phone" required placeholder="0917 123 4567 or email@gmail.com">
       </div>
       <div class="form-group">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <div class="rh-label-row">
           <label for="login-password" style="margin:0;">Password *</label>
-          <button type="button" id="switch-to-forgot-btn" class="text-btn" style="font-size:0.8rem;color:#0284c7;text-decoration:underline;cursor:pointer;background:none;border:none;padding:0;">
+          <button type="button" id="switch-to-forgot-btn" class="text-btn rh-forgot-link">
             Forgot Password?
           </button>
         </div>
@@ -35,24 +38,24 @@
 
       <div id="login-error-msg" class="alert-error hidden"></div>
 
-      <button type="submit" id="rider-login-btn" class="btn btn-primary btn-lg btn-block" style="margin-top:10px;">
+      <button type="submit" id="rider-login-btn" class="btn btn-primary btn-lg btn-block rh-auth-submit">
         Log In as Rider &rarr;
       </button>
 
-      <div style="text-align:center;margin-top:14px;">
+      <div class="rh-auth-switch">
         <button type="button" id="switch-to-register-btn" class="text-btn">New Rider? Register Here</button>
       </div>
 
-      <div style="text-align:center;margin-top:16px;padding-top:14px;border-top:1px dashed #cbd5e1;">
-        <a href="/" class="text-btn" style="display:inline-flex;align-items:center;gap:6px;color:#ea580c;font-weight:700;font-size:0.88rem;text-decoration:none;">
+      <div class="rh-auth-home-foot">
+        <a href="/" class="text-btn rh-auth-home-link">
           <span>🏠</span> <span>Back to Main Dashboard / Book a Ride</span>
         </a>
       </div>
     </form>
 
     <!-- Register Form (hidden initially) -->
-    <form id="rider-register-form" class="hidden" style="margin-top:1.5rem;">
-      <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.83rem;color:#1e40af;line-height:1.45;">
+    <form id="rider-register-form" class="hidden rh-auth-form">
+      <div class="rh-notice-box is-info">
         <strong>ℹ️ Applicant Notice:</strong><br>
         After submitting this application, your account will be saved as <strong>PENDING APPROVAL</strong>. To be inspected and activated as a <strong>Verified CCRC Rider</strong>, please visit the <strong>CCRC Club Admin in person</strong> with your:
         <ul style="margin:4px 0 0 16px;padding:0;font-size:0.8rem;">
@@ -82,12 +85,12 @@
 
       <div class="form-group">
         <label>Rider Profile Picture (Photo) *</label>
-        <div class="photo-upload-box" style="display:flex;align-items:center;gap:12px;background:#f8fafc;padding:12px;border:1.5px dashed #cbd5e1;border-radius:12px;">
-          <div id="photo-preview-wrap" style="width:62px;height:62px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;border:2px solid #cbd5e1;">
+        <div class="photo-upload-box rh-photo-upload">
+          <div id="photo-preview-wrap" class="rh-photo-preview-wrap">
             <span id="photo-placeholder-icon" style="font-size:1.8rem;">👤</span>
             <img id="photo-preview-img" src="" alt="Preview" class="hidden" style="width:100%;height:100%;object-fit:cover;">
           </div>
-          <div style="flex:1;">
+          <div style="flex:1;min-width:0;">
             <input type="file" id="reg-photo" accept="image/*" style="font-size:0.84rem;width:100%;" required>
             <small class="text-muted" style="display:block;margin-top:4px;font-size:0.75rem;">Clear face photo for passenger safety and club verification.</small>
           </div>
@@ -121,24 +124,24 @@
 
       <div id="register-error-msg" class="alert-error hidden"></div>
 
-      <button type="submit" id="rider-register-btn" class="btn btn-primary btn-lg btn-block" style="margin-top:10px;">
+      <button type="submit" id="rider-register-btn" class="btn btn-primary btn-lg btn-block rh-auth-submit">
         Register as CCRC Rider
       </button>
 
-      <div style="text-align:center;margin-top:14px;">
+      <div class="rh-auth-switch">
         <button type="button" id="switch-to-login-btn" class="text-btn">&larr; Back to Log In</button>
       </div>
 
-      <div style="text-align:center;margin-top:16px;padding-top:14px;border-top:1px dashed #cbd5e1;">
-        <a href="/" class="text-btn" style="display:inline-flex;align-items:center;gap:6px;color:#ea580c;font-weight:700;font-size:0.88rem;text-decoration:none;">
+      <div class="rh-auth-home-foot">
+        <a href="/" class="text-btn rh-auth-home-link">
           <span>🏠</span> <span>Back to Main Dashboard / Book a Ride</span>
         </a>
       </div>
     </form>
 
     <!-- Forgot Password Form (hidden initially) -->
-    <form id="rider-forgot-form" class="hidden" style="margin-top:1.5rem;">
-      <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.83rem;color:#166534;line-height:1.45;">
+    <form id="rider-forgot-form" class="hidden rh-auth-form">
+      <div class="rh-notice-box is-success">
         <strong>🔑 Reset Rider Password:</strong><br>
         Enter your registered <strong>Mobile Number</strong> and your <strong>Plate Number</strong> or <strong>Driver's License Number</strong> to verify your rider account and set a new password.
       </div>
@@ -165,16 +168,16 @@
 
       <div id="forgot-status-msg" class="hidden" style="margin-bottom:12px;padding:10px 14px;border-radius:8px;font-size:0.85rem;"></div>
 
-      <button type="submit" id="rider-reset-btn" class="btn btn-primary btn-lg btn-block" style="margin-top:8px;">
+      <button type="submit" id="rider-reset-btn" class="btn btn-primary btn-lg btn-block rh-auth-submit">
         Save New Password &rarr;
       </button>
 
-      <div style="text-align:center;margin-top:14px;">
+      <div class="rh-auth-switch">
         <button type="button" id="switch-forgot-to-login-btn" class="text-btn">&larr; Back to Log In</button>
       </div>
 
-      <div style="text-align:center;margin-top:16px;padding-top:14px;border-top:1px dashed #cbd5e1;">
-        <a href="/" class="text-btn" style="display:inline-flex;align-items:center;gap:6px;color:#ea580c;font-weight:700;font-size:0.88rem;text-decoration:none;">
+      <div class="rh-auth-home-foot">
+        <a href="/" class="text-btn rh-auth-home-link">
           <span>🏠</span> <span>Back to Main Dashboard / Book a Ride</span>
         </a>
       </div>
@@ -182,88 +185,129 @@
   </div>
 
   <!-- Rider Dashboard (when logged in) -->
-  <div id="rider-dashboard-section" class="hidden">
-    <!-- Header with Online Switch -->
-    <div class="card rider-status-banner">
-      <div class="rider-header-row">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <img id="dash-rider-avatar-img" src="" alt="Rider Photo" class="hidden" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2.5px solid var(--primary);box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-          <div>
-            <span class="badge badge-accent">CCRC Verified Rider</span>
-            <h2 id="dash-rider-name" style="margin:4px 0 2px;">Club Rider</h2>
-            <div class="text-muted" id="dash-rider-bike" style="font-size:0.85rem;">Motorcycle &bull; Plate #</div>
-            <div class="text-muted" id="dash-rider-license" style="font-size:0.78rem;color:#64748b;margin-top:2px;">License: #</div>
-            <div id="dash-rider-rating-badge" style="margin-top:4px;font-size:0.82rem;font-weight:700;color:#d97706;display:inline-flex;align-items:center;gap:4px;background:#fef3c7;padding:2px 9px;border-radius:999px;border:1px solid #fde68a;">
-              <span>⭐</span> <span id="dash-rider-rating-val">5.0</span> <span id="dash-rider-reviews-count" style="font-weight:500;color:#92400e;">(0 reviews)</span>
+  <div id="rider-dashboard-section" class="hidden rh-dashboard">
+    <!-- Command Hero: Rider Profile, Duty Status, Live Telemetry & Quick Tools -->
+    <div id="rider-status-banner" class="card rider-status-banner rh-hero-card is-online">
+      <div class="rh-hero-top">
+        <div class="rider-header-row rh-hero-identity-row">
+          <div class="rh-identity-left">
+            <div class="rh-avatar-wrap">
+              <img id="dash-rider-avatar-img" src="" alt="Rider Photo" class="rh-avatar-img hidden">
+              <div id="dash-rider-avatar-fallback" class="rh-avatar-fallback" aria-hidden="true">🛵</div>
+              <span class="rh-avatar-dot" aria-hidden="true"></span>
             </div>
+            <div class="rh-identity-meta">
+              <div class="rh-badge-row">
+                <span class="badge badge-accent rh-verified-pill">✓ CCRC Verified</span>
+                <div id="dash-rider-rating-badge" class="rh-rating-pill">
+                  <span>★</span>
+                  <span id="dash-rider-rating-val">5.0</span>
+                  <span id="dash-rider-reviews-count" class="rh-rating-count">(0 reviews)</span>
+                </div>
+              </div>
+              <h2 id="dash-rider-name" class="rh-rider-name">Club Rider</h2>
+              <div id="dash-rider-bike" class="rh-rider-bike">Motorcycle &bull; Plate #</div>
+              <div id="dash-rider-license" class="rh-rider-license">License: #</div>
+            </div>
+          </div>
 
-            <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-              <a id="btn-view-rider-id" href="#" target="_blank" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg, #f97316 0%, #ea580c 100%);color:#ffffff;font-size:0.75rem;font-weight:800;padding:5px 12px;border-radius:9999px;text-decoration:none;box-shadow:0 2px 6px rgba(249,115,22,0.35);border:1px solid #fdba74;">
-                <span>🪪</span> <span>View / Print CCRC ID</span>
-              </a>
-              <button type="button" id="open-rider-qr-btn" onclick="window.openCcrcQrModal('main', true)" style="display:inline-flex;align-items:center;gap:5px;background:#0f172a;color:#ffffff;font-size:0.75rem;font-weight:800;padding:5px 12px;border-radius:9999px;border:1px solid #334155;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.22);">
-                <span>📲</span> <span>Share App QR</span>
-              </button>
-              <button type="button" id="rider-install-app-btn" class="ccrc-install-btn" onclick="if(window.ccrcTriggerInstallApp){window.ccrcTriggerInstallApp();}" style="display:inline-flex;align-items:center;gap:5px;background:linear-gradient(135deg,#059669,#047857);color:#ffffff;font-size:0.75rem;font-weight:800;padding:5px 12px;border-radius:9999px;border:1px solid #34d399;cursor:pointer;box-shadow:0 2px 6px rgba(5,150,105,0.25);">
-                <span>📥</span> <span>Install App</span>
-              </button>
-            </div>
+          <div class="online-switch-wrap rh-duty-pill" id="rh-duty-pill">
+            <label class="switch-control" aria-label="Toggle Online Duty Status">
+              <input type="checkbox" id="rider-online-toggle" checked>
+              <span class="switch-slider"></span>
+            </label>
+            <strong id="online-status-text" class="status-online-text rh-duty-status">🟢 ONLINE</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="rh-hero-body">
+        <!-- Unified Telemetry Strip (GPS Beacon + Screen Awake) -->
+        <div class="rh-telemetry-grid">
+          <div class="gps-beacon-bar rh-telemetry-pill" id="gps-beacon-bar">
+            <span class="beacon-dot"></span>
+            <span id="gps-status-label" class="rh-telemetry-text">Live GPS Beacon: Active &amp; streaming</span>
+            <button type="button" id="force-gps-btn" class="rh-telemetry-btn">Sync GPS</button>
+          </div>
+
+          <div class="wakelock-bar rh-telemetry-pill is-awake-on" id="wakelock-bar">
+            <span id="wakelock-icon" class="rh-telemetry-icon">🔆</span>
+            <span id="wakelock-status-label" class="rh-telemetry-text"><strong>Screen Awake:</strong> Active</span>
+            <button type="button" id="wakelock-toggle-btn" class="rh-telemetry-btn">Awake: ON</button>
           </div>
         </div>
 
-        <div class="online-switch-wrap">
-          <label class="switch-control">
-            <input type="checkbox" id="rider-online-toggle" checked>
-            <span class="switch-slider"></span>
-          </label>
-          <strong id="online-status-text" class="status-online-text">🟢 ONLINE</strong>
-        </div>
-      </div>
-
-      <div class="gps-beacon-bar" id="gps-beacon-bar">
-        <span class="beacon-dot"></span>
-        <span id="gps-status-label">Live GPS Beacon: Active &amp; streaming location</span>
-        <button type="button" id="force-gps-btn" class="btn btn-sm btn-outline" style="margin-left:auto;padding:2px 8px;font-size:0.75rem;">Sync GPS</button>
-      </div>
-
-      <div class="wakelock-bar" id="wakelock-bar" style="display:flex;align-items:center;gap:8px;padding:7px 12px;background:#fef3c7;border:1px solid #fde68a;border-radius:10px;margin-top:8px;font-size:0.8rem;color:#92400e;">
-        <span id="wakelock-icon" style="font-size:1.05rem;">🔆</span>
-        <span id="wakelock-status-label" style="flex:1;"><strong>Screen Awake:</strong> Active (Prevents screen sleep while riding)</span>
-        <button type="button" id="wakelock-toggle-btn" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.75rem;background:#fff;border-color:#f59e0b;color:#b45309;cursor:pointer;">Awake: ON</button>
-      </div>
-
-      <!-- Idle GPS Timeout Notification Banner -->
-      <div id="rider-idle-timeout-banner" class="hidden" style="margin-top:8px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.82rem;color:#78350f;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:1.25rem;">⏳</span>
-          <div>
-            <strong>Auto-Offline (15m Idle):</strong>
-            <span>No GPS ping received for 15 minutes, so your status was switched to Offline to keep availability accurate for passengers.</span>
+        <!-- Idle GPS Timeout Notification Banner -->
+        <div id="rider-idle-timeout-banner" class="rh-idle-banner hidden">
+          <div class="rh-idle-banner-copy">
+            <span class="rh-idle-banner-icon">⏳</span>
+            <div>
+              <strong>Auto-Offline (15m Idle):</strong>
+              <span>No GPS ping received for 15 minutes, so your status was switched to Offline to keep availability accurate for passengers.</span>
+            </div>
           </div>
+          <button type="button" onclick="document.getElementById('rider-online-toggle').click();" class="btn btn-sm rh-idle-online-btn">
+            Go Online 🟢
+          </button>
         </div>
-        <button type="button" onclick="document.getElementById('rider-online-toggle').click();" class="btn btn-sm" style="background:#f59e0b;color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:0.76rem;font-weight:700;white-space:nowrap;cursor:pointer;">
-          Go Online 🟢
-        </button>
+
+        <!-- Quick Tools Dock -->
+        <div class="rh-quick-dock" role="toolbar" aria-label="Rider Quick Actions">
+          <a id="btn-view-rider-id" href="#" target="_blank" class="rh-dock-btn rh-dock-btn--id">
+            <span class="rh-dock-icon">🪪</span>
+            <span class="rh-dock-label">Club ID</span>
+          </a>
+          <button type="button" id="open-rider-qr-btn" onclick="window.openCcrcQrModal('main', true)" class="rh-dock-btn rh-dock-btn--qr">
+            <span class="rh-dock-icon">📲</span>
+            <span class="rh-dock-label">Share QR</span>
+          </button>
+          <button type="button" id="rider-install-app-btn" class="ccrc-install-btn rh-dock-btn rh-dock-btn--install" onclick="if(window.ccrcTriggerInstallApp){window.ccrcTriggerInstallApp();}">
+            <span class="rh-dock-icon">📥</span>
+            <span class="rh-dock-label">Install App</span>
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- Rider Financial Summary & Transactions Card -->
-    <div class="card" style="margin-bottom:1.2rem;background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:white;border-radius:14px;padding:14px 18px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div>
-          <span style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;font-weight:700;">Today's Completed Earnings</span>
-          <div id="rider-today-earnings" style="font-size:1.6rem;font-weight:800;color:#4ade80;">₱0.00</div>
+    <!-- Financial KPIs + Live Dispatch Queue Launcher -->
+    <div class="rh-summary-grid">
+      <!-- Rider Financial Summary & Transactions Card -->
+      <div class="card rh-earnings-card">
+        <div class="rh-kpi-pair">
+          <div class="rh-kpi-block">
+            <span class="rh-kpi-eyebrow">Today's Earnings</span>
+            <div id="rider-today-earnings" class="rh-kpi-value is-today">₱0.00</div>
+          </div>
+          <div class="rh-kpi-divider" aria-hidden="true"></div>
+          <div class="rh-kpi-block is-right">
+            <span class="rh-kpi-eyebrow">All-Time Total</span>
+            <div id="rider-alltime-earnings" class="rh-kpi-value is-alltime">₱0.00</div>
+          </div>
         </div>
-        <div style="text-align:right;">
-          <span style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;font-weight:700;">All-Time Earnings</span>
-          <div id="rider-alltime-earnings" style="font-size:1.2rem;font-weight:700;color:#f8fafc;">₱0.00</div>
+        <div class="rh-earnings-footer">
+          <span class="rh-txns-meta">
+            <strong id="rider-txns-count">0</strong> Recorded Trips
+          </span>
+          <button type="button" id="open-rider-txns-btn" class="btn btn-sm rh-ledger-btn">
+            📜 Transactions Ledger
+          </button>
         </div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
-        <span style="font-size:0.8rem;color:#cbd5e1;"><span id="rider-txns-count">0</span> Transactions recorded in DB</span>
-        <button type="button" id="open-rider-txns-btn" class="btn btn-sm" style="background:#334155;color:white;border:1px solid #475569;border-radius:8px;padding:4px 12px;font-size:0.78rem;cursor:pointer;">
-          📜 View Transactions Ledger
-        </button>
+
+      <!-- Live Dispatch Queue Launcher (opens full-screen Requests Drawer) -->
+      <div id="rh-dispatch-launcher" class="card rh-dispatch-card" role="button" tabindex="0" aria-label="Open Available Island Booking Requests">
+        <div class="rh-dispatch-card-left">
+          <div class="rh-dispatch-eyebrow">
+            <span class="rh-dispatch-pulse" aria-hidden="true"></span>
+            <span>Live Dispatch Queue</span>
+          </div>
+          <div class="rh-dispatch-title">Incoming Booking Requests</div>
+          <div id="rh-dispatch-bar-sub" class="rh-dispatch-sub">Scanning Camiguin for rides &amp; deliveries</div>
+        </div>
+        <div class="rh-dispatch-card-right">
+          <span id="rh-dispatch-bar-count" class="rh-dispatch-count">0</span>
+          <span class="rh-dispatch-open-pill">Open &rarr;</span>
+        </div>
       </div>
     </div>
 
@@ -351,189 +395,202 @@
     </script>
 
     <!-- Upcoming Advance Trip Reminder Banner -->
-    <div id="advance-reminder-banner" class="card hidden" style="background:#fef2f2;border:2px solid #ef4444;border-radius:12px;padding:14px;margin-bottom:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span style="font-size:1.8rem;">⏰</span>
+    <div id="advance-reminder-banner" class="card rh-alert-card is-danger hidden">
+      <div class="rh-alert-row">
+        <div class="rh-alert-copy">
+          <span class="rh-alert-icon">⏰</span>
           <div>
-            <strong id="reminder-banner-title" style="color:#b91c1c;font-size:1rem;display:block;">🚨 UPCOMING ADVANCE TRIP REMINDER!</strong>
-            <span id="reminder-banner-sub" style="font-size:0.86rem;color:#7f1d1d;display:block;margin-top:2px;">Pickup in 20 minutes!</span>
+            <strong id="reminder-banner-title" class="rh-alert-title">🚨 UPCOMING ADVANCE TRIP REMINDER!</strong>
+            <span id="reminder-banner-sub" class="rh-alert-sub">Pickup in 20 minutes!</span>
           </div>
         </div>
-        <button type="button" id="reminder-start-btn" class="btn btn-primary btn-sm" style="background:#dc2626;border-color:#dc2626;white-space:nowrap;padding:8px 14px;font-weight:700;">
+        <button type="button" id="reminder-start-btn" class="btn btn-primary btn-sm rh-alert-cta">
           Start Trip Now 🛵
         </button>
       </div>
     </div>
 
     <!-- Last Completed Trip Receipt Quick-Reopen Banner -->
-    <div id="rider-last-receipt-bar" class="card hidden" style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:12px;padding:12px 14px;margin-bottom:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div style="min-width:0;flex:1;">
-          <strong style="color:#065f46;font-size:0.9rem;display:block;">✅ Last Trip Completed — Receipt Ready</strong>
-          <span id="rider-last-receipt-summary" style="font-size:0.78rem;color:#047857;display:block;margin-top:2px;">Tap to view, screenshot, or download PNG receipt.</span>
+    <div id="rider-last-receipt-bar" class="card rh-alert-card is-receipt hidden">
+      <div class="rh-alert-row">
+        <div class="rh-alert-copy">
+          <span class="rh-alert-icon">🧾</span>
+          <div style="min-width:0;flex:1;">
+            <strong class="rh-alert-title">✅ Last Trip Completed — Receipt Ready</strong>
+            <span id="rider-last-receipt-summary" class="rh-alert-sub">Tap to view, screenshot, or download PNG receipt.</span>
+          </div>
         </div>
-        <button type="button" id="rider-reopen-last-receipt-btn" class="btn btn-sm btn-primary" style="background:#059669;border-color:#059669;color:#ffffff;font-weight:800;white-space:nowrap;padding:8px 13px;border-radius:10px;cursor:pointer;">
+        <button type="button" id="rider-reopen-last-receipt-btn" class="btn btn-sm btn-primary rh-receipt-reopen-btn">
           🧾 View / Download Receipt
         </button>
       </div>
     </div>
 
     <!-- Active Job (if currently handling one) -->
-    <div id="rider-active-job-box" class="card active-job-card hidden">
-      <div class="active-job-head">
+    <div id="rider-active-job-box" class="card active-job-card rh-active-card hidden">
+      <div class="active-job-head rh-active-head">
         <span class="badge badge-success" id="active-job-status-badge">Ongoing Active Trip</span>
-        <strong id="active-job-code" style="font-family:monospace;font-size:1.05rem;">CCRC-0000</strong>
+        <strong id="active-job-code" class="rh-active-code">CCRC-0000</strong>
       </div>
 
-      <h3 id="active-job-title" style="margin:8px 0 4px;font-size:1.25rem;">Service &rarr; Destination</h3>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-        <div class="text-muted" id="active-job-fare" style="font-weight:700;color:var(--primary);font-size:1.05rem;">Fare: ₱0.00</div>
-        <button type="button" id="rider-view-receipt-btn" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:0.8rem;cursor:pointer;">
+      <h3 id="active-job-title" class="rh-active-title">Service &rarr; Destination</h3>
+      <div class="rh-active-fare-bar">
+        <div class="rh-active-fare-val" id="active-job-fare">Fare: ₱0.00</div>
+        <button type="button" id="rider-view-receipt-btn" class="btn btn-sm btn-outline rh-active-receipt-btn">
           🧾 View Receipt
         </button>
       </div>
 
       <!-- Optional Passenger Fare Discount / Hangyo (e.g. ₱83 -> ₱80) -->
-      <div id="rider-discount-box" class="rider-discount-box">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-          <strong style="font-size:0.84rem;color:#065f46;">🏷️ Passenger Discount / Hangyo</strong>
-          <span id="rider-discount-status-pill" class="badge" style="background:#e2e8f0;color:#475569;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;">Optional</span>
+      <div id="rider-discount-box" class="rider-discount-box rh-discount-card">
+        <div class="rh-discount-head">
+          <strong class="rh-discount-title">🏷️ Passenger Discount / Hangyo</strong>
+          <span id="rider-discount-status-pill" class="badge rh-discount-pill">Optional</span>
         </div>
         <div id="rider-discount-quick-pills" class="rider-discount-pills" aria-label="Quick fare discount buttons"></div>
-        <div style="display:flex;gap:6px;align-items:center;margin-top:8px;">
-          <input type="number" id="rider-final-fare-input" inputmode="decimal" min="0" step="1" placeholder="Agreed fare (e.g. 80)" style="flex:1;min-width:0;padding:7px 10px;border:1.5px solid #a7f3d0;border-radius:8px;font-size:0.92rem;font-weight:700;background:#ffffff;color:#0f172a;">
-          <button type="button" id="rider-apply-discount-btn" class="btn btn-sm" style="background:#059669;color:#ffffff;border:none;border-radius:8px;padding:8px 12px;font-size:0.82rem;font-weight:700;white-space:nowrap;cursor:pointer;">Apply</button>
-          <button type="button" id="rider-reset-discount-btn" class="btn btn-sm hidden" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:0.8rem;font-weight:700;white-space:nowrap;cursor:pointer;">Reset</button>
+        <div class="rh-discount-input-row">
+          <input type="number" id="rider-final-fare-input" inputmode="decimal" min="0" step="1" placeholder="Agreed fare (e.g. 80)" class="rh-discount-input">
+          <button type="button" id="rider-apply-discount-btn" class="btn btn-sm rh-discount-apply-btn">Apply</button>
+          <button type="button" id="rider-reset-discount-btn" class="btn btn-sm hidden rh-discount-reset-btn">Reset</button>
         </div>
-        <small id="rider-discount-note" style="display:block;margin-top:5px;color:#475569;font-size:0.75rem;line-height:1.35;">
+        <small id="rider-discount-note" class="rh-discount-note">
           Tap a quick round-down button or type the agreed fare if the passenger asks for a discount.
         </small>
       </div>
 
-      <div class="active-locations-box">
-        <div class="loc-step">
-          <span class="loc-icon">🟢</span>
-          <div>
-            <strong style="font-size:0.85rem;">Pickup / Store:</strong>
-            <div id="active-job-pickup" class="loc-text">Pickup location</div>
-            <a id="nav-pickup-btn" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline nav-map-btn">
-              🗺️ Navigate in Google Maps
-            </a>
+      <div class="active-locations-box rh-active-sections">
+        <!-- Connected Pickup -> Dropoff Route Card -->
+        <div class="rh-route-timeline">
+          <div class="loc-step rh-route-step is-pickup">
+            <div class="rh-route-rail" aria-hidden="true">
+              <span class="rh-route-dot is-pickup"></span>
+              <span class="rh-route-line"></span>
+            </div>
+            <div class="rh-route-body">
+              <span class="rh-route-eyebrow">Pickup / Store</span>
+              <div id="active-job-pickup" class="loc-text rh-route-address">Pickup location</div>
+              <a id="nav-pickup-btn" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline nav-map-btn rh-nav-btn">
+                🗺️ Navigate in Google Maps
+              </a>
+            </div>
+          </div>
+
+          <div class="loc-step rh-route-step is-dropoff">
+            <div class="rh-route-rail" aria-hidden="true">
+              <span class="rh-route-dot is-dropoff"></span>
+            </div>
+            <div class="rh-route-body">
+              <span class="rh-route-eyebrow">Dropoff / Destination</span>
+              <div id="active-job-dropoff" class="loc-text rh-route-address">Dropoff location</div>
+              <a id="nav-dropoff-btn" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline nav-map-btn rh-nav-btn">
+                🗺️ Navigate in Google Maps
+              </a>
+            </div>
           </div>
         </div>
 
-        <div class="loc-step">
-          <span class="loc-icon">🏁</span>
-          <div>
-            <strong style="font-size:0.85rem;">Dropoff / Destination:</strong>
-            <div id="active-job-dropoff" class="loc-text">Dropoff location</div>
-            <a id="nav-dropoff-btn" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline nav-map-btn">
-              🗺️ Navigate in Google Maps
-            </a>
-          </div>
-        </div>
-
-        <div id="active-job-notes-wrap" class="loc-step hidden">
+        <div id="active-job-notes-wrap" class="loc-step rh-notes-step hidden">
           <span class="loc-icon">🛒</span>
-          <div>
-            <strong style="font-size:0.85rem;">Shopping List / Notes:</strong>
+          <div style="flex:1;min-width:0;">
+            <span class="rh-route-eyebrow">Shopping List / Special Notes</span>
             <div id="active-job-notes" class="loc-text">Notes here...</div>
             <div id="active-job-budget" class="text-muted" style="font-size:0.82rem;margin-top:2px;"></div>
           </div>
         </div>
 
-        <div class="loc-step">
-          <span class="loc-icon" id="active-job-customer-icon">👤</span>
-          <img id="active-job-customer-avatar" class="hidden" src="" alt="Customer photo" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #fdba74;flex-shrink:0;">
-          <div>
-            <strong style="font-size:0.85rem;">Customer:</strong>
-            <div id="active-job-customer" class="loc-text">Customer Name</div>
-            <div id="active-job-customer-badge" style="margin:4px 0;"></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-              <button type="button" id="active-job-call-btn" class="btn btn-sm btn-primary nav-map-btn" style="margin-top:0;background:#16a34a;border-color:#16a34a;font-weight:700;cursor:pointer;">
-                🔊 Free In-App Call Customer
-              </button>
-              <button type="button" id="active-job-chat-btn" onclick="if(window.openRiderChatModal){window.openRiderChatModal();}" class="btn btn-sm" style="background:#2563eb;border:1px solid #1d4ed8;color:#ffffff;font-weight:700;cursor:pointer;border-radius:8px;padding:6px 12px;">
-                💬 Chat Customer
-              </button>
+        <div class="loc-step rh-customer-step">
+          <div class="rh-customer-top">
+            <span class="loc-icon rh-customer-icon-fallback" id="active-job-customer-icon">👤</span>
+            <img id="active-job-customer-avatar" class="hidden rh-customer-avatar" src="" alt="Customer photo">
+            <div style="flex:1;min-width:0;">
+              <span class="rh-route-eyebrow">Passenger</span>
+              <div id="active-job-customer" class="loc-text rh-customer-name">Customer Name</div>
+              <div id="active-job-customer-badge" style="margin:2px 0 0;"></div>
             </div>
+          </div>
+          <div class="rh-customer-actions">
+            <button type="button" id="active-job-call-btn" class="btn btn-sm btn-primary nav-map-btn rh-cust-call-btn">
+              🔊 Free In-App Call
+            </button>
+            <button type="button" id="active-job-chat-btn" onclick="if(window.openRiderChatModal){window.openRiderChatModal();}" class="btn btn-sm rh-cust-chat-btn">
+              💬 Chat Customer
+            </button>
           </div>
         </div>
 
         <!-- Resibo / Proof of Purchase -->
-        <div id="active-job-receipt-section" class="loc-step" style="background:#f8fafc;padding:12px;border-radius:10px;border:1.5px dashed #cbd5e1;margin-top:10px;">
+        <div id="active-job-receipt-section" class="loc-step rh-receipt-step">
           <span class="loc-icon">📸</span>
-          <div style="flex:1;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-              <strong style="font-size:0.85rem;">Receipt / Proof of Purchase:</strong>
-              <span id="rider-receipt-status-badge" class="badge" style="background:#e2e8f0;color:#475569;font-size:0.75rem;">No Receipt Yet</span>
+          <div style="flex:1;min-width:0;">
+            <div class="rh-receipt-head">
+              <strong style="font-size:0.86rem;color:#0f172a;">Receipt / Proof of Purchase</strong>
+              <span id="rider-receipt-status-badge" class="badge rh-receipt-status">No Receipt Yet</span>
             </div>
-            <p style="margin:4px 0 8px;font-size:0.78rem;color:#64748b;">
+            <p class="rh-receipt-desc">
               Take a photo of the official store receipt (Gaisano, Pharmacy, Grocery) or proof of parcel handover.
             </p>
 
-            <div id="rider-receipt-preview-wrap" class="hidden" style="margin-bottom:8px;">
+            <div id="rider-receipt-preview-wrap" class="hidden" style="margin-bottom:10px;">
               <a id="rider-receipt-preview-link" href="#" target="_blank" rel="noopener">
-                <img id="rider-receipt-img-preview" src="" alt="Receipt Preview" style="max-height:160px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;cursor:pointer;display:block;" title="Click to view full size">
+                <img id="rider-receipt-img-preview" src="" alt="Receipt Preview" class="rh-receipt-preview-img" title="Click to view full size">
               </a>
             </div>
 
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <label for="rider-receipt-file-input" class="btn btn-sm" style="background:#ea580c;color:white;cursor:pointer;border-radius:8px;padding:6px 12px;font-size:0.8rem;display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+              <label for="rider-receipt-file-input" class="btn btn-sm rh-receipt-upload-btn">
                 <span>📷</span> <span id="rider-receipt-btn-text">Take / Upload Receipt</span>
               </label>
               <input type="file" id="rider-receipt-file-input" accept="image/*" capture="environment" style="display:none;">
               <span id="rider-receipt-uploading-spinner" class="hidden" style="font-size:0.8rem;color:#ea580c;font-weight:600;">⏳ Uploading receipt...</span>
             </div>
-            <div id="rider-purchase-box" style="margin-top:12px;padding-top:10px;border-top:1px dashed #cbd5e1;">
-              <label for="rider-purchase-input" style="font-size:0.85rem;font-weight:700;display:block;margin-bottom:4px;">💰 Purchased Items Amount (₱)</label>
-              <div style="display:flex;gap:8px;align-items:center;">
-                <input type="number" id="rider-purchase-input" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 275" style="flex:1;min-width:0;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:1rem;">
-                <button type="button" id="rider-purchase-btn" class="btn btn-sm" style="background:#16a34a;color:white;border-radius:8px;padding:8px 12px;font-size:0.85rem;white-space:nowrap;cursor:pointer;">Send to Customer</button>
+            <div id="rider-purchase-box" class="rh-purchase-box">
+              <label for="rider-purchase-input" class="rh-purchase-label">💰 Purchased Items Amount (₱)</label>
+              <div class="rh-purchase-row">
+                <input type="number" id="rider-purchase-input" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 275" class="rh-purchase-input">
+                <button type="button" id="rider-purchase-btn" class="btn btn-sm rh-purchase-send-btn">Send to Customer</button>
               </div>
-              <small id="rider-purchase-note" style="display:block;margin-top:4px;color:#64748b;font-size:0.78rem;">Visible to the customer and added to the total amount due.</small>
+              <small id="rider-purchase-note" class="rh-purchase-note">Visible to the customer and added to the total amount due.</small>
             </div>
           </div>
         </div>
       </div>
 
       <!-- Interactive Rider Trip Map -->
-      <div class="card map-canvas-container" id="rider-job-map-container" style="padding:10px;margin-top:14px;border-radius:14px;overflow:hidden;position:relative;background:#f8fafc;border:1px solid #cbd5e1;">
-        <div class="map-floating-bar" style="position:absolute;top:18px;right:18px;z-index:1000;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <div class="map-layer-pill" style="display:flex;background:rgba(255,255,255,0.95);border-radius:20px;padding:2px;box-shadow:0 2px 8px rgba(0,0,0,0.15);border:1px solid #cbd5e1;">
+      <div class="card map-canvas-container rh-trip-map-card" id="rider-job-map-container">
+        <div class="map-floating-bar rh-map-controls">
+          <div class="map-layer-pill rh-map-layer-pill">
             <button type="button" class="layer-pill-btn active" id="rider-job-layer-street" data-rider-job-layer="street" style="border:none;background:#f97316;color:#fff;padding:5px 10px;border-radius:16px;font-size:0.75rem;font-weight:700;cursor:pointer;">🗺️ Street</button>
             <button type="button" class="layer-pill-btn" id="rider-job-layer-sat" data-rider-job-layer="satellite" style="border:none;background:transparent;color:#475569;padding:5px 10px;border-radius:16px;font-size:0.75rem;font-weight:700;cursor:pointer;">🛰️ Satellite</button>
           </div>
-          <button type="button" id="rider-job-recenter-btn" class="map-float-btn" title="Center on My Location" style="background:#fff;border:1px solid #cbd5e1;border-radius:20px;padding:5px 10px;font-size:0.75rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+          <button type="button" id="rider-job-recenter-btn" class="map-float-btn rh-map-float-btn" title="Center on My Location">
             <span>🎯</span> My GPS
           </button>
-          <button type="button" id="rider-job-fit-route-btn" class="map-float-btn" title="Fit Full Route" style="background:#fff;border:1px solid #cbd5e1;border-radius:20px;padding:5px 10px;font-size:0.75rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+          <button type="button" id="rider-job-fit-route-btn" class="map-float-btn rh-map-float-btn" title="Fit Full Route">
             <span>🗺️</span> Route
           </button>
-          <button type="button" id="rider-job-fullscreen-btn" class="map-float-btn" title="Expand Full-Screen Map" style="background:#fff;border:1px solid #cbd5e1;border-radius:20px;padding:5px 9px;font-size:0.85rem;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+          <button type="button" id="rider-job-fullscreen-btn" class="map-float-btn rh-map-float-btn" title="Expand Full-Screen Map">
             <span>⛶</span>
           </button>
         </div>
 
-        <div id="rider-job-map" style="height:360px;width:100%;border-radius:10px;z-index:1;"></div>
+        <div id="rider-job-map" class="rh-trip-map-canvas"></div>
 
-        <div class="tracking-legend" style="display:flex;justify-content:space-between;align-items:center;padding:8px 6px 2px;font-size:0.78rem;color:#334155;flex-wrap:wrap;gap:8px;">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#f97316;margin-right:4px;vertical-align:middle;box-shadow:0 0 4px #f97316;"></span> <strong>You (Rider 🛵)</strong></span>
-            <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#16a34a;margin-right:4px;vertical-align:middle;"></span> <strong>Pickup 🟢</strong></span>
-            <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#dc2626;margin-right:4px;vertical-align:middle;"></span> <strong>Drop-off 🏁</strong></span>
-            <span><span style="display:inline-block;width:18px;height:4px;background:#ef4444;border-radius:2px;margin-right:4px;vertical-align:middle;"></span> <strong>Route</strong></span>
+        <div class="tracking-legend rh-map-legend">
+          <div class="rh-map-legend-items">
+            <span><span class="rh-legend-dot" style="background:#f97316;"></span> <strong>You</strong></span>
+            <span><span class="rh-legend-dot" style="background:#16a34a;"></span> <strong>Pickup</strong></span>
+            <span><span class="rh-legend-dot" style="background:#dc2626;"></span> <strong>Drop-off</strong></span>
+            <span><span class="rh-legend-line"></span> <strong>Route</strong></span>
           </div>
-          <span id="rider-job-distance-info" style="font-weight:700;color:#0284c7;font-size:0.82rem;"></span>
+          <span id="rider-job-distance-info" class="rh-map-distance"></span>
         </div>
       </div>
 
-      <div class="job-step-actions" style="margin-top:14px;">
-        <button type="button" id="job-in-progress-btn" class="btn btn-primary btn-block btn-lg">
+      <div class="job-step-actions rh-step-actions">
+        <button type="button" id="job-in-progress-btn" class="btn btn-primary btn-block btn-lg rh-primary-step-btn">
           🚀 Picked Up / Heading to Destination
         </button>
-        <button type="button" id="job-complete-btn" class="btn btn-success btn-block btn-lg hidden" style="background:#15803d;border-color:#15803d;">
+        <button type="button" id="job-complete-btn" class="btn btn-success btn-block btn-lg hidden rh-complete-step-btn">
           ✓ Delivered (Mark as Completed)
         </button>
       </div>
@@ -552,56 +609,66 @@
 
     <!-- Cart-style button: shows how many booking requests are waiting. Tap to open the full list. -->
     <button type="button" id="requests-fab" aria-label="Available booking requests">
-      <span style="font-size:1.55rem;line-height:1;">🛒</span>
+      <span style="font-size:1.45rem;line-height:1;">🛒</span>
       <span id="requests-fab-count">0</span>
     </button>
     <style>
-      #requests-fab{position:fixed;right:16px;bottom:calc(92px + env(safe-area-inset-bottom, 0px));z-index:900;width:60px;height:60px;border-radius:50%;border:none;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;box-shadow:0 6px 18px rgba(234,88,12,.45);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-      #requests-fab-count{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#64748b;color:#fff;font-size:.78rem;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:border-box;}
+      #requests-fab{position:fixed;right:14px;bottom:calc(72px + env(safe-area-inset-bottom, 0px));z-index:900;width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,255,255,0.28);background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;box-shadow:0 8px 22px rgba(234,88,12,.42);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .16s ease, box-shadow .16s ease;}
+      #requests-fab:active{transform:scale(.95);}
+      #requests-fab-count{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#334155;color:#fff;font-size:.76rem;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:border-box;font-variant-numeric:tabular-nums;}
       #requests-fab.has-requests #requests-fab-count{background:#dc2626;}
       #requests-fab.has-requests{animation:reqFabPulse 1.6s ease-in-out infinite;}
-      @keyframes reqFabPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.09);}}
-      #requests-drawer{display:none;position:fixed;top:0;right:0;bottom:0;left:0;z-index:1000;background:#f8fafc;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+      @keyframes reqFabPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
+      #requests-drawer{display:none;position:fixed;top:0;right:0;bottom:0;left:0;z-index:1050;background:#f1f5f9;overflow-y:auto;-webkit-overflow-scrolling:touch;}
       #requests-drawer.open{display:block;}
-      .requests-drawer-inner{max-width:720px;margin:0 auto;padding:0 14px 48px;}
-      .requests-drawer-top{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f8fafc;padding:calc(10px + env(safe-area-inset-top, 0px)) 0 10px;margin-bottom:10px;border-bottom:1px solid #e2e8f0;}
-      #requests-drawer-close{background:#1e293b;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;font-size:.85rem;cursor:pointer;}
+      .requests-drawer-inner{max-width:740px;margin:0 auto;padding:0 16px 56px;}
+      .requests-drawer-top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(241,245,249,0.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:calc(12px + env(safe-area-inset-top, 0px)) 0 12px;margin-bottom:8px;border-bottom:1px solid #e2e8f0;}
+      #requests-drawer-close{background:#0f172a;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;font-size:.82rem;cursor:pointer;}
     </style>
 
     <!-- Full list of available booking requests (opens full-screen from the cart button) -->
     <div id="requests-drawer" role="dialog" aria-modal="true" aria-label="Available Island Booking Requests">
       <div class="requests-drawer-inner">
         <div class="requests-drawer-top">
-          <strong style="font-size:1rem;">🛒 Booking Requests</strong>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="rh-drawer-icon-badge">📡</span>
+            <strong style="font-size:1.02rem;color:#0f172a;letter-spacing:-0.015em;">Live Dispatch Feed</strong>
+          </div>
           <button type="button" id="requests-drawer-close">✕ Close</button>
         </div>
-    <div class="dispatch-feed-header">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <h3>Available Island Booking Requests</h3>
-        <span id="jobs-count-pill" class="badge-count">0</span>
+        <div class="dispatch-feed-header rh-drawer-subheader">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <h3 style="margin:0;font-size:1.02rem;color:#0f172a;">Available Island Booking Requests</h3>
+            <span id="jobs-count-pill" class="badge-count">0</span>
+          </div>
+          <button type="button" id="refresh-jobs-btn" class="btn btn-sm btn-outline rh-refresh-pill">🔄 Refresh</button>
+        </div>
+
+        <div id="available-jobs-feed" class="jobs-feed-list">
+          <div class="empty-state">
+            <span style="font-size:2rem;display:block;margin-bottom:6px;">📡</span>
+            Scanning for new rides &amp; delivery requests in Camiguin...<br>
+            <small class="text-muted">Your phone will play a sound alert when a customer books!</small>
+          </div>
+        </div>
       </div>
-      <button type="button" id="refresh-jobs-btn" class="btn btn-sm btn-outline">🔄 Refresh</button>
     </div>
 
-    <div id="available-jobs-feed" class="jobs-feed-list">
-      <div class="empty-state">
-        <span style="font-size:2rem;display:block;margin-bottom:6px;">📡</span>
-        Scanning for new rides &amp; delivery requests in Camiguin...<br>
-        <small class="text-muted">Your phone will play a sound alert when a customer books!</small>
-      </div>
-    </div>
-      </div>
-    </div>
     <!-- My Reserved Advance Bookings Card -->
-    <div id="rider-scheduled-card" class="card hidden" style="margin-bottom:1.2rem;border:2px solid #bfdbfe;background:#f8fafc;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;font-size:1.05rem;color:#1e40af;display:flex;align-items:center;gap:6px;">
-          <span>📅</span> My Reserved Advance Bookings
-        </h3>
-        <span id="rider-scheduled-count" class="badge" style="background:#1d4ed8;color:white;font-weight:700;">0</span>
+    <div id="rider-scheduled-card" class="card rh-scheduled-card hidden">
+      <div class="rh-section-head">
+        <div class="rh-section-head-left">
+          <span class="rh-section-icon is-blue">📅</span>
+          <div>
+            <h3 class="rh-section-title">My Reserved Advance Bookings</h3>
+            <span class="rh-section-sub">Confirmed upcoming scheduled pickups</span>
+          </div>
+        </div>
+        <span id="rider-scheduled-count" class="badge rh-blue-pill">0</span>
       </div>
       <div id="rider-scheduled-list" style="display:grid;gap:10px;"></div>
     </div>
+
     <script>
       (function () {
         var fab = document.getElementById("requests-fab");
@@ -610,12 +677,23 @@
         var countEl = document.getElementById("requests-fab-count");
         var pill = document.getElementById("jobs-count-pill");
         var activeBox = document.getElementById("rider-active-job-box");
+        var launcher = document.getElementById("rh-dispatch-launcher");
+        var launcherCount = document.getElementById("rh-dispatch-bar-count");
+        var launcherSub = document.getElementById("rh-dispatch-bar-sub");
         if (!fab || !drawer) return;
 
         function syncCount() {
           var n = parseInt((pill && pill.textContent) || "0", 10) || 0;
-          countEl.textContent = n > 99 ? "99+" : String(n);
+          var label = n > 99 ? "99+" : String(n);
+          countEl.textContent = label;
           fab.classList.toggle("has-requests", n > 0);
+          if (launcherCount) launcherCount.textContent = label;
+          if (launcher) launcher.classList.toggle("has-requests", n > 0);
+          if (launcherSub) {
+            launcherSub.textContent = n > 0
+              ? (n === 1 ? "1 booking waiting in Camiguin — tap to accept" : n + " bookings waiting in Camiguin — tap to accept")
+              : "Scanning Camiguin for rides & deliveries";
+          }
         }
         function openDrawer() {
           drawer.classList.add("open");
@@ -630,6 +708,15 @@
         }
 
         fab.addEventListener("click", openDrawer);
+        if (launcher) {
+          launcher.addEventListener("click", openDrawer);
+          launcher.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              openDrawer();
+            }
+          });
+        }
         if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
         document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeDrawer(); });
 
@@ -646,74 +733,79 @@
       })();
     </script>
 
-    <!-- Fellow Online Riders Roster -->
-    <div class="card co-riders-card" style="margin-top:1.5rem;">
-      <div class="dispatch-feed-header" style="margin-bottom:12px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span style="font-size:1.4rem;">🛵</span>
-          <div>
-            <h3 style="margin:0;font-size:1.1rem;">Fellow Online Riders</h3>
-            <span class="text-muted" style="font-size:0.8rem;">Active on-duty club riders across Camiguin</span>
+    <!-- Lower Operations Deck: Fellow Online Riders + Passenger Ratings -->
+    <div class="rh-lower-grid">
+      <!-- Fellow Online Riders Roster -->
+      <div class="card co-riders-card rh-section-card">
+        <div class="dispatch-feed-header rh-section-head">
+          <div class="rh-section-head-left">
+            <span class="rh-section-icon is-emerald">🛵</span>
+            <div>
+              <h3 class="rh-section-title">Fellow Online Riders</h3>
+              <span class="rh-section-sub">Active on-duty club riders across Camiguin</span>
+            </div>
+          </div>
+          <div class="rh-section-head-right">
+            <button type="button" id="toggle-radar-map-btn" class="btn btn-sm btn-outline rh-mini-btn">🗺️ Radar Map</button>
+            <span id="co-riders-count-pill" class="badge badge-success rh-count-pill">0 Online</span>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" id="toggle-radar-map-btn" class="btn btn-sm btn-outline" style="font-size:0.75rem;padding:3px 9px;">🗺️ Radar Map</button>
-          <span id="co-riders-count-pill" class="badge badge-success" style="font-size:0.8rem;padding:4px 9px;">0 Online</span>
+
+        <div id="radar-map-container" class="hidden rh-radar-wrap">
+          <div class="map-floating-bar" style="top:8px;right:8px;">
+            <div class="map-layer-pill">
+              <button type="button" class="layer-pill-btn active" data-radar-layer="street">🗺️ Street</button>
+              <button type="button" class="layer-pill-btn" data-radar-layer="satellite">🛰️ Satellite</button>
+            </div>
+            <button type="button" id="radar-recenter-btn" class="map-float-btn" title="Center on Camiguin">
+              <span>🎯</span> Center
+            </button>
+          </div>
+          <div id="co-riders-radar-map" style="height:280px;width:100%;"></div>
+          <div class="rh-radar-legend">
+            <span>🟢 Available &bull; 🟡 Accepted &bull; 🟠 In Transit &bull; ✅ Completed</span>
+            <span>Auto-syncs live GPS</span>
+          </div>
+        </div>
+
+        <div id="co-riders-status-summary" class="hidden rh-status-summary"></div>
+
+        <div id="co-riders-list" class="co-riders-grid">
+          <div class="empty-state" style="padding:1rem;">
+            <span class="text-muted">Scanning for fellow online riders in Camiguin...</span>
+          </div>
         </div>
       </div>
 
-      <div id="radar-map-container" class="hidden" style="margin-bottom:14px;border-radius:12px;overflow:hidden;border:1px solid #cbd5e1;position:relative;">
-        <div class="map-floating-bar" style="top:8px;right:8px;">
-          <div class="map-layer-pill">
-            <button type="button" class="layer-pill-btn active" data-radar-layer="street">🗺️ Street</button>
-            <button type="button" class="layer-pill-btn" data-radar-layer="satellite">🛰️ Satellite</button>
+      <!-- Passenger Ratings & Reviews Card -->
+      <div class="card rh-section-card rh-reviews-card" id="rider-reviews-card">
+        <div class="dispatch-feed-header rh-section-head">
+          <div class="rh-section-head-left">
+            <span class="rh-section-icon is-amber">⭐</span>
+            <div>
+              <h3 class="rh-section-title">Passenger Ratings &amp; Feedback</h3>
+              <span class="rh-section-sub">Ratings and reviews from your passengers</span>
+            </div>
           </div>
-          <button type="button" id="radar-recenter-btn" class="map-float-btn" title="I-focus sa Camiguin">
-            <span>🎯</span> Center
-          </button>
+          <div class="rh-section-head-right">
+            <span id="rider-card-avg-pill" class="badge rh-avg-pill">★ 5.0</span>
+            <button type="button" id="refresh-reviews-btn" class="btn btn-sm btn-outline rh-mini-btn" aria-label="Refresh reviews">🔄</button>
+          </div>
         </div>
-        <div id="co-riders-radar-map" style="height:280px;width:100%;"></div>
-        <div style="background:#f8fafc;padding:6px 12px;font-size:0.74rem;color:#64748b;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
-          <span>🟢 Available &bull; 🟡 Accepted &bull; 🟠 In Transit &bull; ✅ Completed</span>
-          <span>Auto-syncs live GPS</span>
-        </div>
-      </div>
 
-      <div id="co-riders-status-summary" class="hidden" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
-
-      <div id="co-riders-list" class="co-riders-grid">
-        <div class="empty-state" style="padding:1rem;">
-          <span class="text-muted">Scanning for fellow online riders in Camiguin...</span>
+        <div id="rider-reviews-list" class="rh-reviews-list">
+          <div class="empty-state rh-reviews-empty">
+            <span class="text-muted">No passenger ratings yet. Star ratings and feedback will appear here after completed trips!</span>
+          </div>
         </div>
+        <button type="button" id="rider-reviews-toggle" class="hidden rh-reviews-toggle"></button>
       </div>
     </div>
 
-    <!-- Passenger Ratings & Reviews Card -->
-    <div class="card" id="rider-reviews-card" style="margin-top:1.5rem;border:1.5px solid #fde68a;background:#fffbeb;">
-      <div class="dispatch-feed-header" style="margin-bottom:12px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span style="font-size:1.4rem;">⭐</span>
-          <div>
-            <h3 style="margin:0;font-size:1.1rem;color:#92400e;">Passenger Ratings &amp; Feedback</h3>
-            <span class="text-muted" style="font-size:0.8rem;">Ratings and feedback from your passengers</span>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span id="rider-card-avg-pill" class="badge" style="background:#f59e0b;color:#fff;font-size:0.85rem;font-weight:800;padding:4px 10px;border-radius:999px;">★ 5.0</span>
-          <button type="button" id="refresh-reviews-btn" class="btn btn-sm btn-outline" style="font-size:0.75rem;padding:3px 8px;background:#fff;">🔄</button>
-        </div>
-      </div>
-
-      <div id="rider-reviews-list" style="display:grid;gap:10px;">
-        <div class="empty-state" style="padding:1rem;background:#fff;border-radius:10px;">
-          <span class="text-muted">No passenger ratings yet. Star ratings and feedback will appear here after completed trips!</span>
-        </div>
-      </div>
-      <button type="button" id="rider-reviews-toggle" class="hidden" style="display:block;width:100%;margin-top:10px;padding:10px;background:#fff;border:1.5px solid #f59e0b;color:#b45309;border-radius:10px;font-weight:700;font-size:0.88rem;cursor:pointer;"></button>
-    </div>
-
-    <div style="margin-top:1.5rem;text-align:center;">
-      <button type="button" id="rider-logout-btn" class="text-btn text-danger">Log Out of Rider Account</button>
+    <div class="rh-account-footer">
+      <button type="button" id="rider-logout-btn" class="btn btn-sm rh-logout-btn">
+        Sign Out of Rider Account
+      </button>
     </div>
   </div>
 </div>
@@ -867,7 +959,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/rider.js?v=56&amp;b={{ app_version }}"></script>
+<script src="/static/js/rider.js?v=57&amp;b={{ app_version }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     function updateIdButton() {

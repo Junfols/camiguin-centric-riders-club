@@ -441,12 +441,19 @@
       dashLicense.textContent = rider.license_no ? `License: ${rider.license_no}` : "";
     }
     const dashAvatar = document.getElementById("dash-rider-avatar-img");
+    const dashAvatarFallback = document.getElementById("dash-rider-avatar-fallback");
     if (dashAvatar) {
       if (rider.avatar_url) {
         dashAvatar.src = rider.avatar_url;
         dashAvatar.classList.remove("hidden");
+        if (dashAvatarFallback) dashAvatarFallback.classList.add("hidden");
       } else {
         dashAvatar.classList.add("hidden");
+        if (dashAvatarFallback) {
+          const initials = String(rider.name || "").trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toUpperCase();
+          dashAvatarFallback.textContent = initials || "🛵";
+          dashAvatarFallback.classList.remove("hidden");
+        }
       }
     }
 
@@ -509,6 +516,11 @@
   }
 
   function updateOnlineBadge(isOnline) {
+    const heroBanner = document.getElementById("rider-status-banner");
+    if (heroBanner) {
+      heroBanner.classList.toggle("is-online", !!isOnline);
+      heroBanner.classList.toggle("is-offline", !isOnline);
+    }
     if (isOnline) {
       onlineStatusText.textContent = "🟢 ONLINE";
       onlineStatusText.style.color = "#047857";
@@ -569,45 +581,45 @@
 
   function updateWakeLockUI(isActive, state) {
     if (!wakelockBar) return;
+    wakelockBar.style.background = "";
+    wakelockBar.style.borderColor = "";
+    wakelockBar.style.color = "";
+    wakelockBar.classList.remove("is-awake-on", "is-awake-off", "is-awake-unsupported");
+    if (wakelockToggleBtn) {
+      wakelockToggleBtn.style.background = "";
+      wakelockToggleBtn.style.borderColor = "";
+      wakelockToggleBtn.style.color = "";
+    }
+
     if (state === "unsupported") {
-      wakelockBar.style.background = "#f1f5f9";
-      wakelockBar.style.borderColor = "#cbd5e1";
-      wakelockBar.style.color = "#475569";
+      wakelockBar.classList.add("is-awake-unsupported");
       if (wakelockIcon) wakelockIcon.textContent = "ℹ️";
       if (wakelockStatusLabel) {
-        wakelockStatusLabel.innerHTML = "<strong>Screen Timeout:</strong> Use your device display settings (Never / 10 mins) to keep the screen on while riding.";
+        wakelockStatusLabel.innerHTML = "<strong>Screen Timeout:</strong> Keep display awake via phone settings while riding.";
       }
       if (wakelockToggleBtn) wakelockToggleBtn.style.display = "none";
       return;
     }
 
+    if (wakelockToggleBtn) wakelockToggleBtn.style.display = "";
+
     if (isActive) {
-      wakelockBar.style.background = "#fef3c7";
-      wakelockBar.style.borderColor = "#fde68a";
-      wakelockBar.style.color = "#92400e";
+      wakelockBar.classList.add("is-awake-on");
       if (wakelockIcon) wakelockIcon.textContent = "🔆";
       if (wakelockStatusLabel) {
-        wakelockStatusLabel.innerHTML = "<strong>Screen Awake:</strong> Active (Prevents screen sleep while riding)";
+        wakelockStatusLabel.innerHTML = "<strong>Screen Awake:</strong> Active while on duty";
       }
       if (wakelockToggleBtn) {
         wakelockToggleBtn.textContent = "Awake: ON";
-        wakelockToggleBtn.style.background = "#fef08a";
-        wakelockToggleBtn.style.borderColor = "#eab308";
-        wakelockToggleBtn.style.color = "#854d0e";
       }
     } else {
-      wakelockBar.style.background = "#f8fafc";
-      wakelockBar.style.borderColor = "#e2e8f0";
-      wakelockBar.style.color = "#64748b";
+      wakelockBar.classList.add("is-awake-off");
       if (wakelockIcon) wakelockIcon.textContent = "💤";
       if (wakelockStatusLabel) {
-        wakelockStatusLabel.innerHTML = "<strong>Screen Awake:</strong> Paused (Standard phone screen lock)";
+        wakelockStatusLabel.innerHTML = "<strong>Screen Awake:</strong> Paused (standard lock)";
       }
       if (wakelockToggleBtn) {
         wakelockToggleBtn.textContent = "Awake: OFF";
-        wakelockToggleBtn.style.background = "#fff";
-        wakelockToggleBtn.style.borderColor = "#cbd5e1";
-        wakelockToggleBtn.style.color = "#64748b";
       }
     }
   }
@@ -2990,7 +3002,7 @@
 
       if (!reviews.length) {
         listEl.innerHTML = `
-          <div class="empty-state" style="padding:1rem;background:#fff;border-radius:10px;">
+          <div class="empty-state rh-reviews-empty">
             <span class="text-muted">No passenger ratings yet. Star ratings and feedback will appear here after completed trips!</span>
           </div>
         `;
@@ -3005,8 +3017,8 @@
         if (totalReviews > REVIEWS_PREVIEW_COUNT) {
           toggleBtn.classList.remove("hidden");
           toggleBtn.textContent = riderReviewsExpanded
-            ? `▲ Ipakita ang pinakabag-o ra (${REVIEWS_PREVIEW_COUNT})`
-            : `▼ Tan-awa ang tanan (${totalReviews} ka review)`;
+            ? `▲ Show latest ${REVIEWS_PREVIEW_COUNT}`
+            : `▼ View all (${totalReviews} reviews)`;
         } else {
           toggleBtn.classList.add("hidden");
         }
@@ -3017,18 +3029,18 @@
         const starsHtml = "★".repeat(ratingNum) + '<span style="color:#cbd5e1;">' + "★".repeat(5 - ratingNum) + "</span>";
         const dateStr = rv.created_at ? rv.created_at.slice(0, 16).replace("T", " ") : "";
         const commentHtml = rv.comment
-          ? `<div style="margin-top:6px;font-size:0.86rem;color:#334155;background:#f8fafc;padding:8px 10px;border-radius:8px;border-left:3px solid #f59e0b;">&ldquo;${escapeHtml(rv.comment)}&rdquo;</div>`
-          : `<div style="margin-top:4px;font-size:0.78rem;color:#94a3b8;font-style:italic;">No written comment</div>`;
+          ? `<div style="margin-top:8px;font-size:0.84rem;color:#334155;background:#f8fafc;padding:8px 11px;border-radius:9px;border-left:3px solid #f59e0b;line-height:1.4;">&ldquo;${escapeHtml(rv.comment)}&rdquo;</div>`
+          : `<div style="margin-top:4px;font-size:0.76rem;color:#94a3b8;font-style:italic;">No written comment</div>`;
 
         return `
-          <div style="background:#ffffff;border:1px solid #fde68a;border-radius:10px;padding:12px;">
+          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 13px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div>
-                <strong style="color:#0f172a;font-size:0.92rem;">👤 ${escapeHtml(rv.customer_name || "Passenger")}</strong>
-                <div style="font-size:0.74rem;color:#64748b;">${escapeHtml(dateStr)}</div>
+                <strong style="color:#0f172a;font-size:0.9rem;">👤 ${escapeHtml(rv.customer_name || "Passenger")}</strong>
+                <div style="font-size:0.73rem;color:#64748b;">${escapeHtml(dateStr)}</div>
               </div>
-              <div style="color:#f59e0b;font-size:1.15rem;letter-spacing:1px;" title="${ratingNum} out of 5 stars">
-                ${starsHtml} <strong style="font-size:0.85rem;color:#b45309;">(${ratingNum}.0)</strong>
+              <div style="color:#f59e0b;font-size:1.05rem;letter-spacing:1px;font-variant-numeric:tabular-nums;" title="${ratingNum} out of 5 stars">
+                ${starsHtml} <strong style="font-size:0.82rem;color:#b45309;">(${ratingNum}.0)</strong>
               </div>
             </div>
             ${commentHtml}
