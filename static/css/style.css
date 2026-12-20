@@ -11818,6 +11818,591 @@ body.ccrc-has-broadcast-dock {
   line-height: 1.35;
 }
 
+/* ============================================================================
+   PHASE 2: SAFETY & TRUST (Share Live Trip, Live GPS SOS, Handover Proof)
+   ============================================================================ */
+
+/* Share Live Trip Safety Sheet */
+.share-trip-modal-card {
+  border-radius: 18px !important;
+  overflow: hidden;
+  border: 1.5px solid #bae6fd;
+  padding: 0 !important;
+}
+
+.share-trip-header {
+  background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%) !important;
+  border-bottom: 1px solid #bae6fd !important;
+  padding: 14px 18px !important;
+  margin: 0 !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.share-trip-summary-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.share-trip-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+
+.share-trip-summary-row > span {
+  color: #64748b;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.share-trip-summary-row > strong {
+  color: #0f172a;
+  font-weight: 700;
+  text-align: right;
+  word-break: break-word;
+}
+
+.share-trip-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+}
+
+.share-trip-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.share-trip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: center;
+  border: 1px solid transparent;
+}
+
+.share-trip-btn.is-primary {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  color: #ffffff;
+}
+
+.share-trip-btn.is-copy {
+  grid-column: 1 / -1;
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.share-trip-btn.is-sms {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.share-trip-btn.is-wa {
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.share-trip-feedback {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Emergency SOS Live GPS Modal */
+.sos-modal-card {
+  border-radius: 18px !important;
+  overflow: hidden;
+  border: 2px solid #fca5a5;
+  padding: 0 !important;
+}
+
+.sos-modal-card .modal-header {
+  margin: 0 !important;
+}
+
+.sos-gps-box {
+  background: #fff1f2;
+  border: 1.5px solid #fda4af;
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin-bottom: 12px;
+}
+
+.sos-gps-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.sos-gps-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #be123c;
+  text-transform: uppercase;
+}
+
+.sos-gps-mini-btn {
+  border: 1px solid #fda4af;
+  background: #ffffff;
+  color: #9f1239;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sos-gps-coords {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #881337;
+  margin-bottom: 4px;
+}
+
+.sos-gps-rider-line {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-bottom: 8px;
+}
+
+.sos-gps-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sos-gps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #fecdd3;
+  color: #9f1239;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sos-dispatch-box {
+  display: grid;
+  gap: 8px;
+}
+
+.sos-note-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.sos-note-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.86rem;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.sos-dispatch-btn {
+  background: linear-gradient(135deg, #dc2626, #991b1b) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 11px !important;
+  padding: 12px 14px !important;
+  font-size: 0.9rem !important;
+  font-weight: 800 !important;
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.32);
+  cursor: pointer;
+}
+
+.sos-sms-btn {
+  background: #fff7ed !important;
+  color: #9a3412 !important;
+  border: 1.5px solid #fdba74 !important;
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  text-decoration: none;
+  text-align: center;
+}
+
+.sos-alert-feedback {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.sos-alert-feedback.is-sent {
+  background: #ecfdf5;
+  border: 1.5px solid #34d399;
+  color: #065f46;
+}
+
+.sos-alert-feedback.is-error {
+  background: #fef2f2;
+  border: 1.5px solid #fca5a5;
+  color: #991b1b;
+}
+
+/* Customer Proof of Handover Showcase Card */
+.track-handover-card {
+  margin-top: 1rem;
+  border: 2px solid #5eead4 !important;
+  background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 100%) !important;
+  border-radius: 14px !important;
+  padding: 14px 16px !important;
+}
+
+.track-handover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.track-handover-eyebrow {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #0f766e;
+}
+
+.track-handover-title {
+  margin: 2px 0 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #134e4a;
+}
+
+.track-handover-badge {
+  background: #ccfbf1;
+  color: #0f766e;
+  border: 1px solid #5eead4;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.track-handover-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.82rem;
+  color: #334155;
+  margin-bottom: 10px;
+}
+
+.track-handover-photo-wrap {
+  display: block;
+  text-decoration: none;
+}
+
+.track-handover-img {
+  width: 100%;
+  max-height: 290px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1.5px solid #99f6e4;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.12);
+}
+
+.track-handover-zoom-hint {
+  display: block;
+  margin-top: 5px;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+/* Rider Hub Proof of Handover Card & Completion Prompt */
+.rh-handover-step {
+  background: #f0fdfa !important;
+  border: 1.5px solid #99f6e4 !important;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.rh-handover-step.is-surprise {
+  background: #fff1f2 !important;
+  border-color: #fda4af !important;
+}
+
+.rh-handover-status {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.rh-handover-recipient-row {
+  margin-top: 8px;
+}
+
+.rh-handover-upload-btn {
+  background: linear-gradient(135deg, #0d9488, #0f766e) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 10px !important;
+  padding: 8px 13px !important;
+  font-weight: 700 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.rh-handover-modal-card {
+  border-radius: 18px !important;
+  overflow: hidden;
+  border: 2px solid #5eead4;
+  padding: 0 !important;
+}
+
+.rh-handover-modal-head {
+  background: linear-gradient(135deg, #0d9488, #0f766e) !important;
+  color: #ffffff !important;
+  padding: 14px 18px !important;
+  margin: 0 !important;
+  border-bottom: 1px solid #0f766e !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.rh-handover-modal-head h3 {
+  color: #ffffff !important;
+}
+
+.rh-handover-modal-snap-btn {
+  background: linear-gradient(135deg, #0d9488, #0f766e) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 11px !important;
+  padding: 11px 14px !important;
+  font-weight: 800 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.rh-handover-modal-confirm-btn {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1.5px solid #cbd5e1 !important;
+  border-radius: 11px !important;
+  padding: 11px 14px !important;
+  font-weight: 800 !important;
+}
+
+.rh-handover-modal-confirm-btn.has-photo {
+  background: linear-gradient(135deg, #16a34a, #15803d) !important;
+  color: #ffffff !important;
+  border-color: #15803d !important;
+}
+
+/* Admin Live Emergency SOS Banner */
+.admin-sos-banner-wrap {
+  background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
+  border: 2px solid #ef4444;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 26px rgba(220, 38, 38, 0.18);
+}
+
+.admin-sos-banner-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.admin-sos-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #991b1b;
+  font-size: 0.94rem;
+}
+
+.admin-sos-pulse-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+  animation: adminSosPulse 1.3s ease-out infinite;
+}
+
+@keyframes adminSosPulse {
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+}
+
+.admin-sos-sub {
+  color: #b91c1c;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+
+.admin-sos-list {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-sos-card {
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-sos-card-main {
+  flex: 1;
+  min-width: 220px;
+}
+
+.admin-sos-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.86rem;
+  color: #0f172a;
+}
+
+.admin-sos-rider-chip {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.admin-sos-time {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.admin-sos-note {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.admin-sos-route {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.admin-sos-gps-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #991b1b;
+}
+
+.admin-sos-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-sos-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.admin-sos-act.is-call {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.admin-sos-act.is-map {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.admin-sos-act.is-track {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.admin-sos-act.is-resolve {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #86efac;
+}
+
 @media print {
   .ccrc-chat-fab,
   .ccrc-chat-modal-backdrop,

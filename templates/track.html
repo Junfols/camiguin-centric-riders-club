@@ -233,6 +233,31 @@
     </div>
   </div>
 
+  <!-- Proof of Handover / Delivery Photo Showcase (Surprise Delivery & Errands) -->
+  <div id="track-handover-card" class="card track-handover-card {% if not booking.handover_photo_url %}hidden{% endif %}">
+    <div class="track-handover-head">
+      <div>
+        <span id="track-handover-eyebrow" class="track-handover-eyebrow">
+          {% if booking.service_type in ('surprise', 'surprise_delivery') %}🎁 Surprise Delivery Proof{% else %}📦 Delivery Handover Proof{% endif %}
+        </span>
+        <h3 class="track-handover-title">Proof of Handover Verified</h3>
+      </div>
+      <span class="track-handover-badge">✓ Verified Photo</span>
+    </div>
+    <div id="track-handover-meta" class="track-handover-meta {% if not booking.handover_recipient_name and not booking.handover_photo_at %}hidden{% endif %}">
+      <span id="track-handover-recipient" class="{% if not booking.handover_recipient_name %}hidden{% endif %}">
+        {% if booking.handover_recipient_name %}👤 Received by: <strong>{{ booking.handover_recipient_name }}</strong>{% endif %}
+      </span>
+      <span id="track-handover-time" class="{% if not booking.handover_photo_at %}hidden{% endif %}">
+        {% if booking.handover_photo_at %}🕒 {{ booking.handover_photo_at|string|truncate(16, True, '') }}{% endif %}
+      </span>
+    </div>
+    <a id="track-handover-link" href="{{ booking.handover_photo_url or '#' }}" target="_blank" rel="noopener" class="track-handover-photo-wrap" title="Tap to view full resolution">
+      <img id="track-handover-img" src="{{ booking.handover_photo_url or '' }}" alt="Proof of Handover Photo" class="track-handover-img">
+      <span class="track-handover-zoom-hint">🔍 Tap photo for Full Resolution</span>
+    </a>
+  </div>
+
   <!-- Delivered Celebration Card -->
   <div id="delivered-actions-card" class="card {% if booking.status != 'completed' %}hidden{% endif %}" style="margin-top:1rem;background:#f0fdf4;border:2px solid #86efac;text-align:center;padding:18px;">
     <div style="font-size:2.5rem;margin-bottom:6px;">🎉</div>
@@ -280,40 +305,107 @@
     </div>
   </div>
 
-  <!-- Emergency / SOS Modal -->
-  <div id="sos-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card modal-md">
-      <div class="modal-header" style="background:#fee2e2;border-bottom:1px solid #fecaca;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;color:#b91c1c;font-size:1.15rem;display:flex;align-items:center;gap:6px;">
-          <span>🚨</span> Island Emergency Hotlines
+  <!-- Upgraded Share Live Trip Modal (Family Safety Sheet) -->
+  <div id="share-trip-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-trip-heading" onclick="if(event.target===this){this.classList.add('hidden');}">
+    <div class="modal-card modal-md share-trip-modal-card">
+      <div class="modal-header share-trip-header">
+        <h3 id="share-trip-heading" style="margin:0;font-size:1.08rem;display:flex;align-items:center;gap:8px;color:#0c4a6e;">
+          <span>🔗</span> Share Live Trip with Family
         </h3>
-        <button type="button" id="close-sos-btn" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#991b1b;">&times;</button>
+        <button type="button" id="close-share-trip-btn" style="background:none;border:none;font-size:1.45rem;cursor:pointer;color:#0369a1;line-height:1;" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body" style="padding:16px 18px;">
-        <p style="font-size:0.88rem;color:#475569;margin-top:0;">
-          If you are in danger or require medical/police assistance on Camiguin island, contact these hotlines immediately:
+        <p style="font-size:0.84rem;color:#475569;margin:0 0 12px;">
+          Send your live GPS map, assigned rider details, plate number, and route to a family member or friend in one tap:
         </p>
-        <ul style="list-style:none;padding:0;margin:12px 0;display:grid;gap:10px;">
-          <li style="padding:10px 14px;background:#fef2f2;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+        <div class="share-trip-summary-box" id="share-trip-summary-box">
+          <div class="share-trip-summary-row"><span>Trip Code</span><strong id="share-trip-code">{{ booking.booking_code }}</strong></div>
+          <div class="share-trip-summary-row"><span>Rider &amp; Plate</span><strong id="share-trip-rider">{{ booking.rider_name or 'Waiting for rider' }}{% if booking.rider_plate %} ({{ booking.rider_plate }}){% endif %}</strong></div>
+          <div class="share-trip-summary-row"><span>Route</span><strong id="share-trip-route">{{ booking.pickup_address }} &rarr; {{ booking.dropoff_address }}</strong></div>
+          <div class="share-trip-summary-row"><span>Live GPS</span><strong id="share-trip-coords" class="share-trip-mono">Syncing GPS...</strong></div>
+        </div>
+        <div class="share-trip-actions-grid">
+          <button type="button" id="share-trip-native-btn" class="btn btn-primary share-trip-btn is-primary">
+            📱 Share via Phone Apps
+          </button>
+          <button type="button" id="share-trip-copy-btn" class="btn share-trip-btn is-copy">
+            📋 Copy Full Trip Link &amp; GPS
+          </button>
+          <a id="share-trip-sms-link" href="#" class="btn share-trip-btn is-sms">
+            💬 Send SMS to Family
+          </a>
+          <a id="share-trip-wa-link" href="#" target="_blank" rel="noopener" class="btn share-trip-btn is-wa">
+            🟢 Share on WhatsApp
+          </a>
+        </div>
+        <div id="share-trip-feedback" class="share-trip-feedback hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgraded Emergency / SOS Modal with Exact Live GPS & Dispatch Alert -->
+  <div id="sos-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this){this.classList.add('hidden');}">
+    <div class="modal-card modal-md sos-modal-card">
+      <div class="modal-header" style="background:linear-gradient(135deg,#dc2626,#b91c1c);border-bottom:1px solid #991b1b;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;color:#ffffff;font-size:1.1rem;display:flex;align-items:center;gap:7px;">
+          <span>🚨</span> Emergency SOS &amp; Live GPS
+        </h3>
+        <button type="button" id="close-sos-btn" style="background:rgba(255,255,255,0.18);border:none;width:30px;height:30px;border-radius:50%;font-size:1.3rem;cursor:pointer;color:#ffffff;line-height:1;">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:16px 18px;max-height:80vh;overflow-y:auto;">
+        <!-- Live Exact GPS Coordinate Card -->
+        <div class="sos-gps-box">
+          <div class="sos-gps-head">
+            <span class="sos-gps-badge">📡 YOUR LIVE GPS PIN</span>
+            <button type="button" id="sos-refresh-gps-btn" class="sos-gps-mini-btn">↻ Refresh GPS</button>
+          </div>
+          <div id="sos-live-gps-coords" class="sos-gps-coords">Locating exact coordinates...</div>
+          <div class="sos-gps-rider-line" id="sos-trip-meta-line">
+            Booking <strong>{{ booking.booking_code }}</strong> &bull; Rider: <strong id="sos-rider-label">{{ booking.rider_name or 'Pending' }}{% if booking.rider_plate %} ({{ booking.rider_plate }}){% endif %}</strong>
+          </div>
+          <div class="sos-gps-action-row">
+            <a id="sos-live-gps-link" href="#" target="_blank" rel="noopener" class="sos-gps-chip">🗺️ Open Pin in Maps</a>
+            <button type="button" id="sos-copy-gps-btn" class="sos-gps-chip">📋 Copy GPS + Rider Info</button>
+          </div>
+        </div>
+
+        <!-- 1-Tap Live Dispatch Alert -->
+        <div class="sos-dispatch-box">
+          <label for="sos-note-input" class="sos-note-label">Quick Note for Dispatch (Optional)</label>
+          <input type="text" id="sos-note-input" class="sos-note-input" maxlength="240" placeholder="e.g. Flat tire, need help near Agoho highway...">
+          <button type="button" id="trigger-live-sos-btn" class="btn btn-block sos-dispatch-btn">
+            🚨 Alert CCRC Dispatch Now (Send Exact GPS)
+          </button>
+          <a id="sos-sms-gps-link" href="#" class="btn btn-block sos-sms-btn">
+            📲 Send Emergency SMS with Exact GPS Pin
+          </a>
+          <div id="sos-alert-feedback" class="sos-alert-feedback hidden"></div>
+        </div>
+
+        <p style="font-size:0.82rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;margin:14px 0 8px;">
+          Camiguin Island Emergency Hotlines
+        </p>
+        <ul style="list-style:none;padding:0;margin:0;display:grid;gap:8px;">
+          <li style="padding:10px 14px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div>
               <strong>Camiguin General Hospital (CGH)</strong>
               <small style="display:block;color:#64748b;">Mambajao Hospital Emergency</small>
             </div>
-            <a href="tel:0883871026" class="btn btn-sm btn-primary">📞 Call</a>
+            <a href="tel:0883871026" class="btn btn-sm btn-primary" style="white-space:nowrap;">📞 Call</a>
           </li>
-          <li style="padding:10px 14px;background:#fef2f2;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+          <li style="padding:10px 14px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div>
               <strong>PNP Mambajao Police Station</strong>
               <small style="display:block;color:#64748b;">Emergency Police Response</small>
             </div>
-            <a href="tel:09985986877" class="btn btn-sm btn-primary">📞 Call</a>
+            <a href="tel:09985986877" class="btn btn-sm btn-primary" style="white-space:nowrap;">📞 Call</a>
           </li>
-          <li style="padding:10px 14px;background:#fef2f2;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+          <li style="padding:10px 14px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div>
               <strong>CCRC Island Dispatch Center</strong>
               <small style="display:block;color:#64748b;">Club Manager &amp; Dispatcher</small>
             </div>
-            <a href="tel:09170001122" class="btn btn-sm btn-primary">📞 Call</a>
+            <a href="tel:09170001122" class="btn btn-sm btn-primary" style="white-space:nowrap;">📞 Call</a>
           </li>
         </ul>
       </div>
@@ -400,6 +492,16 @@
             <strong style="display:block;font-size:0.8rem;margin-bottom:6px;color:#334155;">Store Official Receipt / Photo Proof:</strong>
             <a id="modal-receipt-img-link" href="{{ booking.receipt_url or '#' }}" target="_blank" rel="noopener">
               <img id="modal-receipt-img" src="{{ booking.receipt_url or '' }}" alt="Receipt" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;">
+            </a>
+          </div>
+
+          <div id="modal-handover-img-wrap" class="{% if not booking.handover_photo_url %}hidden{% endif %}" style="margin-top:12px;border-top:1px dashed #cbd5e1;padding-top:10px;text-align:center;">
+            <strong style="display:block;font-size:0.8rem;margin-bottom:4px;color:#0f766e;">📸 Proof of Handover / Delivery Photo:</strong>
+            <small id="modal-handover-recipient" class="{% if not booking.handover_recipient_name %}hidden{% endif %}" style="display:block;color:#475569;margin-bottom:6px;font-weight:600;">
+              {% if booking.handover_recipient_name %}Received by: {{ booking.handover_recipient_name }}{% endif %}
+            </small>
+            <a id="modal-handover-img-link" href="{{ booking.handover_photo_url or '#' }}" target="_blank" rel="noopener">
+              <img id="modal-handover-img" src="{{ booking.handover_photo_url or '' }}" alt="Proof of Handover" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid #99f6e4;object-fit:cover;">
             </a>
           </div>
         </div>
@@ -552,6 +654,6 @@
 <script>
   window.INITIAL_BOOKING = {{ booking | tojson }};
 </script>
-<script src="/static/js/track.js?v=53&amp;b={{ app_version }}"></script>
+<script src="/static/js/track.js?v=54&amp;b={{ app_version }}"></script>
 {% endif %}
 {% endblock %}

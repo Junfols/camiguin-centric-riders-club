@@ -205,6 +205,54 @@
         </div>
       </section>
 
+      <!-- Live Emergency SOS Alerts Banner (Phase 2 Safety & Dispatch) -->
+      <section id="admin-sos-banner-wrap" class="admin-sos-banner-wrap {% if not active_sos_alerts %}hidden{% endif %}" aria-live="assertive">
+        <div class="admin-sos-banner-head">
+          <div class="admin-sos-title-group">
+            <span class="admin-sos-pulse-dot" aria-hidden="true"></span>
+            <strong>🚨 ACTIVE EMERGENCY SOS ALERT (<span id="admin-sos-count">{{ active_sos_alerts|length }}</span>)</strong>
+          </div>
+          <small class="admin-sos-sub">Immediate Dispatch Attention Required</small>
+        </div>
+        <div id="admin-sos-list" class="admin-sos-list">
+          {% for s in active_sos_alerts %}
+          <div class="admin-sos-card" data-sos-id="{{ s.id }}">
+            <div class="admin-sos-card-main">
+              <div class="admin-sos-card-top">
+                <span class="admin-mono-code">{{ s.booking_code }}</span>
+                <strong>{{ s.customer_name or s.reporter_name }}</strong>
+                {% if s.rider_name %}
+                  <span class="admin-sos-rider-chip">🛵 {{ s.rider_name }}{% if s.rider_plate %} ({{ s.rider_plate }}){% endif %}</span>
+                {% endif %}
+                <span class="admin-sos-time">{{ (s.created_at|string)[:16].replace('T', ' ') }}</span>
+              </div>
+              {% if s.note %}
+                <div class="admin-sos-note">&ldquo;{{ s.note }}&rdquo;</div>
+              {% endif %}
+              <div class="admin-sos-route">
+                {% if s.pickup_address or s.dropoff_address %}
+                  <span>{{ s.pickup_address }} &rarr; {{ s.dropoff_address }}</span>
+                {% endif %}
+                {% if s.lat is not none and s.lng is not none %}
+                  <span class="admin-sos-gps-tag">📡 {{ "%.5f"|format(s.lat) }}, {{ "%.5f"|format(s.lng) }}</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="admin-sos-card-actions">
+              {% if s.customer_phone or s.reporter_phone %}
+                <a href="tel:{{ s.customer_phone or s.reporter_phone }}" class="admin-sos-act is-call">📞 Call</a>
+              {% endif %}
+              {% if s.lat is not none and s.lng is not none %}
+                <a href="https://maps.google.com/?q={{ s.lat }},{{ s.lng }}" target="_blank" rel="noopener" class="admin-sos-act is-map">🗺️ Exact GPS</a>
+              {% endif %}
+              <a href="/track/{{ s.booking_code }}" target="_blank" rel="noopener" class="admin-sos-act is-track">Track</a>
+              <button type="button" class="admin-sos-act is-resolve" onclick="resolveAdminSosAlert({{ s.id }})">✓ Resolve</button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
       <!-- Attention Banner if Riders Pending Approval -->
       {% if pending_riders | length > 0 %}
         <div class="admin-attention-banner" onclick="switchAdminTab('riders')" role="button" tabindex="0">
@@ -556,7 +604,10 @@
                       <span class="admin-cell-sub">Unassigned</span>
                     {% endif %}
                   </td>
-                  <td style="text-align:right;">
+                  <td style="text-align:right;white-space:nowrap;">
+                    {% if b.handover_photo_url %}
+                      <a href="{{ b.handover_photo_url }}" target="_blank" rel="noopener" class="admin-act-btn is-neutral" style="background:#ccfbf1;color:#0f766e;border-color:#99f6e4;margin-right:4px;" title="View Proof of Handover Photo{% if b.handover_recipient_name %} (Received by {{ b.handover_recipient_name }}){% endif %}">📸 Proof</a>
+                    {% endif %}
                     <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="admin-act-btn is-neutral">Track GPS</a>
                   </td>
                 </tr>
@@ -2396,5 +2447,104 @@
       alert("Error: " + err.message);
     }
   };
+
+  // =========================================================================
+  // Phase 2: Live Emergency SOS Dispatch Monitor
+  // =========================================================================
+  function _escSosHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  let _lastKnownSosCount = Number(document.getElementById("admin-sos-count")?.textContent || 0);
+
+  function renderAdminSosAlerts(alerts) {
+    const wrap = document.getElementById("admin-sos-banner-wrap");
+    const list = document.getElementById("admin-sos-list");
+    const countEl = document.getElementById("admin-sos-count");
+    if (!wrap || !list) return;
+    const rows = Array.isArray(alerts) ? alerts : [];
+    if (countEl) countEl.textContent = String(rows.length);
+    if (!rows.length) {
+      wrap.classList.add("hidden");
+      list.innerHTML = "";
+      _lastKnownSosCount = 0;
+      return;
+    }
+    wrap.classList.remove("hidden");
+    if (rows.length > _lastKnownSosCount && window.playDispatchChime) {
+      try { window.playDispatchChime(); } catch (_) {}
+    }
+    _lastKnownSosCount = rows.length;
+    list.innerHTML = rows.map((s) => {
+      const hasCoords = s.lat != null && s.lng != null && !isNaN(Number(s.lat)) && !isNaN(Number(s.lng));
+      const latN = hasCoords ? Number(s.lat) : null;
+      const lngN = hasCoords ? Number(s.lng) : null;
+      const phone = s.customer_phone || s.reporter_phone || "";
+      const riderChip = s.rider_name
+        ? `<span class="admin-sos-rider-chip">🛵 ${_escSosHtml(s.rider_name)}${s.rider_plate ? " (" + _escSosHtml(s.rider_plate) + ")" : ""}</span>`
+        : "";
+      const noteHtml = s.note ? `<div class="admin-sos-note">&ldquo;${_escSosHtml(s.note)}&rdquo;</div>` : "";
+      const routeText = (s.pickup_address || s.dropoff_address)
+        ? `<span>${_escSosHtml(s.pickup_address)} &rarr; ${_escSosHtml(s.dropoff_address)}</span>`
+        : "";
+      const gpsTag = hasCoords ? `<span class="admin-sos-gps-tag">📡 ${latN.toFixed(5)}, ${lngN.toFixed(5)}</span>` : "";
+      const callBtn = phone ? `<a href="tel:${_escSosHtml(phone)}" class="admin-sos-act is-call">📞 Call</a>` : "";
+      const mapBtn = hasCoords ? `<a href="https://maps.google.com/?q=${latN},${lngN}" target="_blank" rel="noopener" class="admin-sos-act is-map">🗺️ Exact GPS</a>` : "";
+      const timeStr = String(s.created_at || "").slice(0, 16).replace("T", " ");
+      return `
+        <div class="admin-sos-card" data-sos-id="${Number(s.id)}">
+          <div class="admin-sos-card-main">
+            <div class="admin-sos-card-top">
+              <span class="admin-mono-code">${_escSosHtml(s.booking_code)}</span>
+              <strong>${_escSosHtml(s.customer_name || s.reporter_name)}</strong>
+              ${riderChip}
+              <span class="admin-sos-time">${_escSosHtml(timeStr)}</span>
+            </div>
+            ${noteHtml}
+            <div class="admin-sos-route">${routeText}${gpsTag}</div>
+          </div>
+          <div class="admin-sos-card-actions">
+            ${callBtn}
+            ${mapBtn}
+            <a href="/track/${encodeURIComponent(s.booking_code || "")}" target="_blank" rel="noopener" class="admin-sos-act is-track">Track</a>
+            <button type="button" class="admin-sos-act is-resolve" onclick="resolveAdminSosAlert(${Number(s.id)})">✓ Resolve</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  async function pollAdminSosAlerts() {
+    if (!document.getElementById("admin-sos-banner-wrap")) return;
+    try {
+      const res = await fetch("/api/admin/sos-alerts?active_only=1");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.success) renderAdminSosAlerts(data.alerts || []);
+    } catch (_) {}
+  }
+
+  window.resolveAdminSosAlert = async function(alertId) {
+    if (!alertId) return;
+    try {
+      const res = await fetch(`/api/admin/sos-alerts/${encodeURIComponent(alertId)}/resolve`, { method: "POST" });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || "Could not resolve SOS alert.");
+        return;
+      }
+      await pollAdminSosAlerts();
+    } catch (err) {
+      alert("Network error: " + err.message);
+    }
+  };
+
+  if (document.getElementById("admin-sos-banner-wrap")) {
+    setInterval(pollAdminSosAlerts, 8000);
+  }
 </script>
 {% endblock %}

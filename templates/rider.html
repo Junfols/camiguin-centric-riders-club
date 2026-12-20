@@ -553,6 +553,39 @@
             </div>
           </div>
         </div>
+
+        <!-- Proof of Handover / Delivery Photo (Surprise Delivery & Errands) -->
+        <div id="active-job-handover-section" class="loc-step rh-handover-step">
+          <span class="loc-icon">🎁</span>
+          <div style="flex:1;min-width:0;">
+            <div class="rh-receipt-head">
+              <strong style="font-size:0.86rem;color:#0f172a;">Proof of Handover / Delivery Photo</strong>
+              <span id="rider-handover-status-badge" class="badge rh-handover-status">No Photo Yet</span>
+            </div>
+            <p id="rider-handover-desc" class="rh-receipt-desc">
+              Snap a handover photo when delivering a Surprise Gift, cake/flowers, or errand parcel so the customer gets instant verified proof.
+            </p>
+
+            <div class="rh-handover-recipient-row">
+              <label for="rider-handover-recipient" class="rh-purchase-label">👤 Received By (Optional)</label>
+              <input type="text" id="rider-handover-recipient" maxlength="120" placeholder="e.g. Ana (Celebrant), Ate Rose, Guard..." class="rh-purchase-input">
+            </div>
+
+            <div id="rider-handover-preview-wrap" class="hidden" style="margin:10px 0;">
+              <a id="rider-handover-preview-link" href="#" target="_blank" rel="noopener">
+                <img id="rider-handover-img-preview" src="" alt="Proof of Handover Preview" class="rh-receipt-preview-img" title="Click to view full size">
+              </a>
+            </div>
+
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+              <label for="rider-handover-file-input" class="btn btn-sm rh-handover-upload-btn">
+                <span>📸</span> <span id="rider-handover-btn-text">Snap / Upload Handover Photo</span>
+              </label>
+              <input type="file" id="rider-handover-file-input" accept="image/*" capture="environment" style="display:none;">
+              <span id="rider-handover-uploading-spinner" class="hidden" style="font-size:0.8rem;color:#0f766e;font-weight:700;">⏳ Saving handover photo...</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Interactive Rider Trip Map -->
@@ -965,10 +998,44 @@
     </div>
   </div>
 </div>
+
+<!-- Proof of Handover Prompt Modal (Surprise Delivery & Errands Completion Check) -->
+<div id="rider-handover-prompt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rider-handover-modal-title" onclick="if(event.target===this){this.classList.add('hidden');}">
+  <div class="modal-card modal-md rh-handover-modal-card">
+    <div class="modal-header rh-handover-modal-head">
+      <h3 id="rider-handover-modal-title" style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:7px;color:#fff;">
+        <span>📸</span> Add Proof of Handover Photo?
+      </h3>
+      <button type="button" id="close-handover-prompt-btn" style="background:rgba(255,255,255,0.2);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:1.3rem;cursor:pointer;line-height:1;" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:16px 18px;">
+      <p id="rider-handover-modal-copy" style="font-size:0.86rem;color:#334155;margin:0 0 12px;line-height:1.45;">
+        Snap a quick handover photo so the customer receives instant verified proof of delivery!
+      </p>
+      <div style="margin-bottom:10px;">
+        <label for="rider-handover-modal-recipient" class="rh-purchase-label">👤 Received By (Optional)</label>
+        <input type="text" id="rider-handover-modal-recipient" maxlength="120" placeholder="e.g. Birthday celebrant, recipient name..." class="rh-purchase-input">
+      </div>
+      <div id="rider-handover-modal-preview-wrap" class="hidden" style="margin-bottom:10px;text-align:center;">
+        <img id="rider-handover-modal-preview" src="" alt="Handover Preview" style="max-width:100%;max-height:190px;border-radius:10px;border:2px solid #5eead4;object-fit:cover;">
+      </div>
+      <div id="rider-handover-modal-feedback" class="hidden" style="margin-bottom:10px;font-size:0.82rem;font-weight:700;padding:8px 10px;border-radius:8px;"></div>
+      <div style="display:grid;gap:8px;">
+        <label for="rider-handover-modal-file" class="btn btn-primary btn-block rh-handover-modal-snap-btn">
+          <span>📷</span> <span id="rider-handover-modal-snap-label">Snap / Upload Proof of Handover</span>
+        </label>
+        <input type="file" id="rider-handover-modal-file" accept="image/*" capture="environment" style="display:none;">
+        <button type="button" id="rider-handover-complete-now-btn" class="btn btn-success btn-block rh-handover-modal-confirm-btn">
+          ✓ Complete Delivery Now
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/rider.js?v=59&amp;b={{ app_version }}"></script>
+<script src="/static/js/rider.js?v=60&amp;b={{ app_version }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     function updateIdButton() {

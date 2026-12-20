@@ -3554,6 +3554,154 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         rider_html = self.client.get("/rider").get_data(as_text=True)
         self.assertIn('id="job-arrived-btn"', rider_html)
 
+    def test_live_sos_alert_creation_admin_list_and_resolve(self):
+        """Phase 2: Live Emergency SOS logs exact GPS (with fallback), notifies chat & Admin Dispatch, and resolves cleanly."""
+        r1 = self._create_active_rider("Junrey SOS", "09171110051", "SOS-101")
+        created = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Elena Cruz",
+                "customer_phone": "09175550051",
+                "pickup_address": "Agoho Beach, Mambajao",
+                "dropoff_address": "Mambajao Public Market",
+                "pickup_lat": 9.2540,
+                "pickup_lng": 124.6960,
+                "dropoff_lat": 9.2531,
+                "dropoff_lng": 124.7166,
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        bk = created.get_json()["booking"]
+
+        self._as_rider(r1)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept", json={}).status_code, 200)
+        self.assertEqual(self.client.post("/api/rider/location", json={"lat": 9.2522, "lng": 124.7055}).status_code, 200)
+        self._as_no_rider()
+
+        # Non-admin cannot view or resolve SOS alerts
+        self.assertEqual(self.client.get("/api/admin/sos-alerts").status_code, 403)
+
+        # Passenger triggers Emergency SOS with exact browser GPS + note
+        sos_res = self.client.post(
+            f"/api/bookings/{bk['booking_code']}/sos",
+            json={"lat": 9.25123, "lng": 124.70987, "note": "Need urgent roadside assistance near Agoho"},
+        )
+        self.assertEqual(sos_res.status_code, 201)
+        sos_data = sos_res.get_json()
+        self.assertTrue(sos_data["success"])
+        self.assertIn("maps.google.com/?q=9.251230,124.709870", sos_data["maps_url"])
+        alert_id = sos_data["alert"]["id"]
+
+        # Fallback when client omits coords -> uses live rider GPS
+        sos_fb = self.client.post(f"/api/bookings/{bk['booking_code']}/sos", json={"note": "No GPS permission"})
+        self.assertEqual(sos_fb.status_code, 201)
+        self.assertAlmostEqual(sos_fb.get_json()["alert"]["lat"], 9.2522, places=3)
+
+        # Booking chat received SOS message
+        self._as_rider(r1)
+        msgs = self.client.get(f"/api/chat/{bk['id']}/messages?after=0").get_json()["messages"]
+        self.assertTrue(any("EMERGENCY SOS ALERT" in (m.get("message") or "") for m in msgs))
+        self._as_no_rider()
+
+        # Tracking page includes Share Live Trip & Live GPS SOS modal controls
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn('id="share-trip-modal"', track_html)
+        self.assertIn('id="trigger-live-sos-btn"', track_html)
+        self.assertIn('id="sos-live-gps-coords"', track_html)
+
+        # Admin sees active SOS alerts via API & /admin SSR banner, then resolves them
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+        alerts_list = self.client.get("/api/admin/sos-alerts").get_json()["alerts"]
+        self.assertEqual(len(alerts_list), 2)
+        self.assertEqual(alerts_list[0]["booking_code"], bk["booking_code"])
+        admin_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn('id="admin-sos-banner-wrap"', admin_html)
+        self.assertIn("Need urgent roadside assistance near Agoho", admin_html)
+
+        self.assertEqual(self.client.post(f"/api/admin/sos-alerts/{alert_id}/resolve").status_code, 200)
+        rem = self.client.get("/api/admin/sos-alerts").get_json()["alerts"]
+        self.assertEqual(len(rem), 1)
+        self.assertEqual(self.client.post(f"/api/admin/sos-alerts/{rem[0]['id']}/resolve").status_code, 200)
+        self.assertEqual(len(self.client.get("/api/admin/sos-alerts").get_json()["alerts"]), 0)
+
+    def test_proof_of_handover_photo_upload_and_tracking_display(self):
+        """Phase 2: Rider uploads Proof of Handover photo for Surprise Delivery; customer sees verified proof on /track and in chat."""
+        r1 = self._create_active_rider("Rico Surprise", "09171110052", "SUR-202")
+        r2 = self._create_active_rider("Other Rider", "09171110053", "SUR-203")
+        created = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "surprise_delivery",
+                "customer_name": "Liza Mae",
+                "customer_phone": "09175550052",
+                "pickup_address": "Goldilocks Mambajao",
+                "dropoff_address": "Purok 3, Yumbing, Mambajao",
+                "item_notes": "Birthday cake + roses for Nanay Rosa",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        bk = created.get_json()["booking"]
+
+        self._as_rider(r1)
+        self.assertEqual(self.client.post(f"/api/bookings/{bk['id']}/accept", json={}).status_code, 200)
+
+        # Tiny valid 1x1 PNG data URL
+        tiny_png = (
+            "data:image/png;base64,"
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        )
+
+        # Wrong rider cannot upload handover photo (403)
+        self._as_rider(r2)
+        self.assertEqual(
+            self.client.post(
+                f"/api/bookings/{bk['id']}/handover-photo",
+                json={"handover_image": tiny_png, "recipient_name": "Hacker"},
+            ).status_code,
+            403,
+        )
+
+        # Assigned rider uploads handover photo + recipient name
+        self._as_rider(r1)
+        up = self.client.post(
+            f"/api/bookings/{bk['id']}/handover-photo",
+            json={"handover_image": tiny_png, "recipient_name": "Nanay Rosa (Celebrant)"},
+        )
+        self.assertEqual(up.status_code, 200)
+        up_data = up.get_json()
+        self.assertTrue(up_data["success"])
+        self.assertTrue(up_data["handover_photo_url"].startswith("/media/handover_"))
+        self.assertEqual(up_data["handover_recipient_name"], "Nanay Rosa (Celebrant)")
+        self.assertTrue(bool(up_data["handover_photo_at"]))
+
+        # Uploaded handover image is servable via /media/<fname>
+        media_res = self.client.get(up_data["handover_photo_url"])
+        self.assertEqual(media_res.status_code, 200)
+
+        # Chat receives inline photo proof message
+        msgs = self.client.get(f"/api/chat/{bk['id']}/messages?after=0").get_json()["messages"]
+        self.assertTrue(any(up_data["handover_photo_url"] in (m.get("message") or "") for m in msgs))
+
+        # Customer tracking API & SSR page showcase Proof of Handover photo & recipient
+        self._as_no_rider()
+        t_data = self.client.get(f"/api/bookings/track/{bk['booking_code']}").get_json()
+        self.assertEqual(t_data["booking"]["handover_photo_url"], up_data["handover_photo_url"])
+        self.assertEqual(t_data["booking"]["handover_recipient_name"], "Nanay Rosa (Celebrant)")
+
+        track_html = self.client.get(f"/track/{bk['booking_code']}").get_data(as_text=True)
+        self.assertIn('id="track-handover-card"', track_html)
+        self.assertIn("Nanay Rosa (Celebrant)", track_html)
+        self.assertIn(up_data["handover_photo_url"], track_html)
+        self.assertIn('id="modal-handover-img-wrap"', track_html)
+
+        # Rider Hub HTML includes handover photo card & completion prompt modal
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        self.assertIn('id="active-job-handover-section"', rider_html)
+        self.assertIn('id="rider-handover-prompt-modal"', rider_html)
+
 
 if __name__ == "__main__":
     unittest.main()

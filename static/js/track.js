@@ -818,6 +818,60 @@
         if (modalReceiptImg) modalReceiptImg.src = b.receipt_url;
       }
 
+      if (b.handover_photo_url) {
+        const hCard = document.getElementById("track-handover-card");
+        const hLink = document.getElementById("track-handover-link");
+        const hImg = document.getElementById("track-handover-img");
+        const hMeta = document.getElementById("track-handover-meta");
+        const hRec = document.getElementById("track-handover-recipient");
+        const hTime = document.getElementById("track-handover-time");
+        const hEyebrow = document.getElementById("track-handover-eyebrow");
+        const mhWrap = document.getElementById("modal-handover-img-wrap");
+        const mhLink = document.getElementById("modal-handover-img-link");
+        const mhImg = document.getElementById("modal-handover-img");
+        const mhRec = document.getElementById("modal-handover-recipient");
+
+        if (hCard) hCard.classList.remove("hidden");
+        if (hLink) hLink.href = b.handover_photo_url;
+        if (hImg) hImg.src = b.handover_photo_url;
+        if (hEyebrow) {
+          const svcL = String(b.service_type || "").toLowerCase();
+          hEyebrow.textContent = (svcL === "surprise" || svcL === "surprise_delivery")
+            ? "🎁 Surprise Delivery Proof"
+            : "📦 Delivery Handover Proof";
+        }
+        const recName = (b.handover_recipient_name || "").trim();
+        const photoAt = (b.handover_photo_at || "").trim();
+        if (hMeta) hMeta.classList.toggle("hidden", !recName && !photoAt);
+        if (hRec) {
+          if (recName) {
+            hRec.innerHTML = `👤 Received by: <strong>${escapeHtml(recName)}</strong>`;
+            hRec.classList.remove("hidden");
+          } else {
+            hRec.classList.add("hidden");
+          }
+        }
+        if (hTime) {
+          if (photoAt) {
+            hTime.textContent = `🕒 ${photoAt.slice(0, 16).replace("T", " ")}`;
+            hTime.classList.remove("hidden");
+          } else {
+            hTime.classList.add("hidden");
+          }
+        }
+        if (mhWrap) mhWrap.classList.remove("hidden");
+        if (mhLink) mhLink.href = b.handover_photo_url;
+        if (mhImg) mhImg.src = b.handover_photo_url;
+        if (mhRec) {
+          if (recName) {
+            mhRec.textContent = `Received by: ${recName}`;
+            mhRec.classList.remove("hidden");
+          } else {
+            mhRec.classList.add("hidden");
+          }
+        }
+      }
+
       const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       if (b.rider_name) setT("modal-rider-name", b.rider_name);
       if (b.rider_plate) {
@@ -1135,37 +1189,256 @@
     });
   });
 
+  // =========================================================================
+  // Phase 2: Upgraded Share Live Trip & Emergency SOS with Exact Live GPS
+  // =========================================================================
+  let cachedUserGps = null; // { lat, lng, source }
+
+  function _getBestLiveCoords() {
+    const cur = latestPrimaryBooking || booking || {};
+    if (cachedUserGps && Number.isFinite(cachedUserGps.lat) && Number.isFinite(cachedUserGps.lng)) {
+      return cachedUserGps;
+    }
+    if (cur.rider_lat != null && cur.rider_lng != null && !isNaN(Number(cur.rider_lat)) && !isNaN(Number(cur.rider_lng))) {
+      return { lat: Number(cur.rider_lat), lng: Number(cur.rider_lng), source: "Live Rider GPS" };
+    }
+    if (cur.pickup_lat != null && cur.pickup_lng != null && !isNaN(Number(cur.pickup_lat)) && !isNaN(Number(cur.pickup_lng))) {
+      return { lat: Number(cur.pickup_lat), lng: Number(cur.pickup_lng), source: "Pickup Pin" };
+    }
+    return { lat: 9.2500, lng: 124.7167, source: "Camiguin Island" };
+  }
+
+  function _buildSafetyTripContext() {
+    const cur = latestPrimaryBooking || booking || {};
+    const code = cur.booking_code || booking.booking_code || "";
+    const riderName = (cur.rider_name || "Pending Assignment").trim();
+    const plate = (cur.rider_plate || "").trim();
+    const bike = (cur.rider_bike || "").trim();
+    const riderFull = plate ? `${riderName} (${bike ? bike + " • " : ""}${plate})` : riderName;
+    const pickup = (cur.pickup_address || "").trim();
+    const dropoff = (cur.dropoff_address || "").trim();
+    const coords = _getBestLiveCoords();
+    const mapsUrl = `https://maps.google.com/?q=${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}`;
+    const trackUrl = window.location.href;
+    return { code, riderName, plate, bike, riderFull, pickup, dropoff, coords, mapsUrl, trackUrl };
+  }
+
+  function _refreshSafetyUi() {
+    const ctx = _buildSafetyTripContext();
+    const coordStr = `${ctx.coords.lat.toFixed(5)}, ${ctx.coords.lng.toFixed(5)} (${ctx.coords.source})`;
+
+    // Update Share Live Trip modal
+    const sCode = document.getElementById("share-trip-code");
+    const sRider = document.getElementById("share-trip-rider");
+    const sRoute = document.getElementById("share-trip-route");
+    const sCoords = document.getElementById("share-trip-coords");
+    const sSms = document.getElementById("share-trip-sms-link");
+    const sWa = document.getElementById("share-trip-wa-link");
+    if (sCode) sCode.textContent = ctx.code;
+    if (sRider) sRider.textContent = ctx.riderFull;
+    if (sRoute) sRoute.textContent = `${ctx.pickup} → ${ctx.dropoff}`;
+    if (sCoords) sCoords.textContent = coordStr;
+
+    const shareBody = [
+      `🛵 Track my live CCRC Ride in Camiguin!`,
+      `Trip Code: ${ctx.code}`,
+      `Rider: ${ctx.riderFull}`,
+      `Route: ${ctx.pickup} → ${ctx.dropoff}`,
+      `Live Map: ${ctx.trackUrl}`,
+      `Exact GPS Pin: ${ctx.mapsUrl}`,
+    ].join("\n");
+    if (sSms) sSms.href = `sms:?body=${encodeURIComponent(shareBody)}`;
+    if (sWa) sWa.href = `https://wa.me/?text=${encodeURIComponent(shareBody)}`;
+
+    // Update Emergency SOS modal
+    const sosCoordsEl = document.getElementById("sos-live-gps-coords");
+    const sosRiderEl = document.getElementById("sos-rider-label");
+    const sosMapsLink = document.getElementById("sos-live-gps-link");
+    const sosSmsLink = document.getElementById("sos-sms-gps-link");
+    if (sosCoordsEl) sosCoordsEl.textContent = coordStr;
+    if (sosRiderEl) sosRiderEl.textContent = ctx.riderFull;
+    if (sosMapsLink) sosMapsLink.href = ctx.mapsUrl;
+
+    const sosNote = (document.getElementById("sos-note-input")?.value || "").trim();
+    const sosSmsBody = [
+      `🚨 EMERGENCY SOS — Camiguin Island! I need help.`,
+      sosNote ? `Note: ${sosNote}` : "",
+      `Booking: ${ctx.code}`,
+      `Rider: ${ctx.riderFull}`,
+      `Route: ${ctx.pickup} → ${ctx.dropoff}`,
+      `Exact GPS Pin: ${ctx.mapsUrl}`,
+      `Live Track: ${ctx.trackUrl}`,
+    ].filter(Boolean).join("\n");
+    if (sosSmsLink) sosSmsLink.href = `sms:?body=${encodeURIComponent(sosSmsBody)}`;
+  }
+
+  function _requestFreshBrowserGps(onDone) {
+    if (!navigator.geolocation) {
+      _refreshSafetyUi();
+      if (onDone) onDone();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (pos && pos.coords) {
+          cachedUserGps = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            source: "Your Phone GPS",
+          };
+        }
+        _refreshSafetyUi();
+        if (onDone) onDone();
+      },
+      () => {
+        _refreshSafetyUi();
+        if (onDone) onDone();
+      },
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 }
+    );
+  }
+
+  // Share Live Trip modal wiring
   const shareBtn = document.getElementById("share-gps-btn");
-  if (shareBtn) {
-    shareBtn.addEventListener("click", async () => {
-      const shareData = {
-        title: "Track my CCRC Ride in Camiguin",
-        text: `Track my live habal-habal express ride on Camiguin Island (${booking.booking_code}):`,
-        url: window.location.href,
-      };
+  const shareModal = document.getElementById("share-trip-modal");
+  const closeShareBtn = document.getElementById("close-share-trip-btn");
+  const shareNativeBtn = document.getElementById("share-trip-native-btn");
+  const shareCopyBtn = document.getElementById("share-trip-copy-btn");
+  const shareFeedback = document.getElementById("share-trip-feedback");
+
+  function _showShareFeedback(msg) {
+    if (!shareFeedback) return;
+    shareFeedback.textContent = msg;
+    shareFeedback.classList.remove("hidden");
+    setTimeout(() => shareFeedback.classList.add("hidden"), 3500);
+  }
+
+  if (shareBtn && shareModal) {
+    shareBtn.addEventListener("click", () => {
+      _refreshSafetyUi();
+      shareModal.classList.remove("hidden");
+      _requestFreshBrowserGps();
+    });
+  }
+  if (closeShareBtn && shareModal) {
+    closeShareBtn.addEventListener("click", () => shareModal.classList.add("hidden"));
+  }
+  if (shareNativeBtn) {
+    shareNativeBtn.addEventListener("click", async () => {
+      const ctx = _buildSafetyTripContext();
+      const text = `🛵 Track my live CCRC ride (${ctx.code})\nRider: ${ctx.riderFull}\nRoute: ${ctx.pickup} → ${ctx.dropoff}\nGPS Pin: ${ctx.mapsUrl}`;
       if (navigator.share) {
         try {
-          await navigator.share(shareData);
+          await navigator.share({ title: `Track my CCRC Ride (${ctx.code})`, text, url: ctx.trackUrl });
+          _showShareFeedback("✓ Live trip link shared!");
+          return;
         } catch (_) {}
-      } else {
-        try {
-          await navigator.clipboard.writeText(window.location.href);
-          alert("Tracking link copied to clipboard!");
-        } catch (_) {
-          prompt("Copy your tracking link:", window.location.href);
-        }
+      }
+      try {
+        await navigator.clipboard.writeText(`${text}\nLive Map: ${ctx.trackUrl}`);
+        _showShareFeedback("✓ Full trip details & live link copied to clipboard!");
+      } catch (_) {
+        prompt("Copy your live trip details:", `${text}\nLive Map: ${ctx.trackUrl}`);
+      }
+    });
+  }
+  if (shareCopyBtn) {
+    shareCopyBtn.addEventListener("click", async () => {
+      const ctx = _buildSafetyTripContext();
+      const fullText = `🛵 Track my live CCRC ride (${ctx.code})\nRider: ${ctx.riderFull}\nRoute: ${ctx.pickup} → ${ctx.dropoff}\nLive Map: ${ctx.trackUrl}\nExact GPS: ${ctx.mapsUrl}`;
+      try {
+        await navigator.clipboard.writeText(fullText);
+        _showShareFeedback("✓ Copied! Paste into Messenger, SMS, or WhatsApp.");
+      } catch (_) {
+        prompt("Copy your live trip details:", fullText);
       }
     });
   }
 
+  // Upgraded Emergency SOS modal wiring
   const openSosBtn = document.getElementById("open-sos-btn");
   const closeSosBtn = document.getElementById("close-sos-btn");
   const sosModal = document.getElementById("sos-modal");
+  const sosRefreshGpsBtn = document.getElementById("sos-refresh-gps-btn");
+  const sosCopyGpsBtn = document.getElementById("sos-copy-gps-btn");
+  const sosNoteInput = document.getElementById("sos-note-input");
+  const triggerLiveSosBtn = document.getElementById("trigger-live-sos-btn");
+  const sosAlertFeedback = document.getElementById("sos-alert-feedback");
+
   if (openSosBtn && sosModal) {
-    openSosBtn.addEventListener("click", () => sosModal.classList.remove("hidden"));
+    openSosBtn.addEventListener("click", () => {
+      _refreshSafetyUi();
+      sosModal.classList.remove("hidden");
+      _requestFreshBrowserGps();
+    });
   }
   if (closeSosBtn && sosModal) {
     closeSosBtn.addEventListener("click", () => sosModal.classList.add("hidden"));
+  }
+  if (sosRefreshGpsBtn) {
+    sosRefreshGpsBtn.addEventListener("click", () => {
+      const coordsEl = document.getElementById("sos-live-gps-coords");
+      if (coordsEl) coordsEl.textContent = "Refreshing exact GPS...";
+      _requestFreshBrowserGps();
+    });
+  }
+  if (sosNoteInput) {
+    sosNoteInput.addEventListener("input", () => _refreshSafetyUi());
+  }
+  if (sosCopyGpsBtn) {
+    sosCopyGpsBtn.addEventListener("click", async () => {
+      const ctx = _buildSafetyTripContext();
+      const text = `🚨 EMERGENCY SOS (${ctx.code})\nRider: ${ctx.riderFull}\nRoute: ${ctx.pickup} → ${ctx.dropoff}\nExact GPS: ${ctx.coords.lat.toFixed(5)}, ${ctx.coords.lng.toFixed(5)}\nMaps Pin: ${ctx.mapsUrl}\nLive Track: ${ctx.trackUrl}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        sosCopyGpsBtn.textContent = "✓ GPS Info Copied!";
+        setTimeout(() => { sosCopyGpsBtn.textContent = "📋 Copy GPS + Rider Info"; }, 2500);
+      } catch (_) {
+        prompt("Copy emergency GPS info:", text);
+      }
+    });
+  }
+  if (triggerLiveSosBtn) {
+    triggerLiveSosBtn.addEventListener("click", async () => {
+      const ctx = _buildSafetyTripContext();
+      const note = (sosNoteInput ? sosNoteInput.value : "").trim();
+      triggerLiveSosBtn.disabled = true;
+      const origTxt = triggerLiveSosBtn.textContent;
+      triggerLiveSosBtn.textContent = "📡 Sending Live GPS to CCRC Dispatch...";
+      try {
+        const res = await fetch(`/api/bookings/${encodeURIComponent(ctx.code)}/sos`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lat: ctx.coords.lat,
+            lng: ctx.coords.lng,
+            note,
+            reporter_role: "customer",
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not send SOS alert.");
+        if ("vibrate" in navigator) {
+          try { navigator.vibrate([220, 90, 220, 90, 320]); } catch (_) {}
+        }
+        if (sosAlertFeedback) {
+          sosAlertFeedback.className = "sos-alert-feedback is-sent";
+          sosAlertFeedback.innerHTML = `✅ <strong>CCRC Dispatch Alerted!</strong> Exact GPS (${ctx.coords.lat.toFixed(5)}, ${ctx.coords.lng.toFixed(5)}) has been sent to Club Dispatch &amp; logged in your trip chat.`;
+          sosAlertFeedback.classList.remove("hidden");
+        }
+        triggerLiveSosBtn.textContent = "✓ Dispatch Alerted — Tap to Send Update";
+        try { pollChatMessages(); } catch (_) {}
+      } catch (err) {
+        if (sosAlertFeedback) {
+          sosAlertFeedback.className = "sos-alert-feedback is-error";
+          sosAlertFeedback.textContent = "⚠️ " + (err.message || "Network error. Please call emergency hotlines below directly.");
+          sosAlertFeedback.classList.remove("hidden");
+        }
+        triggerLiveSosBtn.textContent = origTxt;
+      } finally {
+        triggerLiveSosBtn.disabled = false;
+      }
+    });
   }
 
   const openReceiptBtn = document.getElementById("view-receipt-btn");

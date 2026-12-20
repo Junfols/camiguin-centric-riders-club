@@ -93,6 +93,10 @@ from db import (
     list_customer_saved_places,
     upsert_customer_saved_place,
     delete_customer_saved_place,
+    save_booking_handover_photo,
+    create_sos_alert,
+    list_sos_alerts,
+    resolve_sos_alert,
     get_rider_transaction_summary,
     get_customer_transactions,
     get_financial_summary,
@@ -2980,6 +2984,128 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         except Exception as e:
             return jsonify({"error": f"Failed to upload receipt: {str(e)}"}), 500
 
+    @app.post("/api/bookings/<int:booking_id>/handover-photo")
+    def upload_booking_handover_photo(booking_id: int):
+        """Uploads a Proof of Handover / Delivery photo (ideal for Surprise Delivery & Errands/Courier)."""
+        conn = get_db()
+        data = request.get_json(silent=True) or {}
+        booking = get_booking_by_id(conn, booking_id)
+        if not booking:
+            return jsonify({"error": "Booking not found."}), 404
+        rid = _rider_id_from_session()
+        if not (_admin_ok() or (rid and booking.get("rider_id") == rid)):
+            return jsonify({"error": "Only the assigned rider can upload a proof of handover photo."}), 403
+        limited = _throttle("upload", _client_ip(), 30, 600)
+        if limited:
+            return limited
+
+        photo_b64 = (data.get("handover_image") or data.get("photo") or "").strip()
+        recipient_name = (data.get("recipient_name") or "").strip()[:120]
+        if not photo_b64 or "," not in photo_b64:
+            return jsonify({"error": "Invalid or missing handover photo data."}), 400
+
+        try:
+            raw_bytes, mimetype, _ext = _decode_image(photo_b64, 8 * 1024 * 1024)
+            ts = int(datetime.now().timestamp())
+            fname = f"handover_{booking_id}_{ts}.jpg"
+            handover_url = save_uploaded_media(conn, fname, raw_bytes, mimetype)
+            saved = save_booking_handover_photo(conn, booking_id, handover_url, recipient_name)
+            sender_name = (booking.get("rider_name") or "Club Rider").strip()
+            rec_suffix = f" (Received by: {saved['handover_recipient_name']})" if saved["handover_recipient_name"] else ""
+            svc = (booking.get("service_type") or "").lower()
+            prefix = "🎁 Surprise Handover Proof" if svc in ("surprise", "surprise_delivery") else "📦 Proof of Handover"
+            add_booking_message(
+                conn,
+                booking_id,
+                "rider",
+                sender_name,
+                f"{prefix}{rec_suffix}: {handover_url}",
+            )
+            conn.commit()
+            updated_job = get_booking_by_id(conn, booking_id)
+            return jsonify({
+                "success": True,
+                "handover_photo_url": saved["handover_photo_url"],
+                "handover_recipient_name": saved["handover_recipient_name"],
+                "handover_photo_at": saved["handover_photo_at"],
+                "job": updated_job,
+                "message": "Proof of handover photo saved successfully!",
+            })
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+        except Exception as e:
+            return jsonify({"error": f"Failed to upload handover photo: {str(e)}"}), 500
+
+    @app.post("/api/bookings/<booking_code>/sos")
+    def trigger_booking_sos(booking_code: str):
+        """Triggers a live Emergency SOS alert with exact GPS coordinates for Admin Dispatch."""
+        limited = _throttle("sos", _client_ip(), 10, 300)
+        if limited:
+            return limited
+
+        conn = get_db()
+        booking = get_booking_by_code(conn, booking_code.strip().upper())
+        if not booking:
+            return jsonify({"error": "Booking not found."}), 404
+
+        data = request.get_json(silent=True) or {}
+        def _safe_coord(val: Any, lo: float, hi: float) -> float | None:
+            if val is None or val == "":
+                return None
+            try:
+                f = float(val)
+                return f if lo <= f <= hi else None
+            except (TypeError, ValueError):
+                return None
+
+        lat = _safe_coord(data.get("lat"), -90.0, 90.0)
+        lng = _safe_coord(data.get("lng"), -180.0, 180.0)
+        # Fall back to live rider GPS or pickup pin so Dispatch always gets a valid coordinate
+        if lat is None or lng is None:
+            if booking.get("rider_lat") is not None and booking.get("rider_lng") is not None:
+                lat = float(booking["rider_lat"])
+                lng = float(booking["rider_lng"])
+            elif booking.get("pickup_lat") is not None and booking.get("pickup_lng") is not None:
+                lat = float(booking["pickup_lat"])
+                lng = float(booking["pickup_lng"])
+
+        rid = _rider_id_from_session()
+        is_rider_sender = bool(rid and booking.get("rider_id") == rid and (data.get("reporter_role") or "").lower() == "rider")
+        reporter_role = "rider" if is_rider_sender else "customer"
+        reporter_name = (booking.get("rider_name") if is_rider_sender else booking.get("customer_name")) or "Passenger"
+        reporter_phone = (booking.get("rider_phone") if is_rider_sender else booking.get("customer_phone")) or ""
+        note = (data.get("note") or "").strip()[:300]
+
+        alert = create_sos_alert(
+            conn,
+            booking_id=int(booking["id"]),
+            booking_code=booking["booking_code"],
+            reporter_role=reporter_role,
+            reporter_name=reporter_name,
+            reporter_phone=reporter_phone,
+            lat=lat,
+            lng=lng,
+            note=note,
+        )
+
+        maps_url = f"https://maps.google.com/?q={lat:.6f},{lng:.6f}" if (lat is not None and lng is not None) else ""
+        note_part = f" Note: {note}." if note else ""
+        gps_part = f" Exact GPS: {lat:.5f}, {lng:.5f} ({maps_url})" if maps_url else ""
+        add_booking_message(
+            conn,
+            int(booking["id"]),
+            reporter_role,
+            reporter_name,
+            f"🚨 EMERGENCY SOS ALERT sent to CCRC Dispatch!{note_part}{gps_part}",
+        )
+        conn.commit()
+        return jsonify({
+            "success": True,
+            "alert": alert,
+            "maps_url": maps_url,
+            "message": "Emergency SOS alert sent to CCRC Dispatch with your exact GPS location!",
+        }), 201
+
     @app.post("/api/bookings/<int:booking_id>/purchase")
     def set_booking_purchase_amount(booking_id: int):
         """Rider enters the real amount paid for the items (e.g. lechon manok P275).
@@ -3240,6 +3366,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 bookings=[],
                 transactions=[],
                 customers=[],
+                active_sos_alerts=[],
                 fin_summary={"total_transactions": 0, "total_revenue": 0.0, "cash_revenue": 0.0, "digital_revenue": 0.0, "total_customers": 0, "verified_customers": 0},
                 stats={"total_bookings": 0, "completed": 0, "active_now": 0, "online_riders": 0, "pending_riders": 0, "total_riders": 0, "total_revenue": 0.0, "total_transactions": 0, "verified_customers": 0, "total_customers": 0},
                 active_nav="admin",
@@ -3262,6 +3389,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         customers = get_all_customers(conn)
         fin_summary = get_financial_summary(conn)
         booking_counts = get_booking_summary_counts(conn)
+        active_sos_alerts = list_sos_alerts(conn, active_only=True, limit=25)
 
         stats = {
             "total_bookings": booking_counts["total_bookings"],
@@ -3283,11 +3411,32 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             bookings=[dict(b) for b in recent_bookings],
             transactions=transactions,
             customers=customers,
+            active_sos_alerts=active_sos_alerts,
             fin_summary=fin_summary,
             stats=stats,
             active_nav="admin",
             is_admin=True,
         )
+
+    @app.get("/api/admin/sos-alerts")
+    def admin_list_sos_alerts():
+        if not _admin_ok():
+            return jsonify({"error": "Admin access required."}), 403
+        conn = get_db()
+        active_only = (request.args.get("active_only", "1").strip().lower() not in ("0", "false", "no"))
+        alerts = list_sos_alerts(conn, active_only=active_only, limit=50)
+        return jsonify({"success": True, "alerts": alerts})
+
+    @app.post("/api/admin/sos-alerts/<int:alert_id>/resolve")
+    def admin_resolve_sos_alert(alert_id: int):
+        if not _admin_ok():
+            return jsonify({"error": "Admin access required."}), 403
+        conn = get_db()
+        ok = resolve_sos_alert(conn, alert_id, resolved_by="admin")
+        if not ok:
+            return jsonify({"error": "SOS alert not found."}), 404
+        conn.commit()
+        return jsonify({"success": True, "resolved_id": alert_id})
 
     @app.post("/api/admin/customers/<int:customer_id>/toggle-verify")
     def admin_toggle_customer_verify(customer_id: int):

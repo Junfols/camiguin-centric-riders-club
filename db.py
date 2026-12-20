@@ -4219,6 +4219,9 @@ def init_db(conn: DatabaseConnection) -> None:
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rider_slot INTEGER DEFAULT 1",
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS group_size INTEGER DEFAULT 1",
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS arrived_at VARCHAR(32) DEFAULT NULL",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handover_photo_url TEXT DEFAULT ''",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handover_recipient_name VARCHAR(120) DEFAULT ''",
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS handover_photo_at VARCHAR(32) DEFAULT NULL",
             "CREATE INDEX IF NOT EXISTS idx_bookings_group_code ON bookings(group_code)",
         ]:
             try:
@@ -4251,6 +4254,9 @@ def init_db(conn: DatabaseConnection) -> None:
             "ALTER TABLE bookings ADD COLUMN rider_slot INTEGER DEFAULT 1",
             "ALTER TABLE bookings ADD COLUMN group_size INTEGER DEFAULT 1",
             "ALTER TABLE bookings ADD COLUMN arrived_at TEXT DEFAULT NULL",
+            "ALTER TABLE bookings ADD COLUMN handover_photo_url TEXT DEFAULT ''",
+            "ALTER TABLE bookings ADD COLUMN handover_recipient_name TEXT DEFAULT ''",
+            "ALTER TABLE bookings ADD COLUMN handover_photo_at TEXT DEFAULT NULL",
             "CREATE INDEX IF NOT EXISTS idx_bookings_group_code ON bookings(group_code)",
         ]:
             try:
@@ -4547,7 +4553,27 @@ def _create_sqlite_schema(conn: DatabaseConnection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS sos_alerts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_id INTEGER DEFAULT NULL,
+            booking_code TEXT NOT NULL DEFAULT '',
+            reporter_role TEXT NOT NULL DEFAULT 'customer',
+            reporter_name TEXT NOT NULL DEFAULT '',
+            reporter_phone TEXT NOT NULL DEFAULT '',
+            lat REAL DEFAULT NULL,
+            lng REAL DEFAULT NULL,
+            note TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL,
+            resolved_at TEXT DEFAULT NULL,
+            resolved_by TEXT DEFAULT ''
+        )
+        """
+    )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_saved_places_phone ON customer_saved_places(customer_phone)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_sos_alerts_status ON sos_alerts(status, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_booking ON booking_messages(booking_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_sessions_booking ON call_sessions(booking_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_call_signals_call ON call_signals(call_id, id)")
@@ -4582,6 +4608,9 @@ def _create_sqlite_schema(conn: DatabaseConnection) -> None:
         ("rider_slot", "INTEGER DEFAULT 1"),
         ("group_size", "INTEGER DEFAULT 1"),
         ("arrived_at", "TEXT DEFAULT NULL"),
+        ("handover_photo_url", "TEXT DEFAULT ''"),
+        ("handover_recipient_name", "TEXT DEFAULT ''"),
+        ("handover_photo_at", "TEXT DEFAULT NULL"),
     ]:
         try:
             conn.execute(f"ALTER TABLE bookings ADD COLUMN {col_def[0]} {col_def[1]}")
@@ -4869,7 +4898,27 @@ def _create_postgres_schema(conn: DatabaseConnection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS sos_alerts (
+            id SERIAL PRIMARY KEY,
+            booking_id INTEGER DEFAULT NULL,
+            booking_code VARCHAR(32) NOT NULL DEFAULT '',
+            reporter_role VARCHAR(24) NOT NULL DEFAULT 'customer',
+            reporter_name VARCHAR(120) NOT NULL DEFAULT '',
+            reporter_phone VARCHAR(32) NOT NULL DEFAULT '',
+            lat DOUBLE PRECISION DEFAULT NULL,
+            lng DOUBLE PRECISION DEFAULT NULL,
+            note TEXT DEFAULT '',
+            status VARCHAR(24) NOT NULL DEFAULT 'active',
+            created_at VARCHAR(32) NOT NULL,
+            resolved_at VARCHAR(32) DEFAULT NULL,
+            resolved_by VARCHAR(64) DEFAULT ''
+        )
+        """
+    )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_saved_places_phone ON customer_saved_places(customer_phone)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_sos_alerts_status ON sos_alerts(status, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_rider_call_sessions_callee ON rider_call_sessions(callee_rider_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_rider_call_signals_call ON rider_call_signals(call_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status)")
@@ -4930,6 +4979,9 @@ def _create_postgres_schema(conn: DatabaseConnection) -> None:
         ("rider_slot", "INTEGER DEFAULT 1"),
         ("group_size", "INTEGER DEFAULT 1"),
         ("arrived_at", "VARCHAR(32) DEFAULT NULL"),
+        ("handover_photo_url", "TEXT DEFAULT ''"),
+        ("handover_recipient_name", "VARCHAR(120) DEFAULT ''"),
+        ("handover_photo_at", "VARCHAR(32) DEFAULT NULL"),
     ]:
         try:
             conn.execute(f"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS {col_def[0]} {col_def[1]}")
@@ -7753,8 +7805,10 @@ def restore_full_backup(
                         rider_id, accepted_at, pickup_time, completed_at,
                         cancelled_reason, scheduled_at, promo_code_id, promo_code,
                         discount_amount, transferred_from_rider_id, transfer_reason,
-                        transfer_count, group_code, rider_slot, group_size, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        transfer_count, group_code, rider_slot, group_size,
+                        arrived_at, handover_photo_url, handover_recipient_name, handover_photo_at,
+                        created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         b_id,
@@ -7795,6 +7849,10 @@ def restore_full_backup(
                         (b.get("group_code") or "").strip().upper(),
                         max(1, int(b.get("rider_slot") or 1)),
                         max(1, int(b.get("group_size") or 1)),
+                        b.get("arrived_at"),
+                        b.get("handover_photo_url") or "",
+                        b.get("handover_recipient_name") or "",
+                        b.get("handover_photo_at"),
                         b.get("created_at") or get_now_pht().isoformat(),
                     ),
                 )
@@ -7811,8 +7869,10 @@ def restore_full_backup(
                         rider_id, accepted_at, pickup_time, completed_at,
                         cancelled_reason, scheduled_at, promo_code_id, promo_code,
                         discount_amount, transferred_from_rider_id, transfer_reason,
-                        transfer_count, group_code, rider_slot, group_size, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        transfer_count, group_code, rider_slot, group_size,
+                        arrived_at, handover_photo_url, handover_recipient_name, handover_photo_at,
+                        created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         code,
@@ -7852,6 +7912,10 @@ def restore_full_backup(
                         (b.get("group_code") or "").strip().upper(),
                         max(1, int(b.get("rider_slot") or 1)),
                         max(1, int(b.get("group_size") or 1)),
+                        b.get("arrived_at"),
+                        b.get("handover_photo_url") or "",
+                        b.get("handover_recipient_name") or "",
+                        b.get("handover_photo_at"),
                         b.get("created_at") or get_now_pht().isoformat(),
                     ),
                 )
@@ -8201,6 +8265,11 @@ def reset_launch_data(
         cleared["tracking_logs"] = _delete_table("tracking_logs")
         cleared["transactions"] = _delete_table("transactions")
         cleared["reviews"] = _delete_table("reviews")
+        try:
+            _delete_table("sos_alerts")
+            emptied_seq_tables.append("sos_alerts")
+        except Exception:
+            pass
         cleared["bookings"] = _delete_table("bookings")
         conn.execute("UPDATE promo_codes SET uses_count = 0")
         emptied_seq_tables.extend([
@@ -8237,7 +8306,7 @@ def reset_launch_data(
 
     _collect_media("SELECT avatar_url, gcash_qr_url FROM riders")
     _collect_media("SELECT avatar_url FROM customers")
-    _collect_media("SELECT receipt_url, item_notes FROM bookings")
+    _collect_media("SELECT receipt_url, handover_photo_url, item_notes FROM bookings")
     _collect_media("SELECT media_url, message FROM booking_messages")
 
     all_media_rows = conn.execute("SELECT filename FROM uploaded_media").fetchall()
@@ -9134,4 +9203,122 @@ def delete_customer_saved_place(conn: DatabaseConnection, phone: str, place_id: 
         (place_id, norm),
     )
     return True
+
+
+def save_booking_handover_photo(
+    conn: DatabaseConnection,
+    booking_id: int,
+    photo_url: str,
+    recipient_name: str = "",
+) -> dict[str, Any]:
+    """Saves Proof of Handover / Delivery photo and optional recipient name on a booking."""
+    now = get_now_pht().isoformat(timespec="seconds")
+    clean_url = (photo_url or "").strip()
+    clean_rec = (recipient_name or "").strip()[:120]
+    conn.execute(
+        """
+        UPDATE bookings
+        SET handover_photo_url = ?, handover_recipient_name = ?, handover_photo_at = ?
+        WHERE id = ?
+        """,
+        (clean_url, clean_rec, now, booking_id),
+    )
+    return {
+        "handover_photo_url": clean_url,
+        "handover_recipient_name": clean_rec,
+        "handover_photo_at": now,
+    }
+
+
+def create_sos_alert(
+    conn: DatabaseConnection,
+    booking_id: int | None,
+    booking_code: str,
+    reporter_role: str = "customer",
+    reporter_name: str = "",
+    reporter_phone: str = "",
+    lat: float | None = None,
+    lng: float | None = None,
+    note: str = "",
+) -> dict[str, Any]:
+    """Logs a live Emergency SOS alert for immediate Admin Dispatch response."""
+    now = get_now_pht().isoformat(timespec="seconds")
+    clean_role = "rider" if (reporter_role or "").strip().lower() == "rider" else "customer"
+    clean_code = (booking_code or "").strip().upper()[:32]
+    clean_name = (reporter_name or "Passenger").strip()[:120]
+    clean_phone = (reporter_phone or "").strip()[:32]
+    clean_note = (note or "").strip()[:300]
+    alert_id = conn.insert_returning_id(
+        """
+        INSERT INTO sos_alerts (
+            booking_id, booking_code, reporter_role, reporter_name, reporter_phone,
+            lat, lng, note, status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
+        """,
+        (booking_id, clean_code, clean_role, clean_name, clean_phone, lat, lng, clean_note, now),
+    )
+    return {
+        "id": alert_id,
+        "booking_id": booking_id,
+        "booking_code": clean_code,
+        "reporter_role": clean_role,
+        "reporter_name": clean_name,
+        "reporter_phone": clean_phone,
+        "lat": lat,
+        "lng": lng,
+        "note": clean_note,
+        "status": "active",
+        "created_at": now,
+        "resolved_at": None,
+        "resolved_by": "",
+    }
+
+
+def list_sos_alerts(
+    conn: DatabaseConnection,
+    active_only: bool = True,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Lists Emergency SOS alerts joined with live booking & rider context for Admin Dispatch."""
+    where_sql = "WHERE s.status = 'active'" if active_only else ""
+    rows = conn.execute(
+        f"""
+        SELECT s.*,
+               COALESCE(b.pickup_address, '') AS pickup_address,
+               COALESCE(b.dropoff_address, '') AS dropoff_address,
+               COALESCE(b.service_type, '') AS service_type,
+               COALESCE(b.status, '') AS booking_status,
+               COALESCE(b.customer_name, s.reporter_name) AS customer_name,
+               COALESCE(b.customer_phone, s.reporter_phone) AS customer_phone,
+               COALESCE(r.name, '') AS rider_name,
+               COALESCE(r.phone, '') AS rider_phone,
+               COALESCE(r.plate_number, '') AS rider_plate,
+               COALESCE(r.bike_model, '') AS rider_bike
+        FROM sos_alerts s
+        LEFT JOIN bookings b ON b.id = s.booking_id
+        LEFT JOIN riders r ON r.id = b.rider_id
+        {where_sql}
+        ORDER BY s.id DESC
+        LIMIT ?
+        """,
+        (max(1, min(int(limit or 50), 200)),),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def resolve_sos_alert(
+    conn: DatabaseConnection,
+    alert_id: int,
+    resolved_by: str = "admin",
+) -> bool:
+    row = conn.execute("SELECT id FROM sos_alerts WHERE id = ?", (alert_id,)).fetchone()
+    if not row:
+        return False
+    now = get_now_pht().isoformat(timespec="seconds")
+    conn.execute(
+        "UPDATE sos_alerts SET status = 'resolved', resolved_at = ?, resolved_by = ? WHERE id = ?",
+        (now, (resolved_by or "admin")[:64], alert_id),
+    )
+    return True
+
 

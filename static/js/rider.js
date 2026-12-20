@@ -1434,7 +1434,110 @@
     });
   }
 
+  function isHandoverProofService(svcRaw) {
+    const svc = String(svcRaw || "").toLowerCase();
+    return !(svc === "pahatud" || svc === "pakuha" || svc === "tour_guide" || svc === "tour");
+  }
+
+  function renderRiderHandoverSection(job) {
+    const sec = document.getElementById("active-job-handover-section");
+    const previewWrap = document.getElementById("rider-handover-preview-wrap");
+    const imgPreview = document.getElementById("rider-handover-img-preview");
+    const linkPreview = document.getElementById("rider-handover-preview-link");
+    const badge = document.getElementById("rider-handover-status-badge");
+    const desc = document.getElementById("rider-handover-desc");
+    const btnText = document.getElementById("rider-handover-btn-text");
+    const recInput = document.getElementById("rider-handover-recipient");
+
+    if (!sec) return;
+    if (!job || !isHandoverProofService(job.service_type)) {
+      sec.classList.add("hidden");
+      sec.style.display = "none";
+      return;
+    }
+    sec.style.display = "";
+    sec.classList.remove("hidden");
+
+    const svc = String(job.service_type || "").toLowerCase();
+    const isSurprise = (svc === "surprise" || svc === "surprise_delivery");
+    sec.classList.toggle("is-surprise", isSurprise);
+    if (desc) {
+      desc.textContent = isSurprise
+        ? "🎁 Surprise Delivery: Snap a photo of the recipient with the cake/flowers/gift for instant verified proof!"
+        : "📦 Errand & Courier: Snap a photo when handing over the parcel or item to the recipient.";
+    }
+    if (recInput && document.activeElement !== recInput && job.handover_recipient_name) {
+      recInput.value = job.handover_recipient_name;
+    }
+    if (job.handover_photo_url) {
+      if (previewWrap) previewWrap.classList.remove("hidden");
+      if (imgPreview) imgPreview.src = job.handover_photo_url;
+      if (linkPreview) linkPreview.href = job.handover_photo_url;
+      if (badge) {
+        badge.textContent = "✓ Handover Verified";
+        badge.style.background = "#ccfbf1";
+        badge.style.color = "#0f766e";
+      }
+      if (btnText) btnText.textContent = "Replace Handover Photo";
+    } else {
+      if (previewWrap) previewWrap.classList.add("hidden");
+      if (imgPreview) imgPreview.src = "";
+      if (linkPreview) linkPreview.href = "#";
+      if (badge) {
+        badge.textContent = isSurprise ? "🎁 Recommended" : "📦 Recommended";
+        badge.style.background = isSurprise ? "#ffe4e6" : "#e0f2fe";
+        badge.style.color = isSurprise ? "#be123c" : "#0369a1";
+      }
+      if (btnText) btnText.textContent = "Snap / Upload Handover Photo";
+    }
+  }
+
+  async function uploadRiderHandoverPhoto(file, recipientName) {
+    if (!file || !activeJob) return null;
+    const dataUrl = await resizeImageToDataUrl(file, 1200, 1200, 0.82);
+    const res = await fetch(`/api/bookings/${activeJob.id}/handover-photo`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        handover_image: dataUrl,
+        recipient_name: (recipientName || "").trim(),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Failed to upload handover photo.");
+    activeJob.handover_photo_url = data.handover_photo_url;
+    activeJob.handover_recipient_name = data.handover_recipient_name || "";
+    activeJob.handover_photo_at = data.handover_photo_at || "";
+    renderRiderHandoverSection(activeJob);
+    try { pollRiderChat(); } catch (_) {}
+    if ("vibrate" in navigator) {
+      try { navigator.vibrate([120, 70, 160]); } catch (_) {}
+    }
+    return data;
+  }
+
+  const handoverFileInput = document.getElementById("rider-handover-file-input");
+  const handoverSpinner = document.getElementById("rider-handover-uploading-spinner");
+  if (handoverFileInput) {
+    handoverFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !activeJob) return;
+      if (handoverSpinner) handoverSpinner.classList.remove("hidden");
+      try {
+        const recName = document.getElementById("rider-handover-recipient")?.value || "";
+        await uploadRiderHandoverPhoto(file, recName);
+        alert("✅ Proof of Handover photo saved and sent to the customer!");
+      } catch (err) {
+        alert("Error saving handover photo: " + err.message);
+      } finally {
+        if (handoverSpinner) handoverSpinner.classList.add("hidden");
+        handoverFileInput.value = "";
+      }
+    });
+  }
+
   function renderRiderReceiptSection(job) {
+    renderRiderHandoverSection(job);
     const sec = document.getElementById("active-job-receipt-section");
     const previewWrap = document.getElementById("rider-receipt-preview-wrap");
     const imgPreview = document.getElementById("rider-receipt-img-preview");
@@ -1961,56 +2064,147 @@
     });
   }
 
+  async function executeCompleteActiveJob() {
+    if (!activeJob || !jobCompleteBtn) return;
+    const origLabel = jobCompleteBtn.dataset.origLabel || jobCompleteBtn.textContent || "✅ Complete Trip";
+    jobCompleteBtn.dataset.origLabel = origLabel;
+    jobCompleteBtn.disabled = true;
+    jobCompleteBtn.textContent = "Completing trip...";
+    const snapshotBeforeClear = Object.assign({}, activeJob);
+    try {
+      const res = await fetch(`/api/bookings/${activeJob.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "completed" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        const srvJob = (data && (data.job || data.booking)) || {};
+        const completedJob = Object.assign(
+          {},
+          snapshotBeforeClear,
+          srvJob,
+          { status: "completed", completed_at: srvJob.completed_at || new Date().toISOString() }
+        );
+        if (window.playDispatchChime) {
+          try { window.playDispatchChime(); } catch (_) {}
+        }
+        if ("vibrate" in navigator) {
+          try { navigator.vibrate([160, 70, 160]); } catch (_) {}
+        }
+        activeJob = null;
+        // Open official receipt IMMEDIATELY before background map/call cleanups
+        openRiderReceiptModal(completedJob);
+        try { resetRiderChat(null); } catch (_) {}
+        try { syncRiderVoiceCall(null); } catch (_) {}
+        try { if (activeJobBox) activeJobBox.classList.add("hidden"); } catch (_) {}
+        try { renderJobOnRiderMap(null); } catch (_) {}
+        try { fetchAvailableJobs(); } catch (_) {}
+        try { fetchCoRiders(); } catch (_) {}
+        try { loadRiderTransactions(); } catch (_) {}
+      } else {
+        jobCompleteBtn.textContent = origLabel;
+        alert((data && data.error) || "Could not complete trip. Please try again.");
+      }
+    } catch (_) {
+      jobCompleteBtn.textContent = origLabel;
+      alert("Network error while completing trip. Please try again.");
+    }
+    jobCompleteBtn.disabled = false;
+    jobCompleteBtn.textContent = origLabel;
+  }
+
+  // Proof of Handover Prompt Modal wiring for Surprise Delivery & Errands
+  const handoverPromptModal = document.getElementById("rider-handover-prompt-modal");
+  const closeHandoverPromptBtn = document.getElementById("close-handover-prompt-btn");
+  const handoverModalFile = document.getElementById("rider-handover-modal-file");
+  const handoverModalRecipient = document.getElementById("rider-handover-modal-recipient");
+  const handoverModalPreviewWrap = document.getElementById("rider-handover-modal-preview-wrap");
+  const handoverModalPreview = document.getElementById("rider-handover-modal-preview");
+  const handoverModalFeedback = document.getElementById("rider-handover-modal-feedback");
+  const handoverModalCompleteBtn = document.getElementById("rider-handover-complete-now-btn");
+  const handoverModalCopy = document.getElementById("rider-handover-modal-copy");
+  const handoverModalSnapLabel = document.getElementById("rider-handover-modal-snap-label");
+
+  function openHandoverPromptModal(job) {
+    if (!handoverPromptModal) return;
+    const svc = String(job.service_type || "").toLowerCase();
+    const isSurprise = (svc === "surprise" || svc === "surprise_delivery");
+    if (handoverModalCopy) {
+      handoverModalCopy.textContent = isSurprise
+        ? "🎁 This is a Surprise Delivery! Snap a handover photo of the recipient with the gift/cake/flowers so the sender gets instant verified proof."
+        : "📦 This is an Errand / Courier delivery. Snap a quick handover photo so the customer gets verified proof of delivery.";
+    }
+    if (handoverModalRecipient) {
+      handoverModalRecipient.value = document.getElementById("rider-handover-recipient")?.value || job.handover_recipient_name || "";
+    }
+    if (handoverModalPreviewWrap) handoverModalPreviewWrap.classList.add("hidden");
+    if (handoverModalFeedback) handoverModalFeedback.classList.add("hidden");
+    if (handoverModalSnapLabel) handoverModalSnapLabel.textContent = "Snap / Upload Proof of Handover";
+    if (handoverModalCompleteBtn) {
+      handoverModalCompleteBtn.textContent = "Skip Photo & Complete Delivery";
+      handoverModalCompleteBtn.classList.remove("has-photo");
+    }
+    handoverPromptModal.classList.remove("hidden");
+  }
+
+  if (closeHandoverPromptBtn && handoverPromptModal) {
+    closeHandoverPromptBtn.addEventListener("click", () => handoverPromptModal.classList.add("hidden"));
+  }
+  if (handoverModalFile) {
+    handoverModalFile.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !activeJob) return;
+      if (handoverModalFeedback) {
+        handoverModalFeedback.textContent = "⏳ Uploading handover proof photo...";
+        handoverModalFeedback.style.background = "#f0f9ff";
+        handoverModalFeedback.style.color = "#0369a1";
+        handoverModalFeedback.classList.remove("hidden");
+      }
+      try {
+        const recName = handoverModalRecipient ? handoverModalRecipient.value : "";
+        const saved = await uploadRiderHandoverPhoto(file, recName);
+        if (saved && saved.handover_photo_url) {
+          if (handoverModalPreview) handoverModalPreview.src = saved.handover_photo_url;
+          if (handoverModalPreviewWrap) handoverModalPreviewWrap.classList.remove("hidden");
+          if (handoverModalFeedback) {
+            handoverModalFeedback.textContent = "✅ Handover photo verified & sent to customer!";
+            handoverModalFeedback.style.background = "#dcfce7";
+            handoverModalFeedback.style.color = "#15803d";
+          }
+          if (handoverModalSnapLabel) handoverModalSnapLabel.textContent = "Replace Handover Photo";
+          if (handoverModalCompleteBtn) {
+            handoverModalCompleteBtn.textContent = "✓ Complete Delivery Now (With Photo)";
+            handoverModalCompleteBtn.classList.add("has-photo");
+          }
+        }
+      } catch (err) {
+        if (handoverModalFeedback) {
+          handoverModalFeedback.textContent = "⚠️ " + (err.message || "Upload failed. Try again or skip.");
+          handoverModalFeedback.style.background = "#fef2f2";
+          handoverModalFeedback.style.color = "#b91c1c";
+        }
+      } finally {
+        handoverModalFile.value = "";
+      }
+    });
+  }
+  if (handoverModalCompleteBtn) {
+    handoverModalCompleteBtn.addEventListener("click", async () => {
+      if (handoverPromptModal) handoverPromptModal.classList.add("hidden");
+      await executeCompleteActiveJob();
+    });
+  }
+
   if (jobCompleteBtn) {
     jobCompleteBtn.addEventListener("click", async () => {
       if (!activeJob) return;
-      if (!confirm("Are you sure this trip is completed and fare has been received?")) return;
-      const origLabel = jobCompleteBtn.dataset.origLabel || jobCompleteBtn.textContent || "✅ Complete Trip";
-      jobCompleteBtn.dataset.origLabel = origLabel;
-      jobCompleteBtn.disabled = true;
-      jobCompleteBtn.textContent = "Completing trip...";
-      const snapshotBeforeClear = Object.assign({}, activeJob);
-      try {
-        const res = await fetch(`/api/bookings/${activeJob.id}/status`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "completed" }),
-        });
-        const data = await res.json().catch(() => null);
-        if (res.ok) {
-          const srvJob = (data && (data.job || data.booking)) || {};
-          const completedJob = Object.assign(
-            {},
-            snapshotBeforeClear,
-            srvJob,
-            { status: "completed", completed_at: srvJob.completed_at || new Date().toISOString() }
-          );
-          if (window.playDispatchChime) {
-            try { window.playDispatchChime(); } catch (_) {}
-          }
-          if ("vibrate" in navigator) {
-            try { navigator.vibrate([160, 70, 160]); } catch (_) {}
-          }
-          activeJob = null;
-          // Open official receipt IMMEDIATELY before background map/call cleanups
-          openRiderReceiptModal(completedJob);
-          try { resetRiderChat(null); } catch (_) {}
-          try { syncRiderVoiceCall(null); } catch (_) {}
-          try { if (activeJobBox) activeJobBox.classList.add("hidden"); } catch (_) {}
-          try { renderJobOnRiderMap(null); } catch (_) {}
-          try { fetchAvailableJobs(); } catch (_) {}
-          try { fetchCoRiders(); } catch (_) {}
-          try { loadRiderTransactions(); } catch (_) {}
-        } else {
-          jobCompleteBtn.textContent = origLabel;
-          alert((data && data.error) || "Could not complete trip. Please try again.");
-        }
-      } catch (_) {
-        jobCompleteBtn.textContent = origLabel;
-        alert("Network error while completing trip. Please try again.");
+      if (isHandoverProofService(activeJob.service_type) && !activeJob.handover_photo_url && handoverPromptModal) {
+        openHandoverPromptModal(activeJob);
+        return;
       }
-      jobCompleteBtn.disabled = false;
-      jobCompleteBtn.textContent = origLabel;
+      if (!confirm("Are you sure this trip is completed and fare has been received?")) return;
+      await executeCompleteActiveJob();
     });
   }
 
