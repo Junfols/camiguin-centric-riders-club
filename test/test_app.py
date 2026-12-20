@@ -2872,6 +2872,45 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn(f'/static/css/style.css?v=37&amp;b={build_id}', home_html)
         self.assertIn("checkForAppUpdate", home_html)
 
+    def test_admin_hamburger_menu_drawer_and_professional_shell(self):
+        # 1. Unauthenticated /admin shows verification screen without drawer or menu toggle
+        anon_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn('id="admin-login-form"', anon_html)
+        self.assertNotIn('id="admin-menu-toggle"', anon_html)
+        self.assertNotIn('id="admin-nav-drawer"', anon_html)
+
+        # 2. Authenticated /admin renders 3-line hamburger trigger, slide-out drawer, and all sections
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+
+        resp = self.client.get("/admin")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        self.assertIn('id="admin-menu-toggle"', html)
+        self.assertIn('class="admin-hamburger-lines"', html)
+        self.assertIn('id="admin-inline-menu-btn"', html)
+        self.assertIn('id="bottom-admin-menu-btn"', html)
+        self.assertIn('id="admin-nav-drawer"', html)
+        self.assertIn('id="admin-nav-backdrop"', html)
+        self.assertIn("window.toggleAdminDrawer = function", html)
+        self.assertIn("window.openAdminDrawer = function", html)
+        self.assertIn("window.closeAdminDrawer = function", html)
+
+        drawer_html = html.split('id="admin-nav-drawer"', 1)[1].split("</aside>", 1)[0]
+        for tab_key, label in (
+            ("riders", "Club Riders"),
+            ("bookings", "Live Bookings"),
+            ("ledger", "Transactions Ledger"),
+            ("customers", "Passengers"),
+            ("settings", "Taripa &amp; Backup"),
+        ):
+            self.assertIn(f'data-tab="{tab_key}"', drawer_html)
+            self.assertIn(label, drawer_html)
+        self.assertIn("Share App QR", drawer_html)
+        self.assertIn("Log Out Admin", drawer_html)
+
 
 if __name__ == "__main__":
     unittest.main()

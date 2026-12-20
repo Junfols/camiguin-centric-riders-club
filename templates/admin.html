@@ -2,1266 +2,1250 @@
 
 {% block title %}Club Admin &amp; Dispatch — {{ club.name }}{% endblock %}
 
+{% block head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block content %}
-<style>
-  /* Mobile-first Admin Layout & Tabbed Navigation Styles */
-  .admin-kpi-bar {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 8px;
-    margin-bottom: 1rem;
-  }
-  .admin-kpi-chip {
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 8px 10px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-  .admin-kpi-chip .kpi-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    line-height: 1.2;
-  }
-  .admin-kpi-chip .kpi-val {
-    font-size: 1.25rem;
-    font-weight: 800;
-    margin: 2px 0 0;
-    line-height: 1.2;
-  }
-  .admin-kpi-chip small {
-    font-size: 0.68rem;
-    color: #94a3b8;
-    margin-top: 1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Segmented Sticky Tab Navigation Bar */
-  .admin-tab-nav-wrap {
-    position: sticky;
-    top: 56px;
-    z-index: 30;
-    background: var(--bg);
-    padding: 6px 0 10px;
-    margin-bottom: 0.8rem;
-  }
-  .admin-tab-nav {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    white-space: nowrap;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-  .admin-tab-nav::-webkit-scrollbar {
-    display: none;
-  }
-  .admin-tab-btn {
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 20px;
-    padding: 6px 14px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #475569;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.15s ease;
-    flex-shrink: 0;
-    user-select: none;
-    touch-action: manipulation;
-  }
-  .admin-tab-btn:hover {
-    border-color: #94a3b8;
-    background: #f8fafc;
-  }
-  .admin-tab-btn.active {
-    background: var(--primary, #ea580c);
-    color: #ffffff;
-    border-color: var(--primary, #ea580c);
-    box-shadow: 0 2px 8px rgba(234,88,12,0.3);
-  }
-  .admin-tab-btn .tab-count-badge {
-    background: rgba(0,0,0,0.08);
-    color: inherit;
-    font-size: 0.72rem;
-    padding: 1px 6px;
-    border-radius: 10px;
-    font-weight: 700;
-  }
-  .admin-tab-btn.active .tab-count-badge {
-    background: rgba(255,255,255,0.25);
-    color: #ffffff;
-  }
-
-  /* Mobile Record Cards vs Desktop Table */
-  .mobile-record-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .mobile-record-card:hover {
-    border-color: #cbd5e1;
-  }
-  .mobile-record-row-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .mobile-actions-wrap {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 8px;
-    border-top: 1px dashed #e2e8f0;
-    margin-top: 4px;
-  }
-  .mobile-actions-wrap .btn {
-    flex: 1;
-    min-width: 75px;
-    text-align: center;
-    padding: 6px 8px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  /* Responsive Display Rules */
-  @media (max-width: 640px) {
-    .admin-desktop-view {
-      display: none !important;
-    }
-    .admin-mobile-view {
-      display: flex !important;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .page-admin-wrap {
-      padding-top: 0.75rem !important;
-      padding-bottom: 4rem !important;
-    }
-    .admin-head-title {
-      font-size: 1.25rem !important;
-    }
-  }
-  @media (min-width: 641px) {
-    .admin-desktop-view {
-      display: block !important;
-    }
-    .admin-mobile-view {
-      display: none !important;
-    }
-  }
-
-  /* Recent Island Bookings Date Filter Pills */
-  .booking-period-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
-  }
-  .booking-period-btn {
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 18px;
-    padding: 5px 12px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #475569;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: all 0.15s ease;
-    user-select: none;
-    touch-action: manipulation;
-  }
-  .booking-period-btn:hover {
-    border-color: #94a3b8;
-    background: #f8fafc;
-  }
-  .booking-period-btn.active {
-    background: var(--primary, #ea580c);
-    color: #ffffff;
-    border-color: var(--primary, #ea580c);
-    box-shadow: 0 2px 6px rgba(234,88,12,0.28);
-  }
-  .booking-period-btn .period-count {
-    background: rgba(0,0,0,0.08);
-    color: inherit;
-    font-size: 0.7rem;
-    padding: 1px 6px;
-    border-radius: 10px;
-    font-weight: 700;
-  }
-  .booking-period-btn.active .period-count {
-    background: rgba(255,255,255,0.25);
-    color: #ffffff;
-  }
-
-</style>
-
-<div class="container page-admin-wrap" style="padding-top:1.2rem;padding-bottom:3rem;">
+<div class="admin-page-root">
   {% if not is_admin %}
   <!-- Admin Login Screen (Unauthorized riders or customers cannot view admin data) -->
-  <div class="card" style="max-width:440px;margin:2.5rem auto;padding:2rem;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1);">
-    <div style="text-align:center;margin-bottom:1.5rem;">
-      <span style="font-size:3rem;line-height:1;">🔒</span>
-      <h2 style="margin:8px 0 4px;font-size:1.35rem;">Club Admin Verification</h2>
-      <p class="text-muted" style="font-size:0.86rem;">Authorized officers only. Please enter the club admin password to access dispatches and tariff settings.</p>
-    </div>
-    <form id="admin-login-form">
-      <div class="form-group">
-        <label for="admin-pwd">Admin Password *</label>
-        <input type="password" id="admin-pwd" required placeholder="Enter password (default: admin1234)" autofocus>
-      </div>
-      <div id="admin-login-err" class="alert-error hidden" style="margin-bottom:12px;"></div>
-      <button type="submit" class="btn btn-primary btn-block btn-lg">Unlock Admin Dashboard &rarr;</button>
-    </form>
-  </div>
-  {% else %}
-  <!-- Authenticated Admin Control Panel -->
-  <div class="page-head" style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-    <div>
-      <h1 class="admin-head-title" style="margin:0;font-size:1.5rem;">Club Dispatch &amp; Admin Panel ⚙️</h1>
-      <p class="text-muted" style="margin:2px 0 0;font-size:0.82rem;">Camiguin Island express riders, dispatches, &amp; tariff matrix.</p>
-      {% if db_backend == 'postgresql' %}
-        <div style="margin-top:4px;">
-          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-size:0.75rem;padding:2px 8px;border-radius:12px;font-weight:700;">
-            🗄️ Database: PostgreSQL (Permanent Cloud Storage 🟢)
-          </span>
+  <div class="container admin-login-container">
+    <div class="admin-login-card">
+      <div class="admin-login-header">
+        <div class="admin-login-emblem" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
-      {% else %}
-        <div style="margin-top:4px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:4px 8px;font-size:0.75rem;color:#b45309;display:inline-block;">
-          ⚠️ <strong>Database: SQLite</strong> &bull; I-connect ang PostgreSQL aron ma-permanente ang tanang records.
-        </div>
-      {% endif %}
-    </div>
-    <div>
-      <button type="button" id="open-admin-qr-btn" onclick="window.openCcrcQrModal('main', true)" class="btn btn-sm" style="display:inline-flex;align-items:center;gap:6px;background:#0f172a;color:#ffffff;border:1px solid #334155;border-radius:999px;padding:7px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,0.18);">
-        <span>📲</span> <span>Share App QR</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Attention Pill if Riders Pending Approval -->
-  {% set pending_riders = riders | selectattr('status', 'equalto', 'pending') | list %}
-  {% if pending_riders | length > 0 %}
-    <div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:0.82rem;color:#78350f;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;" onclick="switchAdminTab('riders')">
-      <div>
-        <strong>⚠️ Mahinungdanong Pahibalo:</strong> May <strong>{{ pending_riders | length }}</strong> ka nag-apply nga rider nga naghulat sa imong pag-verify sa personal!
+        <span class="admin-eyebrow">Authorized Access Only</span>
+        <h1 class="admin-login-title">Club Admin Verification</h1>
+        <p class="admin-login-sub">Authorized officers only. Enter the club admin password to manage riders, dispatches, and tariff settings.</p>
       </div>
-      <span class="badge" style="background:#d97706;color:white;font-size:0.75rem;padding:3px 8px;border-radius:8px;white-space:nowrap;">
-        I-review Karon &rarr;
-      </span>
-    </div>
-  {% endif %}
-
-  <!-- Compact KPI Metrics Chips Bar (Super clean on mobile & desktop) -->
-  <div class="admin-kpi-bar">
-    <div class="admin-kpi-chip" style="{% if stats.pending_riders > 0 %}border-color:#f59e0b;background:#fffbeb;{% endif %}">
-      <span class="kpi-label">⏳ Pending Riders</span>
-      <div class="kpi-val" style="color:#d97706;">{{ stats.pending_riders or 0 }}</div>
-      <small>Need in-person check</small>
-    </div>
-
-    <div class="admin-kpi-chip">
-      <span class="kpi-label">🟢 Online Riders</span>
-      <div class="kpi-val" style="color:#16a34a;">{{ stats.online_riders }} <span style="font-size:0.8rem;color:#94a3b8;font-weight:500;">/ {{ stats.total_riders }}</span></div>
-      <small>Active club members</small>
-    </div>
-
-    <div class="admin-kpi-chip">
-      <span class="kpi-label">🛵 Active Trips</span>
-      <div class="kpi-val" style="color:var(--primary, #ea580c);">{{ stats.active_now }}</div>
-      <small>Live on road</small>
-    </div>
-
-    <div class="admin-kpi-chip">
-      <span class="kpi-label">✅ Completed</span>
-      <div class="kpi-val" style="color:#0284c7;">{{ stats.completed }}</div>
-      <small>Delivered safely</small>
-    </div>
-
-    <div class="admin-kpi-chip">
-      <span class="kpi-label">💰 Island Revenue</span>
-      <div class="kpi-val" style="color:#059669;">₱{{ "%.0f"|format(stats.total_revenue or 0) }}</div>
-      <small>Cash: ₱{{ "%.0f"|format(fin_summary.cash_revenue or 0) }}</small>
-    </div>
-
-    <div class="admin-kpi-chip">
-      <span class="kpi-label">🛡️ Passengers</span>
-      <div class="kpi-val" style="color:#0d9488;">{{ stats.verified_customers or 0 }} <span style="font-size:0.8rem;color:#94a3b8;font-weight:500;">/ {{ stats.total_customers or 0 }}</span></div>
-      <small>Verified legit users</small>
-    </div>
-  </div>
-
-  <!-- Segmented Tab Bar (Sticky on mobile & desktop) -->
-  <div class="admin-tab-nav-wrap">
-    <div class="admin-tab-nav" role="tablist">
-      <button type="button" class="admin-tab-btn active" data-tab="riders" onclick="switchAdminTab('riders')">
-        <span>🛵</span> <span>Club Riders</span>
-        <span class="tab-count-badge">{{ riders|length }}</span>
-      </button>
-
-      <button type="button" class="admin-tab-btn" data-tab="bookings" onclick="switchAdminTab('bookings')">
-        <span>📋</span> <span>Live Bookings</span>
-        <span class="tab-count-badge">{{ bookings|length }}</span>
-      </button>
-
-      <button type="button" class="admin-tab-btn" data-tab="ledger" onclick="switchAdminTab('ledger')">
-        <span>💳</span> <span>Transactions Ledger</span>
-        <span class="tab-count-badge">{{ transactions|length }}</span>
-      </button>
-
-      <button type="button" class="admin-tab-btn" data-tab="customers" onclick="switchAdminTab('customers')">
-        <span>👥</span> <span>Passengers</span>
-        <span class="tab-count-badge">{{ customers|length }}</span>
-      </button>
-
-      <button type="button" class="admin-tab-btn" data-tab="settings" onclick="switchAdminTab('settings')">
-        <span>⚙️</span> <span>Taripa &amp; Backup</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- TAB 1: RIDERS PANE -->
-  <div id="pane-riders" class="admin-tab-pane">
-    <div class="card" style="padding:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-        <h3 style="margin:0;font-size:1.1rem;display:flex;align-items:center;gap:6px;">
-          <span>🛵</span> Registered Club Riders ({{ riders|length }})
-        </h3>
-        {% if (stats.pending_riders or 0) > 0 %}
-          <span class="badge" style="background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d;font-weight:700;font-size:0.78rem;padding:3px 8px;">
-            ⚠️ {{ stats.pending_riders }} Pending Verification
-          </span>
-        {% endif %}
-      </div>
-
-      {% if pending_riders | length > 0 %}
-        <div style="background:#fffdf0;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:0.8rem;color:#78350f;line-height:1.4;">
-          <strong>ℹ️ Pahibalo sa Admin:</strong> Palihug seguroha nga personal silang moadto sa opisina dala ang ilang <strong>Driver's License, OR/CR, ug motorsiklo</strong> para sa physical inspection sa dili pa i-click ang Approve.
-        </div>
-      {% endif %}
-
-      <!-- Desktop Table View -->
-      <div class="table-wrap admin-desktop-view" style="max-height:480px;overflow-y:auto;">
-        <table class="data-table" style="width:100%;font-size:0.85rem;border-collapse:collapse;">
-          <thead>
-            <tr style="border-bottom:2px solid var(--border);text-align:left;background:#f8fafc;">
-              <th style="padding:6px;">Status</th>
-              <th style="padding:6px;">Rider &amp; Photo</th>
-              <th style="padding:6px;">License No.</th>
-              <th style="padding:6px;">Bike / Plate</th>
-              <th style="padding:6px;">Town</th>
-              <th style="padding:6px;">Admin Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for r in riders %}
-            <tr style="border-bottom:1px solid var(--border);{% if r.status == 'pending' %}background:#fffdf0;{% endif %}">
-              <td style="padding:6px;">
-                {% if r.is_online == 1 and r.status == 'active' %}
-                  <span class="badge badge-success" style="font-size:0.75rem;">🟢 Online</span>
-                {% elif r.status == 'pending' %}
-                  <span class="badge badge-warning" style="font-size:0.75rem;">⏳ Pending</span>
-                {% else %}
-                  <span class="badge" style="font-size:0.75rem;background:#94a3b8;color:white;">Offline</span>
-                {% endif %}
-              </td>
-              <td style="padding:6px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  {% if r.avatar_url %}
-                    <a href="{{ r.avatar_url }}" target="_blank" title="View Full Profile Photo">
-                      <img src="{{ r.avatar_url }}" alt="{{ r.name }}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid #cbd5e1;">
-                    </a>
-                  {% else %}
-                    <span style="width:36px;height:36px;border-radius:50%;background:#e2e8f0;display:inline-flex;align-items:center;justify-content:center;font-size:16px;">👤</span>
-                  {% endif %}
-                  <div>
-                    <strong>{{ r.name }}</strong>
-                    <div style="font-size:0.78rem;"><a href="tel:{{ r.phone }}" style="color:#0284c7;text-decoration:none;">{{ r.phone }}</a></div>
-                  </div>
-                </div>
-              </td>
-              <td style="padding:6px;">
-                <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-family:monospace;font-size:0.8rem;">
-                  {{ r.license_no or 'N/A' }}
-                </span>
-              </td>
-              <td style="padding:6px;">{{ r.bike_model }} <small class="text-muted">({{ r.plate_number }})</small></td>
-              <td style="padding:6px;">{{ r.municipality }}</td>
-              <td style="padding:6px;white-space:nowrap;">
-                {% if r.status == 'pending' %}
-                  <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.75rem;background:#16a34a;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:600;" onclick="setRiderStatus({{ r.id }}, 'active')">Approve ✅</button>
-                  <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.75rem;background:#ef4444;color:white;border:none;border-radius:4px;cursor:pointer;margin-left:4px;" onclick="setRiderStatus({{ r.id }}, 'rejected')">Reject ❌</button>
-                {% elif r.status == 'active' %}
-                  <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;border:1px solid #ef4444;color:#ef4444;background:none;border-radius:4px;cursor:pointer;" onclick="setRiderStatus({{ r.id }}, 'suspended')">Deactivate</button>
-                {% else %}
-                  <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;border:1px solid #16a34a;color:#16a34a;background:none;border-radius:4px;cursor:pointer;" onclick="setRiderStatus({{ r.id }}, 'active')">Approve ✅</button>
-                {% endif %}
-                <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:4px;cursor:pointer;margin-left:4px;" data-name="{{ r.name }}" onclick="adminResetRiderPassword({{ r.id }}, this.dataset.name)">Reset Pwd 🔑</button>
-                <button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:0.72rem;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;cursor:pointer;margin-left:4px;" data-name="{{ r.name }}" onclick="deleteRider({{ r.id }}, this.dataset.name)">Delete 🗑️</button>
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="6" class="text-muted" style="padding:16px;text-align:center;">No riders registered yet.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile Cards View (Optimized for cellphones) -->
-      <div class="admin-mobile-view">
-        {% for r in riders %}
-        <div class="mobile-record-card" style="{% if r.status == 'pending' %}border:1.5px solid #fcd34d;background:#fffdf5;{% endif %}">
-          <div class="mobile-record-row-top">
-            <div style="display:flex;align-items:center;gap:10px;">
-              {% if r.avatar_url %}
-                <a href="{{ r.avatar_url }}" target="_blank">
-                  <img src="{{ r.avatar_url }}" alt="{{ r.name }}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid #cbd5e1;">
-                </a>
-              {% else %}
-                <span style="width:42px;height:42px;border-radius:50%;background:#e2e8f0;display:inline-flex;align-items:center;justify-content:center;font-size:18px;">👤</span>
-              {% endif %}
-              <div>
-                <strong style="font-size:0.92rem;color:#0f172a;">{{ r.name }}</strong>
-                <div><a href="tel:{{ r.phone }}" style="color:#0284c7;font-size:0.82rem;text-decoration:none;font-weight:600;">📞 {{ r.phone }}</a></div>
-              </div>
-            </div>
-            <div>
-              {% if r.is_online == 1 and r.status == 'active' %}
-                <span class="badge badge-success" style="font-size:0.72rem;">🟢 Online</span>
-              {% elif r.status == 'pending' %}
-                <span class="badge badge-warning" style="font-size:0.72rem;">⏳ Pending Check</span>
-              {% else %}
-                <span class="badge" style="font-size:0.72rem;background:#94a3b8;color:white;">Offline</span>
-              {% endif %}
-            </div>
-          </div>
-
-          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.8rem;color:#475569;background:#f8fafc;padding:6px 10px;border-radius:8px;">
-            <span>🏍️ <strong>{{ r.bike_model }}</strong> ({{ r.plate_number }})</span>
-            <span>&bull;</span>
-            <span>🪪 License: <code>{{ r.license_no or 'N/A' }}</code></span>
-            <span>&bull;</span>
-            <span>📍 {{ r.municipality }}</span>
-          </div>
-
-          <div class="mobile-actions-wrap">
-            {% if r.status == 'pending' %}
-              <button type="button" class="btn btn-sm" style="background:#16a34a;color:white;border:none;border-radius:6px;" onclick="setRiderStatus({{ r.id }}, 'active')">Approve ✅</button>
-              <button type="button" class="btn btn-sm" style="background:#ef4444;color:white;border:none;border-radius:6px;" onclick="setRiderStatus({{ r.id }}, 'rejected')">Reject ❌</button>
-            {% elif r.status == 'active' %}
-              <button type="button" class="btn btn-sm btn-outline" style="border-color:#ef4444;color:#ef4444;border-radius:6px;" onclick="setRiderStatus({{ r.id }}, 'suspended')">Deactivate</button>
-            {% else %}
-              <button type="button" class="btn btn-sm btn-outline" style="border-color:#16a34a;color:#16a34a;border-radius:6px;" onclick="setRiderStatus({{ r.id }}, 'active')">Approve ✅</button>
-            {% endif %}
-            <button type="button" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;" data-name="{{ r.name }}" onclick="adminResetRiderPassword({{ r.id }}, this.dataset.name)">Reset Pwd 🔑</button>
-            <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;" data-name="{{ r.name }}" onclick="deleteRider({{ r.id }}, this.dataset.name)">Delete 🗑️</button>
-          </div>
-        </div>
-        {% else %}
-        <div class="text-muted text-center" style="padding:20px;">No riders registered yet.</div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB 2: BOOKINGS PANE -->
-  <div id="pane-bookings" class="admin-tab-pane hidden">
-    <div class="card" style="padding:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-        <h3 style="margin:0;font-size:1.1rem;display:flex;align-items:center;gap:6px;">
-          <span>📋</span> Recent Island Bookings (Latest 50)
-        </h3>
-        <span id="bookings-visible-badge" class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.75rem;padding:3px 8px;border-radius:10px;">
-          Showing {{ bookings|length }} of {{ bookings|length }}
-        </span>
-      </div>
-
-      <!-- Period Filter Bar: All-Time, Today, Weekly, Monthly -->
-      <div class="booking-period-bar" role="group" aria-label="Filter recent bookings by date">
-        <button type="button" class="booking-period-btn" data-period="all" onclick="filterBookingsByPeriod('all')" aria-pressed="false">
-          <span>All-Time</span>
-          <span class="period-count" id="booking-count-all">{{ bookings|length }}</span>
-        </button>
-        <button type="button" class="booking-period-btn active" data-period="today" onclick="filterBookingsByPeriod('today')" aria-pressed="true">
-          <span>Today</span>
-          <span class="period-count" id="booking-count-today">0</span>
-        </button>
-        <button type="button" class="booking-period-btn" data-period="weekly" onclick="filterBookingsByPeriod('weekly')" aria-pressed="false" title="Last 7 days">
-          <span>Weekly</span>
-          <span class="period-count" id="booking-count-weekly">0</span>
-        </button>
-        <button type="button" class="booking-period-btn" data-period="monthly" onclick="filterBookingsByPeriod('monthly')" aria-pressed="false" title="Last 30 days">
-          <span>Monthly</span>
-          <span class="period-count" id="booking-count-monthly">0</span>
-        </button>
-      </div>
-
-      <!-- Desktop Table View -->
-      <div class="table-wrap admin-desktop-view" style="max-height:480px;overflow-y:auto;">
-        <table class="data-table" style="width:100%;font-size:0.85rem;border-collapse:collapse;">
-          <thead>
-            <tr style="border-bottom:2px solid var(--border);text-align:left;background:#f8fafc;">
-              <th style="padding:8px;">Code</th>
-              <th style="padding:8px;">Service</th>
-              <th style="padding:8px;">Status</th>
-              <th style="padding:8px;">Customer</th>
-              <th style="padding:8px;">Pickup &rarr; Dropoff</th>
-              <th style="padding:8px;">Fare</th>
-              <th style="padding:8px;">Rider</th>
-              <th style="padding:8px;">Live Track</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for b in bookings %}
-            <tr class="booking-row" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}" style="border-bottom:1px solid var(--border);">
-              <td style="padding:8px;font-family:monospace;font-weight:700;">
-                {{ b.booking_code or b.code }}
-                {% if b.created_at %}
-                  <div class="text-muted" style="font-size:0.7rem;font-family:sans-serif;font-weight:400;">{{ (b.created_at|string)[:16].replace('T', ' ') }}</div>
-                {% endif %}
-              </td>
-              <td style="padding:8px;"><span class="badge badge-accent">{{ b.service_type | service_label }}</span></td>
-              <td style="padding:8px;">
-                {% if b.status == 'completed' %}
-                  <span class="badge badge-success">Completed</span>
-                {% elif b.status == 'in_progress' %}
-                  <span class="badge badge-primary">In Transit</span>
-                {% elif b.status == 'accepted' %}
-                  <span class="badge" style="background:#0284c7;color:white;">Rider Heading</span>
-                {% elif b.status == 'broadcast' %}
-                  <span class="badge badge-warning">Broadcast</span>
-                {% else %}
-                  <span class="badge">{{ b.status }}</span>
-                {% endif %}
-              </td>
-              <td style="padding:8px;">
-                <div style="display:flex;align-items:center;gap:4px;">
-                  <strong>{{ b.customer_name }}</strong>
-                  {% if b.customer_verified %}
-                    <span title="Verified Legit Passenger" style="color:#16a34a;font-size:0.85rem;">🛡️✓</span>
-                  {% endif %}
-                </div>
-                <a href="tel:{{ b.customer_phone }}" class="text-muted">{{ b.customer_phone }}</a>
-              </td>
-              <td style="padding:8px;">
-                <small><strong>From:</strong> {{ b.pickup_address or b.pickup_location }}</small><br>
-                <small><strong>To:</strong> {{ b.dropoff_address or b.dropoff_location }}</small>
-              </td>
-              <td style="padding:8px;font-weight:700;color:var(--primary);">₱{{ "%.2f"|format((b.fare_amount or b.estimated_fare or 0)|float) }}</td>
-              <td style="padding:8px;">
-                {% if b.rider_name %}
-                  <strong>{{ b.rider_name }}</strong><br>
-                  <small class="text-muted">{{ b.rider_bike }}</small>
-                {% else %}
-                  <span class="text-muted">Unassigned</span>
-                {% endif %}
-              </td>
-              <td style="padding:8px;">
-                <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="btn btn-sm btn-outline">Track GPS 📍</a>
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="8" class="text-muted" style="padding:16px;text-align:center;">No bookings recorded yet.</td></tr>
-            {% endfor %}
-            <tr id="bookings-filter-empty-desktop" style="display:none;"><td colspan="8" class="text-muted" style="padding:18px;text-align:center;">No bookings found for this period.</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile Cards View -->
-      <div class="admin-mobile-view">
-        {% for b in bookings %}
-        <div class="mobile-record-card booking-card" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}">
-          <div class="mobile-record-row-top">
-            <div>
-              <span style="font-family:monospace;font-weight:700;color:#0284c7;font-size:0.95rem;">{{ b.booking_code or b.code }}</span>
-              <span class="badge badge-accent" style="margin-left:4px;font-size:0.7rem;text-transform:uppercase;">{{ b.service_type | service_label }}</span>
-              {% if b.created_at %}
-                <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">🕒 {{ (b.created_at|string)[:16].replace('T', ' ') }}</div>
-              {% endif %}
-            </div>
-            <div>
-              {% if b.status == 'completed' %}
-                <span class="badge badge-success" style="font-size:0.72rem;">Completed</span>
-              {% elif b.status == 'in_progress' %}
-                <span class="badge badge-primary" style="font-size:0.72rem;">In Transit</span>
-              {% elif b.status == 'accepted' %}
-                <span class="badge" style="background:#0284c7;color:white;font-size:0.72rem;">Heading</span>
-              {% elif b.status == 'broadcast' %}
-                <span class="badge badge-warning" style="font-size:0.72rem;">Broadcast</span>
-              {% else %}
-                <span class="badge" style="font-size:0.72rem;">{{ b.status }}</span>
-              {% endif %}
-            </div>
-          </div>
-
-          <div style="font-size:0.83rem;color:#334155;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-              <span><strong>Passenger:</strong> {{ b.customer_name }} {% if b.customer_verified %}<span style="color:#16a34a;">🛡️✓</span>{% endif %}</span>
-              <a href="tel:{{ b.customer_phone }}" style="color:#0284c7;text-decoration:none;font-weight:600;">📞 Call</a>
-            </div>
-            <div style="font-size:0.78rem;color:#64748b;line-height:1.35;margin-bottom:6px;">
-              <div>📍 <strong>From:</strong> {{ b.pickup_address or b.pickup_location }}</div>
-              <div>🏁 <strong>To:</strong> {{ b.dropoff_address or b.dropoff_location }}</div>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:6px 10px;border-radius:8px;">
-              <div>
-                <small class="text-muted" style="display:block;font-size:0.7rem;">Rider:</small>
-                <strong>{{ b.rider_name or 'Unassigned' }}</strong>
-              </div>
-              <div style="text-align:right;">
-                <small class="text-muted" style="display:block;font-size:0.7rem;">Fare:</small>
-                <strong style="color:var(--primary, #ea580c);font-size:1rem;">₱{{ "%.2f"|format((b.fare_amount or b.estimated_fare or 0)|float) }}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div style="padding-top:6px;border-top:1px dashed #e2e8f0;">
-            <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="btn btn-sm btn-outline btn-block" style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:0.8rem;padding:6px;border-radius:8px;">
-              <span>📍</span> <span>View Real-Time Tracking &amp; Route</span>
-            </a>
-          </div>
-        </div>
-        {% else %}
-        <div class="text-muted text-center" style="padding:20px;">No bookings recorded yet.</div>
-        {% endfor %}
-        <div id="bookings-filter-empty-mobile" class="text-muted text-center" style="display:none;padding:20px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:0.85rem;">No bookings found for this period.</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB 3: MASTER TRANSACTIONS LEDGER PANE -->
-  <div id="pane-ledger" class="admin-tab-pane hidden">
-    <div class="card" style="padding:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-        <h3 style="margin:0;font-size:1.1rem;display:flex;align-items:center;gap:6px;">
-          <span>💳</span> Master Transactions Ledger ({{ transactions|length }})
-        </h3>
-      </div>
-
-      <!-- Quick Search & Filter Controls -->
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-        <input type="text" id="txn-search-input" placeholder="Search customer, rider, txn code..." onkeyup="filterTransactionsTable()" style="padding:7px 12px;font-size:0.82rem;border:1px solid #cbd5e1;border-radius:8px;flex:1;min-width:180px;">
-        <select id="txn-status-filter" onchange="filterTransactionsTable()" style="padding:7px 10px;font-size:0.82rem;border:1px solid #cbd5e1;border-radius:8px;background:white;">
-          <option value="">All Statuses</option>
-          <option value="completed">Completed</option>
-          <option value="in_progress">In Progress</option>
-          <option value="accepted">Accepted</option>
-          <option value="broadcast">Broadcast</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-      </div>
-
-      <!-- Desktop Table View -->
-      <div class="table-wrap admin-desktop-view" style="max-height:480px;overflow-y:auto;">
-        <table id="admin-transactions-table" class="data-table" style="width:100%;font-size:0.85rem;border-collapse:collapse;">
-          <thead>
-            <tr style="border-bottom:2px solid var(--border);text-align:left;background:#f8fafc;">
-              <th style="padding:8px;">Txn Code</th>
-              <th style="padding:8px;">Date / Time</th>
-              <th style="padding:8px;">Passenger</th>
-              <th style="padding:8px;">Assigned Rider</th>
-              <th style="padding:8px;">Service</th>
-              <th style="padding:8px;">Fare Amount</th>
-              <th style="padding:8px;">Payment</th>
-              <th style="padding:8px;">Status</th>
-              <th style="padding:8px;">Trip Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for t in transactions %}
-            <tr class="txn-row" data-status="{{ t.status }}" data-search="{{ t.transaction_code }} {{ t.customer_name }} {{ t.customer_phone }} {{ t.rider_name }} {{ t.booking_code }}" style="border-bottom:1px solid var(--border);">
-              <td style="padding:8px;font-family:monospace;font-weight:700;color:#0284c7;">{{ t.transaction_code }}</td>
-              <td style="padding:8px;font-size:0.8rem;white-space:nowrap;color:#64748b;">
-                {{ (t.created_at|string)[:16].replace('T', ' ') if t.created_at else 'N/A' }}
-              </td>
-              <td style="padding:8px;">
-                <div style="display:flex;align-items:center;gap:4px;">
-                  <strong>{{ t.customer_name }}</strong>
-                  {% if t.customer_verified %}
-                    <span title="Verified Legit Passenger" style="color:#16a34a;font-size:0.85rem;">🛡️✓</span>
-                  {% endif %}
-                </div>
-                <small class="text-muted"><a href="tel:{{ t.customer_phone }}" style="color:#64748b;text-decoration:none;">{{ t.customer_phone }}</a></small>
-              </td>
-              <td style="padding:8px;">
-                {% if t.rider_name %}
-                  <strong>{{ t.rider_name }}</strong>
-                {% elif t.rider_id %}
-                  <span>Rider #{{ t.rider_id }}</span>
-                {% else %}
-                  <span class="text-muted">Unassigned</span>
-                {% endif %}
-              </td>
-              <td style="padding:8px;">
-                <span class="badge badge-accent" style="text-transform:uppercase;font-size:0.75rem;">{{ t.service_type | service_label }}</span>
-              </td>
-              <td style="padding:8px;font-weight:700;color:var(--primary);font-size:0.95rem;">
-                ₱{{ "%.2f"|format(t.amount|float) }}
-              </td>
-              <td style="padding:8px;">
-                <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:0.75rem;text-transform:uppercase;">
-                  {{ t.payment_method or 'CASH' }}
-                </span>
-              </td>
-              <td style="padding:8px;">
-                {% if t.status == 'completed' %}
-                  <span class="badge badge-success" style="font-size:0.75rem;">Completed</span>
-                {% elif t.status == 'in_progress' %}
-                  <span class="badge badge-primary" style="font-size:0.75rem;">In Transit</span>
-                {% elif t.status == 'accepted' %}
-                  <span class="badge" style="background:#0284c7;color:white;font-size:0.75rem;">Accepted</span>
-                {% elif t.status == 'broadcast' %}
-                  <span class="badge badge-warning" style="font-size:0.75rem;">Pending</span>
-                {% else %}
-                  <span class="badge" style="font-size:0.75rem;">{{ t.status }}</span>
-                {% endif %}
-              </td>
-              <td style="padding:8px;white-space:nowrap;">
-                <a href="/track/{{ t.booking_code }}" target="_blank" class="btn btn-sm btn-outline" style="font-size:0.75rem;padding:3px 8px;">
-                  {{ t.booking_code }} 📍
-                </a>
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="9" class="text-muted" style="padding:16px;text-align:center;">No transactions recorded in database yet.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile Cards View -->
-      <div class="admin-mobile-view">
-        {% for t in transactions %}
-        <div class="mobile-record-card txn-row" data-status="{{ t.status }}" data-search="{{ t.transaction_code }} {{ t.customer_name }} {{ t.customer_phone }} {{ t.rider_name }} {{ t.booking_code }}">
-          <div class="mobile-record-row-top">
-            <div>
-              <span style="font-family:monospace;font-weight:700;color:#0284c7;font-size:0.88rem;">{{ t.transaction_code }}</span>
-              <div style="font-size:0.72rem;color:#64748b;">{{ (t.created_at|string)[:16].replace('T', ' ') if t.created_at else '' }}</div>
-            </div>
-            <div>
-              {% if t.status == 'completed' %}
-                <span class="badge badge-success" style="font-size:0.72rem;">Completed</span>
-              {% elif t.status == 'in_progress' %}
-                <span class="badge badge-primary" style="font-size:0.72rem;">In Transit</span>
-              {% elif t.status == 'accepted' %}
-                <span class="badge" style="background:#0284c7;color:white;font-size:0.72rem;">Accepted</span>
-              {% else %}
-                <span class="badge" style="font-size:0.72rem;">{{ t.status }}</span>
-              {% endif %}
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:6px 10px;border-radius:8px;font-size:0.82rem;">
-            <div>
-              <div>👤 <strong>{{ t.customer_name }}</strong></div>
-              <div style="font-size:0.75rem;color:#64748b;">🛵 {{ t.rider_name or 'Unassigned' }}</div>
-            </div>
-            <div style="text-align:right;">
-              <strong style="color:var(--primary, #ea580c);font-size:1.05rem;">₱{{ "%.2f"|format(t.amount|float) }}</strong>
-              <div style="font-size:0.7rem;text-transform:uppercase;color:#64748b;">{{ t.payment_method or 'CASH' }}</div>
-            </div>
-          </div>
-
-          <div style="padding-top:4px;">
-            <a href="/track/{{ t.booking_code }}" target="_blank" class="btn btn-sm btn-outline btn-block" style="font-size:0.75rem;padding:5px;border-radius:6px;text-align:center;">
-              Track Booking ({{ t.booking_code }}) 📍
-            </a>
-          </div>
-        </div>
-        {% else %}
-        <div class="text-muted text-center" style="padding:20px;">No transactions recorded in database yet.</div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB 4: PASSENGERS / CUSTOMERS PANE -->
-  <div id="pane-customers" class="admin-tab-pane hidden">
-    <div class="card" style="padding:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-        <h3 style="margin:0;font-size:1.1rem;display:flex;align-items:center;gap:6px;">
-          <span>👥</span> Registered Customers Directory ({{ customers|length }})
-        </h3>
-      </div>
-
-      <!-- Quick Search -->
-      <div style="margin-bottom:12px;">
-        <input type="text" id="cust-search-input" placeholder="Search customer name, phone, barangay..." onkeyup="filterCustomersTable()" style="padding:7px 12px;font-size:0.82rem;border:1px solid #cbd5e1;border-radius:8px;width:100%;">
-      </div>
-
-      <!-- Desktop Table View -->
-      <div class="table-wrap admin-desktop-view" style="max-height:480px;overflow-y:auto;">
-        <table id="admin-customers-table" class="data-table" style="width:100%;font-size:0.85rem;border-collapse:collapse;">
-          <thead>
-            <tr style="border-bottom:2px solid var(--border);text-align:left;background:#f8fafc;">
-              <th style="padding:8px;">Verification Status</th>
-              <th style="padding:8px;">Passenger Name</th>
-              <th style="padding:8px;">Phone Number</th>
-              <th style="padding:8px;">Barangay / Town</th>
-              <th style="padding:8px;">Completed Rides</th>
-              <th style="padding:8px;">Total Spent</th>
-              <th style="padding:8px;">Last Active</th>
-              <th style="padding:8px;">Admin Legit Verification</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for c in customers %}
-            <tr class="cust-row" data-search="{{ c.name }} {{ c.phone }} {{ c.barangay }}" style="border-bottom:1px solid var(--border);">
-              <td style="padding:8px;">
-                {% if c.is_verified %}
-                  <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
-                    🛡️ Verified Legit ✓
-                  </span>
-                {% else %}
-                  <span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;">
-                    ⚠️ Unverified Passenger
-                  </span>
-                {% endif %}
-              </td>
-              <td style="padding:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  {% if c.avatar_url %}
-                    <a href="{{ c.avatar_url }}" target="_blank" title="View Full Passenger Profile Photo">
-                      <img src="{{ c.avatar_url }}" alt="{{ c.name }}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid #0284c7;">
-                    </a>
-                  {% else %}
-                    <span style="width:36px;height:36px;border-radius:50%;background:#e0f2fe;color:#0284c7;display:inline-flex;align-items:center;justify-content:center;font-size:16px;">👤</span>
-                  {% endif %}
-                  <div>
-                    <strong>{{ c.name }}</strong>
-                    {% if c.email %}
-                      <div style="font-size:0.75rem;color:#64748b;">{{ c.email }}</div>
-                    {% endif %}
-                  </div>
-                </div>
-              </td>
-              <td style="padding:8px;">
-                <a href="tel:{{ c.phone }}" style="color:#0284c7;text-decoration:none;font-weight:600;">{{ c.phone }}</a>
-              </td>
-              <td style="padding:8px;">{{ c.barangay or 'Camiguin' }}</td>
-              <td style="padding:8px;font-weight:600;text-align:center;">{{ c.total_rides or 0 }}</td>
-              <td style="padding:8px;font-weight:700;color:var(--primary);">
-                ₱{{ "%.2f"|format(c.total_spent|float if c.total_spent else 0.0) }}
-              </td>
-              <td style="padding:8px;font-size:0.8rem;color:#64748b;white-space:nowrap;">
-                {{ (c.last_active_at|string)[:16].replace('T', ' ') if c.last_active_at else 'N/A' }}
-              </td>
-              <td style="padding:8px;white-space:nowrap;">
-                {% if c.is_verified %}
-                  <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;border:1px solid #ef4444;color:#ef4444;background:none;border-radius:6px;cursor:pointer;" onclick="toggleCustomerVerify({{ c.id }})">
-                    Revoke
-                  </button>
-                {% else %}
-                  <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;background:#16a34a;color:white;border:none;border-radius:6px;cursor:pointer;font-weight:600;" onclick="toggleCustomerVerify({{ c.id }})">
-                    Verify Legit ✓
-                  </button>
-                {% endif %}
-                <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;cursor:pointer;margin-left:4px;" data-name="{{ c.name }}" onclick="adminResetCustomerPassword({{ c.id }}, this.dataset.name)">
-                  Reset Pwd 🔑
-                </button>
-                <button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:0.75rem;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;cursor:pointer;margin-left:4px;" data-name="{{ c.name }}" onclick="deleteCustomer({{ c.id }}, this.dataset.name)">
-                  Delete 🗑️
-                </button>
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="8" class="text-muted" style="padding:16px;text-align:center;">No registered customers in database yet.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile Cards View -->
-      <div class="admin-mobile-view">
-        {% for c in customers %}
-        <div class="mobile-record-card cust-row" data-search="{{ c.name }} {{ c.phone }} {{ c.barangay }}">
-          <div class="mobile-record-row-top">
-            <div style="display:flex;align-items:center;gap:10px;">
-              {% if c.avatar_url %}
-                <a href="{{ c.avatar_url }}" target="_blank">
-                  <img src="{{ c.avatar_url }}" alt="{{ c.name }}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1.5px solid #0284c7;">
-                </a>
-              {% else %}
-                <span style="width:40px;height:40px;border-radius:50%;background:#e0f2fe;color:#0284c7;display:inline-flex;align-items:center;justify-content:center;font-size:16px;">👤</span>
-              {% endif %}
-              <div>
-                <strong style="font-size:0.92rem;color:#0f172a;">{{ c.name }}</strong>
-                <div><a href="tel:{{ c.phone }}" style="color:#0284c7;font-size:0.82rem;text-decoration:none;font-weight:600;">📞 {{ c.phone }}</a></div>
-              </div>
-            </div>
-            <div>
-              {% if c.is_verified %}
-                <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-size:0.72rem;font-weight:700;">
-                  🛡️ Verified ✓
-                </span>
-              {% else %}
-                <span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.72rem;">
-                  ⚠️ Unverified
-                </span>
-              {% endif %}
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:6px 10px;border-radius:8px;font-size:0.8rem;color:#475569;">
-            <span>📍 {{ c.barangay or 'Camiguin' }}</span>
-            <span>Rides: <strong>{{ c.total_rides or 0 }}</strong> | Total: <strong style="color:var(--primary, #ea580c);">₱{{ "%.0f"|format(c.total_spent|float if c.total_spent else 0.0) }}</strong></span>
-          </div>
-
-          <div class="mobile-actions-wrap">
-            {% if c.is_verified %}
-              <button type="button" class="btn btn-sm btn-outline" style="border-color:#ef4444;color:#ef4444;border-radius:6px;" onclick="toggleCustomerVerify({{ c.id }})">
-                Revoke Legit
-              </button>
-            {% else %}
-              <button type="button" class="btn btn-sm" style="background:#16a34a;color:white;border:none;border-radius:6px;" onclick="toggleCustomerVerify({{ c.id }})">
-                Verify Legit ✓
-              </button>
-            {% endif %}
-            <button type="button" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;" data-name="{{ c.name }}" onclick="adminResetCustomerPassword({{ c.id }}, this.dataset.name)">
-              Reset Pwd 🔑
-            </button>
-            <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;" data-name="{{ c.name }}" onclick="deleteCustomer({{ c.id }}, this.dataset.name)">
-              Delete 🗑️
-            </button>
-          </div>
-        </div>
-        {% else %}
-        <div class="text-muted text-center" style="padding:20px;">No registered customers in database yet.</div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB 5: TARIPA SETTINGS & SYSTEM BACKUP PANE -->
-  <div id="pane-settings" class="admin-tab-pane hidden">
-    <!-- Live Club Advisory & Announcement Broadcast Card -->
-    <div class="card ccrc-admin-advisory-card" style="padding:16px;margin-bottom:1rem;">
-      <div class="ccrc-admin-advisory-head">
-        <div>
-          <h3 style="margin:0;font-size:1.12rem;display:flex;align-items:center;gap:6px;">
-            <span>📢</span> Live Club Advisory &amp; Announcement Broadcast
-          </h3>
-          <p class="text-muted" style="margin:3px 0 0;font-size:0.82rem;">
-            I-broadcast dayon ang ferry arrival updates, weather alerts, night-fare notice, o club announcements ngadto sa mga Pasahero ug/o Riders.
-          </p>
-        </div>
-        <span id="admin-advisory-status-pill" class="{% if club_advisory.show_customers or club_advisory.show_riders %}ccrc-adv-status-live{% elif club_advisory.is_expired %}ccrc-adv-status-expired{% else %}ccrc-adv-status-off{% endif %}">
-          {% if club_advisory.show_customers or club_advisory.show_riders %}
-            🟢 LIVE BROADCASTING
-          {% elif club_advisory.is_expired %}
-            ⏰ EXPIRED
-          {% else %}
-            ⚪ OFF / HIDDEN
-          {% endif %}
-        </span>
-      </div>
-
-      <div class="ccrc-advisory-presets-row" style="margin-bottom:12px;">
-        <span class="ccrc-advisory-presets-label">Quick Templates:</span>
-        <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('ferry', '⛴️ FastCat / Ferry Arrival at Benoni &amp; Balbagon', 'Naay bag-ong dunggo nga barko sa Benoni / Balbagon Port. Daghan pasahero nangita og sakay — online na mga CCRC Riders!')">⛴️ Ferry Arrival</button>
-        <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('weather', '🌧️ Weather &amp; Slippery Road Advisory', 'Nag-ulan sa pipila ka barangay sa Camiguin. Palihug mag-amping sa pagmaneho ug pag-andam og kapote.')">🌧️ Weather Alert</button>
-        <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('night_fare', '🌙 Night-Time Dispatch Notice', 'Palihug timan-i ang night-time dispatch guidelines ug siguroha nga siga ang headlight ug tail light sa motor.')">🌙 Night Notice</button>
-        <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('urgent', '🚨 Important Club Meeting / Notice', 'Palihug tan-awa ang bag-ong pahibalo gikan sa Camiguin Centric Riders Club Officers.')">🚨 Club Notice</button>
-      </div>
-
-      <form id="admin-advisory-form">
-        <div class="ccrc-advisory-form-grid">
-          <div class="form-group">
-            <label for="adv-category">Category / Banner Style</label>
-            <select id="adv-category" name="category">
-              <option value="info" {% if club_advisory.category == 'info' %}selected{% endif %}>📢 Club Advisory (Orange)</option>
-              <option value="ferry" {% if club_advisory.category == 'ferry' %}selected{% endif %}>⛴️ Ferry &amp; Port Schedule (Blue)</option>
-              <option value="weather" {% if club_advisory.category == 'weather' %}selected{% endif %}>🌧️ Weather &amp; Road Alert (Amber)</option>
-              <option value="night_fare" {% if club_advisory.category == 'night_fare' %}selected{% endif %}>🌙 Night-Fare Notice (Indigo)</option>
-              <option value="promo" {% if club_advisory.category == 'promo' %}selected{% endif %}>🎉 Club Promo / Update (Green)</option>
-              <option value="urgent" {% if club_advisory.category == 'urgent' %}selected{% endif %}>🚨 Urgent Club Notice (Red)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="adv-title">Announcement Title *</label>
-            <input type="text" id="adv-title" name="title" maxlength="140" value="{{ club_advisory.title or 'Camiguin Centric Advisory' }}" placeholder="e.g. Ferry Arrival Advisory / Club Meeting">
-          </div>
-          <div class="form-group">
-            <label for="adv-expires-at" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span>Auto-Expire Time (Optional)</span>
-              <button type="button" onclick="const el=document.getElementById('adv-expires-at');if(el)el.value='';" style="background:none;border:none;color:#0284c7;font-size:0.75rem;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;">Clear</button>
-            </label>
-            <input type="datetime-local" id="adv-expires-at" name="expires_at" value="{{ '' if club_advisory.is_expired else (club_advisory.expires_at or '') }}" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.9rem;">
-          </div>
-        </div>
-
+      <form id="admin-login-form" class="admin-login-form">
         <div class="form-group">
-          <label for="adv-message">Broadcast Message *</label>
-          <textarea id="adv-message" name="message" rows="2" maxlength="1000" placeholder="Isulat dinhi ang mensahe nga makita sa mga Pasahero ug Riders...">{{ club_advisory.message or '' }}</textarea>
+          <label for="admin-pwd">Admin Password *</label>
+          <input type="password" id="admin-pwd" required placeholder="Enter admin password" autofocus>
         </div>
-
-        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:12px;">
-          <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;margin:0;font-size:0.86rem;">
-            <input type="checkbox" id="adv-show-customers" {% if club_advisory.raw_show_customers %}checked{% endif %} style="width:17px;height:17px;accent-color:var(--primary);">
-            <span>👥 Show to <strong>Passengers / Customers</strong> (Booking Home)</span>
-          </label>
-          <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;margin:0;font-size:0.86rem;">
-            <input type="checkbox" id="adv-show-riders" {% if club_advisory.raw_show_riders %}checked{% endif %} style="width:17px;height:17px;accent-color:var(--primary);">
-            <span>🛵 Show to <strong>CCRC Riders</strong> (Rider Dispatch Hub)</span>
-          </label>
-        </div>
-
-        <div id="advisory-save-feedback" class="alert-success hidden" style="margin-bottom:10px;"></div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="submit" id="broadcast-advisory-btn" class="btn btn-primary" style="flex:2;min-width:200px;padding:10px 16px;">
-            📢 Broadcast Live Advisory Now
-          </button>
-          <button type="button" id="clear-advisory-btn" class="btn btn-outline" style="flex:1;min-width:140px;padding:10px 14px;border-color:#ef4444;color:#dc2626;" onclick="clearClubAdvisory()">
-            🗑️ Turn Off / Clear
-          </button>
-        </div>
+        <div id="admin-login-err" class="alert-error hidden" style="margin-bottom:12px;"></div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg admin-login-submit">
+          <span>Unlock Admin Dashboard</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
       </form>
     </div>
+  </div>
+  {% else %}
+  {% set pending_riders = riders | selectattr('status', 'equalto', 'pending') | list %}
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;">
-      <!-- Tariff Settings Card -->
-      <div class="card" style="padding:16px;">
-        <h3 style="margin-top:0;font-size:1.1rem;display:flex;align-items:center;gap:6px;">
-          <span>⚖️</span> Fare Matrix &amp; Tariff Settings
-        </h3>
-        <form id="admin-settings-form">
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label for="set-base-fare">Base Meter Fare (₱) *</label>
-              <input type="number" id="set-base-fare" name="base_fare" value="{{ settings.base_fare }}" required step="any" min="20">
-            </div>
-            <div class="form-group">
-              <label for="set-base-km">Covered Base Distance (km) *</label>
-              <input type="number" id="set-base-km" name="base_km" value="{{ settings.base_km }}" required step="0.5" min="1">
-            </div>
+  <!-- Mobile / Tablet Dimmed Drawer Backdrop -->
+  <div id="admin-nav-backdrop" class="admin-nav-backdrop" onclick="closeAdminDrawer()" aria-hidden="true"></div>
+
+  <div id="admin-shell" class="admin-shell">
+    <!-- Slide-Out Navigation Drawer (Mobile/Tablet) & Collapsible Sidebar (Desktop) -->
+    <aside id="admin-nav-drawer" class="admin-nav-drawer" aria-label="Admin Navigation Menu">
+      <div class="admin-drawer-head">
+        <div class="admin-drawer-brand">
+          <img src="/static/icons/logo.png?v=3" alt="{{ club.name }}" class="admin-drawer-logo">
+          <div class="admin-drawer-brand-text">
+            <span class="admin-drawer-title">CCRC Dispatch</span>
+            <span class="admin-drawer-sub">Operations Console</span>
           </div>
-
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label for="set-per-km">Per Km Rate (₱/km) *</label>
-              <input type="number" id="set-per-km" name="per_km_rate" value="{{ settings.per_km_rate }}" required step="any" min="5">
-            </div>
-            <div class="form-group">
-              <label for="set-min-fare">Minimum Trip Fare (₱) *</label>
-              <input type="number" id="set-min-fare" name="min_fare" value="{{ settings.min_fare }}" required step="any" min="20">
-            </div>
-          </div>
-
-          <h4 style="margin:14px 0 8px;font-size:0.92rem;color:#334155;">Additional Surcharges (₱)</h4>
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label for="set-pabili-fee">Pabili / Buy-For-Me Fee</label>
-              <input type="number" id="set-pabili-fee" name="pabili_service_fee" value="{{ settings.pabili_service_fee }}" step="any" min="0">
-            </div>
-            <div class="form-group">
-              <label for="set-pasugo-fee">Pasugo / Errand Fee</label>
-              <input type="number" id="set-pasugo-fee" name="pasugo_service_fee" value="{{ settings.pasugo_service_fee }}" step="any" min="0">
-            </div>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label for="set-queuing-fee">Queuing / Waiting Fee</label>
-              <input type="number" id="set-queuing-fee" name="queuing_fee" value="{{ settings.queuing_fee }}" step="any" min="0">
-            </div>
-            <div class="form-group">
-              <label for="set-hinterland-fee">Mountain / Trail Surcharge</label>
-              <input type="number" id="set-hinterland-fee" name="hinterland_fee" value="{{ settings.hinterland_fee }}" step="any" min="0">
-            </div>
-          </div>
-
-          <h4 style="margin:14px 0 8px;font-size:0.92rem;color:#0f766e;">🏝️ Fixed Package Rates (₱)</h4>
-          <div class="form-group">
-            <label for="set-tour-guide-rate">1-Day Tour Guide Fixed Package Rate (₱ / Tour Guide / Day)</label>
-            <input type="number" id="set-tour-guide-rate" name="tour_guide_day_rate" value="{{ settings.get('tour_guide_day_rate', '1500') }}" step="any" min="100">
-            <small class="text-muted" style="display:block;margin-top:3px;font-size:0.75rem;">
-              Direct fixed rate (no per-KM estimate) when a customer books a 1-Day Tour Guide.
-            </small>
-          </div>
-
-          <div id="settings-save-success" class="alert-success hidden" style="margin-top:10px;">Fare settings saved successfully!</div>
-          <button type="submit" id="save-settings-btn" class="btn btn-primary btn-block" style="margin-top:12px;padding:10px;">Save Taripa Settings</button>
-        </form>
+        </div>
+        <button type="button" id="admin-drawer-close-btn" class="admin-drawer-close" onclick="closeAdminDrawer()" aria-label="Close navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
-      <!-- Backup & Restore Card -->
-      <div class="card" style="padding:16px;">
-        <h3 style="margin-top:0;font-size:1.1rem;display:flex;align-items:center;gap:6px;">
-          <span>💾</span> System Data Backup &amp; Restore
-        </h3>
-        <p class="text-muted" style="font-size:0.82rem;margin-top:2px;">
-          I-backup o i-restore ang tanan data sa club (Riders, Bookings, Chats, Reviews, Settings).
-        </p>
+      <div class="admin-drawer-status-strip">
+        {% if db_backend == 'postgresql' %}
+          <span class="admin-drawer-db-pill is-cloud">
+            <span class="admin-status-dot is-emerald" aria-hidden="true"></span>
+            <span>PostgreSQL Cloud</span>
+          </span>
+        {% else %}
+          <span class="admin-drawer-db-pill is-local">
+            <span class="admin-status-dot is-amber" aria-hidden="true"></span>
+            <span>SQLite Local</span>
+          </span>
+        {% endif %}
+        <span class="admin-drawer-online-pill">{{ stats.online_riders }}/{{ stats.total_riders }} online</span>
+      </div>
 
-        <!-- Export Backup (Native Save-To Picker: Downloads / Device Storage / Google Drive) -->
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px;">
-          <strong style="font-size:0.9rem;display:block;margin-bottom:2px;">Save Backup (Device / Google Drive)</strong>
-          <small id="backup-picker-hint" class="text-muted" style="font-size:0.76rem;display:block;margin-bottom:10px;line-height:1.4;">
-            Mo-abli sa <strong>Save to</strong> aron makapili ka asa i-save — <strong>Downloads</strong>, <strong>Phone Storage</strong>, o <strong>Google Drive</strong> folder.
-          </small>
+      <nav class="admin-drawer-nav" role="tablist" aria-label="Admin Sections">
+        <div class="admin-drawer-section-label">Dispatch &amp; Operations</div>
 
-          <button type="button" id="admin-backup-action-btn" class="btn btn-primary btn-sm btn-block" onclick="runAdminBackup()" style="padding:10px 12px;font-weight:700;border-radius:8px;cursor:pointer;">
-            💾 Save Backup (Pili-a Asa I-save)
+        <button type="button" class="admin-nav-item admin-tab-btn active" data-tab="riders" data-title="Club Riders" data-subtitle="Drivers &amp; verification" data-count="{{ riders|length }}" onclick="switchAdminTab('riders', true)" role="tab" aria-selected="true">
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
+          </span>
+          <span class="admin-nav-copy">
+            <span class="admin-nav-label">Club Riders</span>
+            <span class="admin-nav-hint">Drivers &amp; approvals</span>
+          </span>
+          <span class="admin-nav-badges">
+            {% if (stats.pending_riders or 0) > 0 %}
+              <span class="admin-nav-pending-pill" title="Pending approval">{{ stats.pending_riders }}</span>
+            {% endif %}
+            <span class="tab-count-badge">{{ riders|length }}</span>
+          </span>
+        </button>
+
+        <button type="button" class="admin-nav-item admin-tab-btn" data-tab="bookings" data-title="Live Bookings" data-subtitle="Active &amp; recent trips" data-count="{{ bookings|length }}" onclick="switchAdminTab('bookings', true)" role="tab" aria-selected="false">
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
+          </span>
+          <span class="admin-nav-copy">
+            <span class="admin-nav-label">Live Bookings</span>
+            <span class="admin-nav-hint">Dispatch &amp; route monitor</span>
+          </span>
+          <span class="admin-nav-badges">
+            <span class="tab-count-badge">{{ bookings|length }}</span>
+          </span>
+        </button>
+
+        <button type="button" class="admin-nav-item admin-tab-btn" data-tab="ledger" data-title="Transactions Ledger" data-subtitle="Fares &amp; payment logs" data-count="{{ transactions|length }}" onclick="switchAdminTab('ledger', true)" role="tab" aria-selected="false">
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          </span>
+          <span class="admin-nav-copy">
+            <span class="admin-nav-label">Transactions Ledger</span>
+            <span class="admin-nav-hint">Revenue &amp; cash logs</span>
+          </span>
+          <span class="admin-nav-badges">
+            <span class="tab-count-badge">{{ transactions|length }}</span>
+          </span>
+        </button>
+
+        <button type="button" class="admin-nav-item admin-tab-btn" data-tab="customers" data-title="Passengers" data-subtitle="Verified customer directory" data-count="{{ customers|length }}" onclick="switchAdminTab('customers', true)" role="tab" aria-selected="false">
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <span class="admin-nav-copy">
+            <span class="admin-nav-label">Passengers</span>
+            <span class="admin-nav-hint">Accounts &amp; verification</span>
+          </span>
+          <span class="admin-nav-badges">
+            <span class="tab-count-badge">{{ customers|length }}</span>
+          </span>
+        </button>
+
+        <button type="button" class="admin-nav-item admin-tab-btn" data-tab="settings" data-title="Taripa &amp; Backup" data-subtitle="Advisory, fares &amp; system" data-count="" onclick="switchAdminTab('settings', true)" role="tab" aria-selected="false">
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          </span>
+          <span class="admin-nav-copy">
+            <span class="admin-nav-label">Taripa &amp; Backup</span>
+            <span class="admin-nav-hint">Advisory, fares &amp; data</span>
+          </span>
+        </button>
+
+        <div class="admin-drawer-divider"></div>
+        <div class="admin-drawer-section-label">Quick Actions</div>
+
+        <button type="button" class="admin-nav-action" onclick="closeAdminDrawer(); window.openCcrcQrModal('main', true);">
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/><path d="M21 14v.01"/><path d="M14 21v.01"/></svg>
+          </span>
+          <span class="admin-nav-label">Share App QR</span>
+        </button>
+
+        <button type="button" class="admin-nav-action" onclick="window.location.reload()">
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          </span>
+          <span class="admin-nav-label">Refresh Live Data</span>
+        </button>
+      </nav>
+
+      <div class="admin-drawer-footer">
+        <button type="button" class="admin-drawer-logout" onclick="closeAdminDrawer(); window.ccrcAdminLogout();">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Log Out Admin</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Admin Workspace -->
+    <div class="admin-main-col page-admin-wrap">
+      <!-- Command Header Card -->
+      <section class="admin-command-hero">
+        <div class="admin-command-hero-copy">
+          <div class="admin-eyebrow-row">
+            <span class="admin-eyebrow">Operations Control Center</span>
+            {% if db_backend == 'postgresql' %}
+              <span class="admin-db-pill is-cloud" title="Database: PostgreSQL (Permanent Cloud Storage)">
+                <span class="admin-status-dot is-emerald" aria-hidden="true"></span>
+                <span>PostgreSQL Cloud</span>
+              </span>
+            {% else %}
+              <span class="admin-db-pill is-local" title="Database: SQLite">
+                <span class="admin-status-dot is-amber" aria-hidden="true"></span>
+                <span>SQLite Local</span>
+              </span>
+            {% endif %}
+          </div>
+          <h1 class="admin-head-title">Club Dispatch &amp; Admin Panel</h1>
+          <p class="admin-head-sub">Camiguin Island express riders, dispatches, &amp; tariff matrix.</p>
+          {% if db_backend != 'postgresql' %}
+            <div class="admin-db-sqlite-note">
+              I-connect ang PostgreSQL aron ma-permanente ang tanang records.
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="admin-command-hero-actions">
+          <button type="button" id="open-admin-qr-btn" onclick="window.openCcrcQrModal('main', true)" class="admin-qr-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/></svg>
+            <span>Share App QR</span>
           </button>
-
-          <!-- Shown automatically on browsers without native Save-To picker (e.g. iOS Safari / Firefox) -->
-          <button type="button" id="admin-backup-share-btn" class="btn btn-outline btn-sm btn-block hidden" onclick="runAdminBackup('share')" style="margin-top:8px;padding:8px 12px;font-weight:600;border-radius:8px;border-color:#0f172a;color:#0f172a;cursor:pointer;">
-            ☁️ Share Backup sa Cloud (Google Drive / iCloud)
+          <button type="button" class="admin-refresh-btn" onclick="window.location.reload()" title="Refresh Dashboard" aria-label="Refresh Dashboard">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
           </button>
+        </div>
+      </section>
 
-          <!-- Shown automatically when optional Google Drive Auto-Upload Webhook is configured -->
-          <button type="button" id="gdrive-webhook-upload-btn" class="btn btn-sm btn-block {% if not settings.google_drive_webhook_url %}hidden{% endif %}" onclick="runAdminBackup('webhook')" style="margin-top:8px;padding:8px 12px;font-weight:700;border-radius:8px;background:#0f172a;color:#ffffff;border:none;cursor:pointer;">
-            ☁️ 1-Click Auto-Upload sa Google Drive
-          </button>
+      <!-- Attention Banner if Riders Pending Approval -->
+      {% if pending_riders | length > 0 %}
+        <div class="admin-attention-banner" onclick="switchAdminTab('riders')" role="button" tabindex="0">
+          <div class="admin-attention-left">
+            <span class="admin-attention-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            <div>
+              <strong>Mahinungdanong Pahibalo:</strong> May <strong>{{ pending_riders | length }}</strong> ka nag-apply nga rider nga naghulat sa imong pag-verify sa personal.
+            </div>
+          </div>
+          <span class="admin-attention-cta">I-review Karon &rarr;</span>
+        </div>
+      {% endif %}
 
-          <div id="gdrive-status-msg" class="hidden" style="margin-top:8px;padding:8px 10px;border-radius:8px;font-size:0.78rem;line-height:1.4;"></div>
+      <!-- Executive KPI Metrics Grid -->
+      <section class="admin-kpi-bar" aria-label="Key Performance Metrics">
+        <div class="admin-kpi-chip{% if stats.pending_riders > 0 %} is-alert{% endif %}" onclick="switchAdminTab('riders')" role="button" tabindex="0">
+          <div class="kpi-top-row">
+            <span class="kpi-label">Pending Riders</span>
+            <span class="kpi-icon-badge is-amber" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+          </div>
+          <div class="kpi-val" style="color:#d97706;">{{ stats.pending_riders or 0 }}</div>
+          <small>Need in-person check</small>
+        </div>
 
-          <details style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;font-size:0.76rem;">
-            <summary style="cursor:pointer;font-weight:700;color:#0284c7;">⚙️ Optional: Google Drive Auto-Upload Webhook</summary>
-            <div style="margin-top:8px;">
-              <div id="backup-webhook-summary" style="margin-bottom:6px;color:#475569;line-height:1.35;">
-                {% if settings.google_drive_webhook_url %}
-                  <strong style="color:#065f46;">🟢 Auto-Upload Connected:</strong> Pwede nimo gamiton ang 1-Click Auto-Upload button sa taas.
+        <div class="admin-kpi-chip" onclick="switchAdminTab('riders')" role="button" tabindex="0">
+          <div class="kpi-top-row">
+            <span class="kpi-label">Online Riders</span>
+            <span class="kpi-icon-badge is-emerald" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </span>
+          </div>
+          <div class="kpi-val" style="color:#16a34a;">{{ stats.online_riders }} <span class="kpi-val-denom">/ {{ stats.total_riders }}</span></div>
+          <small>Active club members</small>
+        </div>
+
+        <div class="admin-kpi-chip" onclick="switchAdminTab('bookings')" role="button" tabindex="0">
+          <div class="kpi-top-row">
+            <span class="kpi-label">Active Trips</span>
+            <span class="kpi-icon-badge is-orange" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+            </span>
+          </div>
+          <div class="kpi-val" style="color:var(--primary-hover, #ea580c);">{{ stats.active_now }}</div>
+          <small>Live on road</small>
+        </div>
+
+        <div class="admin-kpi-chip" onclick="switchAdminTab('bookings')" role="button" tabindex="0">
+          <div class="kpi-top-row">
+            <span class="kpi-label">Completed</span>
+            <span class="kpi-icon-badge is-sky" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </div>
+          <div class="kpi-val" style="color:#0284c7;">{{ stats.completed }}</div>
+          <small>Delivered safely</small>
+        </div>
+
+        <div class="admin-kpi-chip" onclick="switchAdminTab('ledger')" role="button" tabindex="0">
+          <div class="kpi-top-row">
+            <span class="kpi-label">Island Revenue</span>
+            <span class="kpi-icon-badge is-teal" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </span>
+          </div>
+          <div class="kpi-val" style="color:#059669;">₱{{ "%.0f"|format(stats.total_revenue or 0) }}</div>
+          <small>Cash: ₱{{ "%.0f"|format(fin_summary.cash_revenue or 0) }}</small>
+        </div>
+
+        <div class="admin-kpi-chip" onclick="switchAdminTab('customers')" role="button" tabindex="0">
+          <div class="kpi-top-row">
+            <span class="kpi-label">Passengers</span>
+            <span class="kpi-icon-badge is-slate" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+          </div>
+          <div class="kpi-val" style="color:#0d9488;">{{ stats.verified_customers or 0 }} <span class="kpi-val-denom">/ {{ stats.total_customers or 0 }}</span></div>
+          <small>Verified legit users</small>
+        </div>
+      </section>
+
+      <!-- Active Section Indicator Bar (Cleanly replaces cramped horizontal scroll tabs) -->
+      <div class="admin-active-bar">
+        <div class="admin-active-bar-left">
+          <span class="admin-active-indicator" aria-hidden="true"></span>
+          <div class="admin-active-copy">
+            <div class="admin-active-title-row">
+              <span id="admin-active-title" class="admin-active-title">Club Riders</span>
+              <span id="admin-active-count" class="admin-active-count">{{ riders|length }}</span>
+            </div>
+            <span id="admin-active-subtitle" class="admin-active-subtitle">Drivers &amp; verification</span>
+          </div>
+        </div>
+        <button type="button" id="admin-inline-menu-btn" class="admin-inline-menu-btn" onclick="toggleAdminDrawer()" aria-label="Switch admin section">
+          <span class="admin-inline-menu-lines" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </span>
+          <span>Menu</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: RIDERS PANE -->
+      <div id="pane-riders" class="admin-tab-pane">
+        <div class="admin-panel-card">
+          <div class="admin-panel-head">
+            <div class="admin-panel-title-group">
+              <h2 class="admin-panel-title">Registered Club Riders <span class="admin-panel-count">({{ riders|length }})</span></h2>
+              <p class="admin-panel-desc">Manage driver approvals, online dispatch status, and account credentials.</p>
+            </div>
+            {% if (stats.pending_riders or 0) > 0 %}
+              <span class="admin-pill is-warning">
+                <span class="admin-status-dot is-amber" aria-hidden="true"></span>
+                <span>{{ stats.pending_riders }} Pending Verification</span>
+              </span>
+            {% endif %}
+          </div>
+
+          {% if pending_riders | length > 0 %}
+            <div class="admin-info-callout">
+              <strong>Pahibalo sa Admin:</strong> Palihug seguroha nga personal silang moadto sa opisina dala ang ilang <strong>Driver's License, OR/CR, ug motorsiklo</strong> para sa physical inspection sa dili pa i-click ang Approve.
+            </div>
+          {% endif %}
+
+          <!-- Desktop Table View -->
+          <div class="table-wrap admin-desktop-view admin-table-shell">
+            <table class="data-table admin-data-table">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>Rider &amp; Photo</th>
+                  <th>License No.</th>
+                  <th>Bike / Plate</th>
+                  <th>Town</th>
+                  <th style="text-align:right;">Admin Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in riders %}
+                <tr class="{% if r.status == 'pending' %}is-row-pending{% endif %}">
+                  <td>
+                    {% if r.is_online == 1 and r.status == 'active' %}
+                      <span class="admin-pill is-success"><span class="admin-status-dot is-emerald"></span>Online</span>
+                    {% elif r.status == 'pending' %}
+                      <span class="admin-pill is-warning"><span class="admin-status-dot is-amber"></span>Pending</span>
+                    {% else %}
+                      <span class="admin-pill is-muted"><span class="admin-status-dot is-slate"></span>Offline</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div class="admin-person-cell">
+                      {% if r.avatar_url %}
+                        <a href="{{ r.avatar_url }}" target="_blank" title="View Full Profile Photo" class="admin-avatar-link">
+                          <img src="{{ r.avatar_url }}" alt="{{ r.name }}" class="admin-avatar-img">
+                        </a>
+                      {% else %}
+                        <span class="admin-avatar-fallback">{{ (r.name or 'R')[:1]|upper }}</span>
+                      {% endif %}
+                      <div>
+                        <strong class="admin-person-name">{{ r.name }}</strong>
+                        <div><a href="tel:{{ r.phone }}" class="admin-phone-link">{{ r.phone }}</a></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="admin-mono-tag">{{ r.license_no or 'N/A' }}</span>
+                  </td>
+                  <td>
+                    <span class="admin-cell-primary">{{ r.bike_model }}</span>
+                    <div class="admin-cell-sub">{{ r.plate_number }}</div>
+                  </td>
+                  <td><span class="admin-cell-primary">{{ r.municipality }}</span></td>
+                  <td class="admin-table-actions">
+                    {% if r.status == 'pending' %}
+                      <button type="button" class="admin-act-btn is-approve" onclick="setRiderStatus({{ r.id }}, 'active')">Approve</button>
+                      <button type="button" class="admin-act-btn is-danger-solid" onclick="setRiderStatus({{ r.id }}, 'rejected')">Reject</button>
+                    {% elif r.status == 'active' %}
+                      <button type="button" class="admin-act-btn is-danger-outline" onclick="setRiderStatus({{ r.id }}, 'suspended')">Deactivate</button>
+                    {% else %}
+                      <button type="button" class="admin-act-btn is-approve-outline" onclick="setRiderStatus({{ r.id }}, 'active')">Approve</button>
+                    {% endif %}
+                    <button type="button" class="admin-act-btn is-warn" data-name="{{ r.name }}" onclick="adminResetRiderPassword({{ r.id }}, this.dataset.name)">Reset Pwd</button>
+                    <button type="button" class="admin-act-btn is-danger-soft" data-name="{{ r.name }}" onclick="deleteRider({{ r.id }}, this.dataset.name)">Delete</button>
+                  </td>
+                </tr>
                 {% else %}
-                  Optional lang ni kung gusto ka'g 1-click auto-upload nga dili na moagi sa <strong>Save to</strong>.
+                <tr><td colspan="6" class="admin-empty-cell">No riders registered yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Cards View -->
+          <div class="admin-mobile-view">
+            {% for r in riders %}
+            <div class="mobile-record-card{% if r.status == 'pending' %} is-pending-card{% endif %}">
+              <div class="mobile-record-row-top">
+                <div class="admin-person-cell">
+                  {% if r.avatar_url %}
+                    <a href="{{ r.avatar_url }}" target="_blank" class="admin-avatar-link">
+                      <img src="{{ r.avatar_url }}" alt="{{ r.name }}" class="admin-avatar-img is-lg">
+                    </a>
+                  {% else %}
+                    <span class="admin-avatar-fallback is-lg">{{ (r.name or 'R')[:1]|upper }}</span>
+                  {% endif %}
+                  <div>
+                    <strong class="admin-person-name">{{ r.name }}</strong>
+                    <div>
+                      <a href="tel:{{ r.phone }}" class="admin-phone-link">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        <span>{{ r.phone }}</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  {% if r.is_online == 1 and r.status == 'active' %}
+                    <span class="admin-pill is-success"><span class="admin-status-dot is-emerald"></span>Online</span>
+                  {% elif r.status == 'pending' %}
+                    <span class="admin-pill is-warning"><span class="admin-status-dot is-amber"></span>Pending</span>
+                  {% else %}
+                    <span class="admin-pill is-muted"><span class="admin-status-dot is-slate"></span>Offline</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="admin-record-meta-strip">
+                <span><strong>{{ r.bike_model }}</strong> ({{ r.plate_number }})</span>
+                <span class="admin-meta-sep">&bull;</span>
+                <span>Lic: <code>{{ r.license_no or 'N/A' }}</code></span>
+                <span class="admin-meta-sep">&bull;</span>
+                <span>{{ r.municipality }}</span>
+              </div>
+
+              <div class="mobile-actions-wrap">
+                {% if r.status == 'pending' %}
+                  <button type="button" class="btn btn-sm admin-act-btn is-approve" onclick="setRiderStatus({{ r.id }}, 'active')">Approve</button>
+                  <button type="button" class="btn btn-sm admin-act-btn is-danger-solid" onclick="setRiderStatus({{ r.id }}, 'rejected')">Reject</button>
+                {% elif r.status == 'active' %}
+                  <button type="button" class="btn btn-sm admin-act-btn is-danger-outline" onclick="setRiderStatus({{ r.id }}, 'suspended')">Deactivate</button>
+                {% else %}
+                  <button type="button" class="btn btn-sm admin-act-btn is-approve-outline" onclick="setRiderStatus({{ r.id }}, 'active')">Approve</button>
                 {% endif %}
+                <button type="button" class="btn btn-sm admin-act-btn is-warn" data-name="{{ r.name }}" onclick="adminResetRiderPassword({{ r.id }}, this.dataset.name)">Reset Pwd</button>
+                <button type="button" class="btn btn-sm admin-act-btn is-danger-soft" data-name="{{ r.name }}" onclick="deleteRider({{ r.id }}, this.dataset.name)">Delete</button>
               </div>
-              <input type="url" id="set-gdrive-webhook" value="{{ settings.google_drive_webhook_url or '' }}" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:7px 9px;font-size:0.78rem;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#0f172a;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;">
-                <a href="javascript:void(0)" onclick="openGdriveGuideModal()" style="color:#0284c7;font-weight:600;text-decoration:underline;">Unsaon kini? &rarr;</a>
-                <button type="button" id="save-gdrive-webhook-btn" onclick="saveGdriveWebhook()" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;border-radius:6px;padding:5px 10px;font-size:0.75rem;font-weight:700;cursor:pointer;">Save Webhook</button>
+            </div>
+            {% else %}
+            <div class="admin-empty-state">No riders registered yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BOOKINGS PANE -->
+      <div id="pane-bookings" class="admin-tab-pane hidden">
+        <div class="admin-panel-card">
+          <div class="admin-panel-head">
+            <div class="admin-panel-title-group">
+              <h2 class="admin-panel-title">Recent Island Bookings <span class="admin-panel-count">(Latest 50)</span></h2>
+              <p class="admin-panel-desc">Real-time dispatch feed, passenger routes, and live GPS tracking links.</p>
+            </div>
+            <span id="bookings-visible-badge" class="admin-pill is-info">
+              Showing {{ bookings|length }} of {{ bookings|length }}
+            </span>
+          </div>
+
+          <!-- Period Filter Bar: All-Time, Today, Weekly, Monthly -->
+          <div class="booking-period-bar" role="group" aria-label="Filter recent bookings by date">
+            <button type="button" class="booking-period-btn" data-period="all" onclick="filterBookingsByPeriod('all')" aria-pressed="false">
+              <span>All-Time</span>
+              <span class="period-count" id="booking-count-all">{{ bookings|length }}</span>
+            </button>
+            <button type="button" class="booking-period-btn active" data-period="today" onclick="filterBookingsByPeriod('today')" aria-pressed="true">
+              <span>Today</span>
+              <span class="period-count" id="booking-count-today">0</span>
+            </button>
+            <button type="button" class="booking-period-btn" data-period="weekly" onclick="filterBookingsByPeriod('weekly')" aria-pressed="false" title="Last 7 days">
+              <span>Weekly</span>
+              <span class="period-count" id="booking-count-weekly">0</span>
+            </button>
+            <button type="button" class="booking-period-btn" data-period="monthly" onclick="filterBookingsByPeriod('monthly')" aria-pressed="false" title="Last 30 days">
+              <span>Monthly</span>
+              <span class="period-count" id="booking-count-monthly">0</span>
+            </button>
+          </div>
+
+          <!-- Desktop Table View -->
+          <div class="table-wrap admin-desktop-view admin-table-shell">
+            <table class="data-table admin-data-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Service</th>
+                  <th>Status</th>
+                  <th>Customer</th>
+                  <th>Pickup &rarr; Dropoff</th>
+                  <th>Fare</th>
+                  <th>Rider</th>
+                  <th style="text-align:right;">Live Track</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for b in bookings %}
+                <tr class="booking-row" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}">
+                  <td>
+                    <span class="admin-mono-code">{{ b.booking_code or b.code }}</span>
+                    {% if b.created_at %}
+                      <div class="admin-cell-sub">{{ (b.created_at|string)[:16].replace('T', ' ') }}</div>
+                    {% endif %}
+                  </td>
+                  <td><span class="admin-pill is-accent">{{ b.service_type | service_label }}</span></td>
+                  <td>
+                    {% if b.status == 'completed' %}
+                      <span class="admin-pill is-success">Completed</span>
+                    {% elif b.status == 'in_progress' %}
+                      <span class="admin-pill is-accent">In Transit</span>
+                    {% elif b.status == 'accepted' %}
+                      <span class="admin-pill is-info">Rider Heading</span>
+                    {% elif b.status == 'broadcast' %}
+                      <span class="admin-pill is-warning">Broadcast</span>
+                    {% else %}
+                      <span class="admin-pill is-muted">{{ b.status }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div class="admin-inline-name">
+                      <strong>{{ b.customer_name }}</strong>
+                      {% if b.customer_verified %}
+                        <span class="admin-verified-check" title="Verified Legit Passenger">✓</span>
+                      {% endif %}
+                    </div>
+                    <a href="tel:{{ b.customer_phone }}" class="admin-cell-sub-link">{{ b.customer_phone }}</a>
+                  </td>
+                  <td class="admin-route-cell">
+                    <div class="admin-route-line"><span class="admin-route-dot is-pickup"></span><span>{{ b.pickup_address or b.pickup_location }}</span></div>
+                    <div class="admin-route-line"><span class="admin-route-dot is-dropoff"></span><span>{{ b.dropoff_address or b.dropoff_location }}</span></div>
+                  </td>
+                  <td><span class="admin-fare-val">₱{{ "%.2f"|format((b.fare_amount or b.estimated_fare or 0)|float) }}</span></td>
+                  <td>
+                    {% if b.rider_name %}
+                      <strong class="admin-cell-primary">{{ b.rider_name }}</strong>
+                      <div class="admin-cell-sub">{{ b.rider_bike }}</div>
+                    {% else %}
+                      <span class="admin-cell-sub">Unassigned</span>
+                    {% endif %}
+                  </td>
+                  <td style="text-align:right;">
+                    <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="admin-act-btn is-neutral">Track GPS</a>
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="admin-empty-cell">No bookings recorded yet.</td></tr>
+                {% endfor %}
+                <tr id="bookings-filter-empty-desktop" style="display:none;"><td colspan="8" class="admin-empty-cell">No bookings found for this period.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Cards View -->
+          <div class="admin-mobile-view">
+            {% for b in bookings %}
+            <div class="mobile-record-card booking-card" data-created-date="{{ (b.created_at|string)[:10] if b.created_at else '' }}">
+              <div class="mobile-record-row-top">
+                <div>
+                  <div class="admin-card-code-row">
+                    <span class="admin-mono-code">{{ b.booking_code or b.code }}</span>
+                    <span class="admin-pill is-accent is-xs">{{ b.service_type | service_label }}</span>
+                  </div>
+                  {% if b.created_at %}
+                    <div class="admin-cell-sub">{{ (b.created_at|string)[:16].replace('T', ' ') }}</div>
+                  {% endif %}
+                </div>
+                <div>
+                  {% if b.status == 'completed' %}
+                    <span class="admin-pill is-success">Completed</span>
+                  {% elif b.status == 'in_progress' %}
+                    <span class="admin-pill is-accent">In Transit</span>
+                  {% elif b.status == 'accepted' %}
+                    <span class="admin-pill is-info">Heading</span>
+                  {% elif b.status == 'broadcast' %}
+                    <span class="admin-pill is-warning">Broadcast</span>
+                  {% else %}
+                    <span class="admin-pill is-muted">{{ b.status }}</span>
+                  {% endif %}
+                </div>
               </div>
+
+              <div class="admin-booking-card-body">
+                <div class="admin-booking-pax-row">
+                  <span class="admin-inline-name">
+                    <span class="admin-field-label">Passenger:</span>
+                    <strong>{{ b.customer_name }}</strong>
+                    {% if b.customer_verified %}<span class="admin-verified-check" title="Verified">✓</span>{% endif %}
+                  </span>
+                  <a href="tel:{{ b.customer_phone }}" class="admin-phone-link">Call</a>
+                </div>
+                <div class="admin-route-stack">
+                  <div class="admin-route-line"><span class="admin-route-dot is-pickup"></span><span>{{ b.pickup_address or b.pickup_location }}</span></div>
+                  <div class="admin-route-line"><span class="admin-route-dot is-dropoff"></span><span>{{ b.dropoff_address or b.dropoff_location }}</span></div>
+                </div>
+                <div class="admin-record-summary-bar">
+                  <div>
+                    <span class="admin-summary-label">Assigned Rider</span>
+                    <strong class="admin-summary-val">{{ b.rider_name or 'Unassigned' }}</strong>
+                  </div>
+                  <div style="text-align:right;">
+                    <span class="admin-summary-label">Fare</span>
+                    <strong class="admin-fare-val">₱{{ "%.2f"|format((b.fare_amount or b.estimated_fare or 0)|float) }}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="admin-card-footer-action">
+                <a href="/track/{{ b.booking_code or b.code }}" target="_blank" class="admin-track-link-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span>View Real-Time Tracking &amp; Route</span>
+                </a>
+              </div>
+            </div>
+            {% else %}
+            <div class="admin-empty-state">No bookings recorded yet.</div>
+            {% endfor %}
+            <div id="bookings-filter-empty-mobile" class="admin-empty-state" style="display:none;">No bookings found for this period.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MASTER TRANSACTIONS LEDGER PANE -->
+      <div id="pane-ledger" class="admin-tab-pane hidden">
+        <div class="admin-panel-card">
+          <div class="admin-panel-head">
+            <div class="admin-panel-title-group">
+              <h2 class="admin-panel-title">Master Transactions Ledger <span class="admin-panel-count">({{ transactions|length }})</span></h2>
+              <p class="admin-panel-desc">Audit completed fares, payment methods, and linked dispatch records.</p>
+            </div>
+          </div>
+
+          <!-- Quick Search & Filter Controls -->
+          <div class="admin-filter-row">
+            <div class="admin-search-wrap">
+              <svg class="admin-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="txn-search-input" class="admin-search-input" placeholder="Search customer, rider, txn code..." onkeyup="filterTransactionsTable()">
+            </div>
+            <select id="txn-status-filter" class="admin-filter-select" onchange="filterTransactionsTable()">
+              <option value="">All Statuses</option>
+              <option value="completed">Completed</option>
+              <option value="in_progress">In Progress</option>
+              <option value="accepted">Accepted</option>
+              <option value="broadcast">Broadcast</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+
+          <!-- Desktop Table View -->
+          <div class="table-wrap admin-desktop-view admin-table-shell">
+            <table id="admin-transactions-table" class="data-table admin-data-table">
+              <thead>
+                <tr>
+                  <th>Txn Code</th>
+                  <th>Date / Time</th>
+                  <th>Passenger</th>
+                  <th>Assigned Rider</th>
+                  <th>Service</th>
+                  <th>Fare Amount</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Trip Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for t in transactions %}
+                <tr class="txn-row" data-status="{{ t.status }}" data-search="{{ t.transaction_code }} {{ t.customer_name }} {{ t.customer_phone }} {{ t.rider_name }} {{ t.booking_code }}">
+                  <td><span class="admin-mono-code">{{ t.transaction_code }}</span></td>
+                  <td class="admin-cell-sub" style="white-space:nowrap;">
+                    {{ (t.created_at|string)[:16].replace('T', ' ') if t.created_at else 'N/A' }}
+                  </td>
+                  <td>
+                    <div class="admin-inline-name">
+                      <strong>{{ t.customer_name }}</strong>
+                      {% if t.customer_verified %}
+                        <span class="admin-verified-check" title="Verified Legit Passenger">✓</span>
+                      {% endif %}
+                    </div>
+                    <a href="tel:{{ t.customer_phone }}" class="admin-cell-sub-link">{{ t.customer_phone }}</a>
+                  </td>
+                  <td>
+                    {% if t.rider_name %}
+                      <strong class="admin-cell-primary">{{ t.rider_name }}</strong>
+                    {% elif t.rider_id %}
+                      <span>Rider #{{ t.rider_id }}</span>
+                    {% else %}
+                      <span class="admin-cell-sub">Unassigned</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="admin-pill is-accent">{{ t.service_type | service_label }}</span>
+                  </td>
+                  <td>
+                    <span class="admin-fare-val">₱{{ "%.2f"|format(t.amount|float) }}</span>
+                  </td>
+                  <td>
+                    <span class="admin-mono-tag">{{ t.payment_method or 'CASH' }}</span>
+                  </td>
+                  <td>
+                    {% if t.status == 'completed' %}
+                      <span class="admin-pill is-success">Completed</span>
+                    {% elif t.status == 'in_progress' %}
+                      <span class="admin-pill is-accent">In Transit</span>
+                    {% elif t.status == 'accepted' %}
+                      <span class="admin-pill is-info">Accepted</span>
+                    {% elif t.status == 'broadcast' %}
+                      <span class="admin-pill is-warning">Pending</span>
+                    {% else %}
+                      <span class="admin-pill is-muted">{{ t.status }}</span>
+                    {% endif %}
+                  </td>
+                  <td style="text-align:right;white-space:nowrap;">
+                    <a href="/track/{{ t.booking_code }}" target="_blank" class="admin-act-btn is-neutral">
+                      {{ t.booking_code }}
+                    </a>
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="admin-empty-cell">No transactions recorded in database yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Cards View -->
+          <div class="admin-mobile-view">
+            {% for t in transactions %}
+            <div class="mobile-record-card txn-row" data-status="{{ t.status }}" data-search="{{ t.transaction_code }} {{ t.customer_name }} {{ t.customer_phone }} {{ t.rider_name }} {{ t.booking_code }}">
+              <div class="mobile-record-row-top">
+                <div>
+                  <span class="admin-mono-code">{{ t.transaction_code }}</span>
+                  <div class="admin-cell-sub">{{ (t.created_at|string)[:16].replace('T', ' ') if t.created_at else '' }}</div>
+                </div>
+                <div>
+                  {% if t.status == 'completed' %}
+                    <span class="admin-pill is-success">Completed</span>
+                  {% elif t.status == 'in_progress' %}
+                    <span class="admin-pill is-accent">In Transit</span>
+                  {% elif t.status == 'accepted' %}
+                    <span class="admin-pill is-info">Accepted</span>
+                  {% else %}
+                    <span class="admin-pill is-muted">{{ t.status }}</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="admin-record-summary-bar">
+                <div>
+                  <strong class="admin-summary-val">{{ t.customer_name }}</strong>
+                  <span class="admin-summary-label">Rider: {{ t.rider_name or 'Unassigned' }}</span>
+                </div>
+                <div style="text-align:right;">
+                  <strong class="admin-fare-val">₱{{ "%.2f"|format(t.amount|float) }}</strong>
+                  <span class="admin-summary-label" style="text-transform:uppercase;">{{ t.payment_method or 'CASH' }}</span>
+                </div>
+              </div>
+
+              <div class="admin-card-footer-action">
+                <a href="/track/{{ t.booking_code }}" target="_blank" class="admin-track-link-btn">
+                  <span>Track Booking ({{ t.booking_code }})</span>
+                </a>
+              </div>
+            </div>
+            {% else %}
+            <div class="admin-empty-state">No transactions recorded in database yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: PASSENGERS / CUSTOMERS PANE -->
+      <div id="pane-customers" class="admin-tab-pane hidden">
+        <div class="admin-panel-card">
+          <div class="admin-panel-head">
+            <div class="admin-panel-title-group">
+              <h2 class="admin-panel-title">Registered Customers Directory <span class="admin-panel-count">({{ customers|length }})</span></h2>
+              <p class="admin-panel-desc">Verify legitimate passengers, review trip activity, and manage accounts.</p>
+            </div>
+          </div>
+
+          <!-- Quick Search -->
+          <div class="admin-filter-row">
+            <div class="admin-search-wrap">
+              <svg class="admin-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="cust-search-input" class="admin-search-input" placeholder="Search customer name, phone, barangay..." onkeyup="filterCustomersTable()">
+            </div>
+          </div>
+
+          <!-- Desktop Table View -->
+          <div class="table-wrap admin-desktop-view admin-table-shell">
+            <table id="admin-customers-table" class="data-table admin-data-table">
+              <thead>
+                <tr>
+                  <th>Verification</th>
+                  <th>Passenger Name</th>
+                  <th>Phone Number</th>
+                  <th>Barangay / Town</th>
+                  <th style="text-align:center;">Rides</th>
+                  <th>Total Spent</th>
+                  <th>Last Active</th>
+                  <th style="text-align:right;">Admin Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in customers %}
+                <tr class="cust-row" data-search="{{ c.name }} {{ c.phone }} {{ c.barangay }}">
+                  <td>
+                    {% if c.is_verified %}
+                      <span class="admin-pill is-success"><span class="admin-status-dot is-emerald"></span>Verified</span>
+                    {% else %}
+                      <span class="admin-pill is-warning"><span class="admin-status-dot is-amber"></span>Unverified</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div class="admin-person-cell">
+                      {% if c.avatar_url %}
+                        <a href="{{ c.avatar_url }}" target="_blank" title="View Full Passenger Profile Photo" class="admin-avatar-link">
+                          <img src="{{ c.avatar_url }}" alt="{{ c.name }}" class="admin-avatar-img is-customer">
+                        </a>
+                      {% else %}
+                        <span class="admin-avatar-fallback is-customer">{{ (c.name or 'P')[:1]|upper }}</span>
+                      {% endif %}
+                      <div>
+                        <strong class="admin-person-name">{{ c.name }}</strong>
+                        {% if c.email %}
+                          <div class="admin-cell-sub">{{ c.email }}</div>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <a href="tel:{{ c.phone }}" class="admin-phone-link">{{ c.phone }}</a>
+                  </td>
+                  <td><span class="admin-cell-primary">{{ c.barangay or 'Camiguin' }}</span></td>
+                  <td style="text-align:center;font-weight:700;">{{ c.total_rides or 0 }}</td>
+                  <td>
+                    <span class="admin-fare-val">₱{{ "%.2f"|format(c.total_spent|float if c.total_spent else 0.0) }}</span>
+                  </td>
+                  <td class="admin-cell-sub" style="white-space:nowrap;">
+                    {{ (c.last_active_at|string)[:16].replace('T', ' ') if c.last_active_at else 'N/A' }}
+                  </td>
+                  <td class="admin-table-actions">
+                    {% if c.is_verified %}
+                      <button type="button" class="admin-act-btn is-danger-outline" onclick="toggleCustomerVerify({{ c.id }})">Revoke</button>
+                    {% else %}
+                      <button type="button" class="admin-act-btn is-approve" onclick="toggleCustomerVerify({{ c.id }})">Verify Legit</button>
+                    {% endif %}
+                    <button type="button" class="admin-act-btn is-warn" data-name="{{ c.name }}" onclick="adminResetCustomerPassword({{ c.id }}, this.dataset.name)">Reset Pwd</button>
+                    <button type="button" class="admin-act-btn is-danger-soft" data-name="{{ c.name }}" onclick="deleteCustomer({{ c.id }}, this.dataset.name)">Delete</button>
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="admin-empty-cell">No registered customers in database yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Cards View -->
+          <div class="admin-mobile-view">
+            {% for c in customers %}
+            <div class="mobile-record-card cust-row" data-search="{{ c.name }} {{ c.phone }} {{ c.barangay }}">
+              <div class="mobile-record-row-top">
+                <div class="admin-person-cell">
+                  {% if c.avatar_url %}
+                    <a href="{{ c.avatar_url }}" target="_blank" class="admin-avatar-link">
+                      <img src="{{ c.avatar_url }}" alt="{{ c.name }}" class="admin-avatar-img is-lg is-customer">
+                    </a>
+                  {% else %}
+                    <span class="admin-avatar-fallback is-lg is-customer">{{ (c.name or 'P')[:1]|upper }}</span>
+                  {% endif %}
+                  <div>
+                    <strong class="admin-person-name">{{ c.name }}</strong>
+                    <div>
+                      <a href="tel:{{ c.phone }}" class="admin-phone-link">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        <span>{{ c.phone }}</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  {% if c.is_verified %}
+                    <span class="admin-pill is-success"><span class="admin-status-dot is-emerald"></span>Verified</span>
+                  {% else %}
+                    <span class="admin-pill is-warning"><span class="admin-status-dot is-amber"></span>Unverified</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="admin-record-summary-bar is-compact">
+                <span class="admin-meta-loc">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span>{{ c.barangay or 'Camiguin' }}</span>
+                </span>
+                <span class="admin-meta-stats">
+                  Rides: <strong>{{ c.total_rides or 0 }}</strong> &bull; Total: <strong class="admin-fare-inline">₱{{ "%.0f"|format(c.total_spent|float if c.total_spent else 0.0) }}</strong>
+                </span>
+              </div>
+
+              <div class="mobile-actions-wrap">
+                {% if c.is_verified %}
+                  <button type="button" class="btn btn-sm admin-act-btn is-danger-outline" onclick="toggleCustomerVerify({{ c.id }})">
+                    Revoke Legit
+                  </button>
+                {% else %}
+                  <button type="button" class="btn btn-sm admin-act-btn is-approve" onclick="toggleCustomerVerify({{ c.id }})">
+                    Verify Legit
+                  </button>
+                {% endif %}
+                <button type="button" class="btn btn-sm admin-act-btn is-warn" data-name="{{ c.name }}" onclick="adminResetCustomerPassword({{ c.id }}, this.dataset.name)">
+                  Reset Pwd
+                </button>
+                <button type="button" class="btn btn-sm admin-act-btn is-danger-soft" data-name="{{ c.name }}" onclick="deleteCustomer({{ c.id }}, this.dataset.name)">
+                  Delete
+                </button>
+              </div>
+            </div>
+            {% else %}
+            <div class="admin-empty-state">No registered customers in database yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: TARIPA SETTINGS & SYSTEM BACKUP PANE -->
+      <div id="pane-settings" class="admin-tab-pane hidden">
+        <!-- Live Club Advisory & Announcement Broadcast Card -->
+        <div class="admin-panel-card ccrc-admin-advisory-card" style="margin-bottom:1rem;">
+          <div class="ccrc-admin-advisory-head">
+            <div>
+              <h2 class="admin-panel-title">Live Club Advisory &amp; Announcement Broadcast</h2>
+              <p class="admin-panel-desc">
+                I-broadcast dayon ang ferry arrival updates, weather alerts, night-fare notice, o club announcements ngadto sa mga Pasahero ug/o Riders.
+              </p>
+            </div>
+            <span id="admin-advisory-status-pill" class="{% if club_advisory.show_customers or club_advisory.show_riders %}ccrc-adv-status-live{% elif club_advisory.is_expired %}ccrc-adv-status-expired{% else %}ccrc-adv-status-off{% endif %}">
+              {% if club_advisory.show_customers or club_advisory.show_riders %}
+                🟢 LIVE BROADCASTING
+              {% elif club_advisory.is_expired %}
+                ⏰ EXPIRED
+              {% else %}
+                ⚪ OFF / HIDDEN
+              {% endif %}
+            </span>
+          </div>
+
+          <div class="ccrc-advisory-presets-row" style="margin-bottom:12px;">
+            <span class="ccrc-advisory-presets-label">Quick Templates:</span>
+            <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('ferry', '⛴️ FastCat / Ferry Arrival at Benoni &amp; Balbagon', 'Naay bag-ong dunggo nga barko sa Benoni / Balbagon Port. Daghan pasahero nangita og sakay — online na mga CCRC Riders!')">⛴️ Ferry Arrival</button>
+            <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('weather', '🌧️ Weather &amp; Slippery Road Advisory', 'Nag-ulan sa pipila ka barangay sa Camiguin. Palihug mag-amping sa pagmaneho ug pag-andam og kapote.')">🌧️ Weather Alert</button>
+            <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('night_fare', '🌙 Night-Time Dispatch Notice', 'Palihug timan-i ang night-time dispatch guidelines ug siguroha nga siga ang headlight ug tail light sa motor.')">🌙 Night Notice</button>
+            <button type="button" class="ccrc-preset-chip" onclick="applyAdvisoryPreset('urgent', '🚨 Important Club Meeting / Notice', 'Palihug tan-awa ang bag-ong pahibalo gikan sa Camiguin Centric Riders Club Officers.')">🚨 Club Notice</button>
+          </div>
+
+          <form id="admin-advisory-form">
+            <div class="ccrc-advisory-form-grid">
+              <div class="form-group">
+                <label for="adv-category">Category / Banner Style</label>
+                <select id="adv-category" name="category">
+                  <option value="info" {% if club_advisory.category == 'info' %}selected{% endif %}>📢 Club Advisory (Orange)</option>
+                  <option value="ferry" {% if club_advisory.category == 'ferry' %}selected{% endif %}>⛴️ Ferry &amp; Port Schedule (Blue)</option>
+                  <option value="weather" {% if club_advisory.category == 'weather' %}selected{% endif %}>🌧️ Weather &amp; Road Alert (Amber)</option>
+                  <option value="night_fare" {% if club_advisory.category == 'night_fare' %}selected{% endif %}>🌙 Night-Fare Notice (Indigo)</option>
+                  <option value="promo" {% if club_advisory.category == 'promo' %}selected{% endif %}>🎉 Club Promo / Update (Green)</option>
+                  <option value="urgent" {% if club_advisory.category == 'urgent' %}selected{% endif %}>🚨 Urgent Club Notice (Red)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="adv-title">Announcement Title *</label>
+                <input type="text" id="adv-title" name="title" maxlength="140" value="{{ club_advisory.title or 'Camiguin Centric Advisory' }}" placeholder="e.g. Ferry Arrival Advisory / Club Meeting">
+              </div>
+              <div class="form-group">
+                <label for="adv-expires-at" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <span>Auto-Expire Time (Optional)</span>
+                  <button type="button" onclick="const el=document.getElementById('adv-expires-at');if(el)el.value='';" style="background:none;border:none;color:#0284c7;font-size:0.75rem;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;">Clear</button>
+                </label>
+                <input type="datetime-local" id="adv-expires-at" name="expires_at" value="{{ '' if club_advisory.is_expired else (club_advisory.expires_at or '') }}" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.9rem;">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="adv-message">Broadcast Message *</label>
+              <textarea id="adv-message" name="message" rows="2" maxlength="1000" placeholder="Isulat dinhi ang mensahe nga makita sa mga Pasahero ug Riders...">{{ club_advisory.message or '' }}</textarea>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:12px;">
+              <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;margin:0;font-size:0.86rem;">
+                <input type="checkbox" id="adv-show-customers" {% if club_advisory.raw_show_customers %}checked{% endif %} style="width:17px;height:17px;accent-color:var(--primary);">
+                <span>Show to <strong>Passengers / Customers</strong> (Booking Home)</span>
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;margin:0;font-size:0.86rem;">
+                <input type="checkbox" id="adv-show-riders" {% if club_advisory.raw_show_riders %}checked{% endif %} style="width:17px;height:17px;accent-color:var(--primary);">
+                <span>Show to <strong>CCRC Riders</strong> (Rider Dispatch Hub)</span>
+              </label>
+            </div>
+
+            <div id="advisory-save-feedback" class="alert-success hidden" style="margin-bottom:10px;"></div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="submit" id="broadcast-advisory-btn" class="btn btn-primary" style="flex:2;min-width:200px;padding:10px 16px;">
+                Broadcast Live Advisory Now
+              </button>
+              <button type="button" id="clear-advisory-btn" class="btn btn-outline" style="flex:1;min-width:140px;padding:10px 14px;border-color:#ef4444;color:#dc2626;" onclick="clearClubAdvisory()">
+                Turn Off / Clear
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="admin-settings-grid">
+          <!-- Tariff Settings Card -->
+          <div class="admin-panel-card">
+            <div class="admin-panel-head" style="margin-bottom:14px;">
+              <div class="admin-panel-title-group">
+                <h2 class="admin-panel-title">Fare Matrix &amp; Tariff Settings</h2>
+                <p class="admin-panel-desc">Configure base rates, per-km distance charges, and fixed tour rates.</p>
+              </div>
+            </div>
+            <form id="admin-settings-form">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="set-base-fare">Base Meter Fare (₱) *</label>
+                  <input type="number" id="set-base-fare" name="base_fare" value="{{ settings.base_fare }}" required step="any" min="20">
+                </div>
+                <div class="form-group">
+                  <label for="set-base-km">Covered Base Distance (km) *</label>
+                  <input type="number" id="set-base-km" name="base_km" value="{{ settings.base_km }}" required step="0.5" min="1">
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="set-per-km">Per Km Rate (₱/km) *</label>
+                  <input type="number" id="set-per-km" name="per_km_rate" value="{{ settings.per_km_rate }}" required step="any" min="5">
+                </div>
+                <div class="form-group">
+                  <label for="set-min-fare">Minimum Trip Fare (₱) *</label>
+                  <input type="number" id="set-min-fare" name="min_fare" value="{{ settings.min_fare }}" required step="any" min="20">
+                </div>
+              </div>
+
+              <h4 class="admin-sub-heading">Additional Surcharges (₱)</h4>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="set-pabili-fee">Pabili / Buy-For-Me Fee</label>
+                  <input type="number" id="set-pabili-fee" name="pabili_service_fee" value="{{ settings.pabili_service_fee }}" step="any" min="0">
+                </div>
+                <div class="form-group">
+                  <label for="set-pasugo-fee">Pasugo / Errand Fee</label>
+                  <input type="number" id="set-pasugo-fee" name="pasugo_service_fee" value="{{ settings.pasugo_service_fee }}" step="any" min="0">
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="set-queuing-fee">Queuing / Waiting Fee</label>
+                  <input type="number" id="set-queuing-fee" name="queuing_fee" value="{{ settings.queuing_fee }}" step="any" min="0">
+                </div>
+                <div class="form-group">
+                  <label for="set-hinterland-fee">Mountain / Trail Surcharge</label>
+                  <input type="number" id="set-hinterland-fee" name="hinterland_fee" value="{{ settings.hinterland_fee }}" step="any" min="0">
+                </div>
+              </div>
+
+              <h4 class="admin-sub-heading is-teal">Fixed Package Rates (₱)</h4>
+              <div class="form-group">
+                <label for="set-tour-guide-rate">1-Day Tour Guide Fixed Package Rate (₱ / Tour Guide / Day)</label>
+                <input type="number" id="set-tour-guide-rate" name="tour_guide_day_rate" value="{{ settings.get('tour_guide_day_rate', '1500') }}" step="any" min="100">
+                <small class="text-muted" style="display:block;margin-top:3px;font-size:0.75rem;">
+                  Direct fixed rate (no per-KM estimate) when a customer books a 1-Day Tour Guide.
+                </small>
+              </div>
+
+              <div id="settings-save-success" class="alert-success hidden" style="margin-top:10px;">Fare settings saved successfully!</div>
+              <button type="submit" id="save-settings-btn" class="btn btn-primary btn-block" style="margin-top:12px;padding:10px;">Save Taripa Settings</button>
+            </form>
+          </div>
+
+          <!-- Backup & Restore Card -->
+          <div class="admin-panel-card">
+            <div class="admin-panel-head" style="margin-bottom:14px;">
+              <div class="admin-panel-title-group">
+                <h2 class="admin-panel-title">System Data Backup &amp; Restore</h2>
+                <p class="admin-panel-desc">
+                  I-backup o i-restore ang tanan data sa club (Riders, Bookings, Chats, Reviews, Settings).
+                </p>
+              </div>
+            </div>
+
+            <!-- Export Backup (Native Save-To Picker: Downloads / Device Storage / Google Drive) -->
+            <div class="admin-sub-box">
+              <strong style="font-size:0.9rem;display:block;margin-bottom:2px;">Save Backup (Device / Google Drive)</strong>
+              <small id="backup-picker-hint" class="text-muted" style="font-size:0.76rem;display:block;margin-bottom:10px;line-height:1.4;">
+                Mo-abli sa <strong>Save to</strong> aron makapili ka asa i-save — <strong>Downloads</strong>, <strong>Phone Storage</strong>, o <strong>Google Drive</strong> folder.
+              </small>
+
+              <button type="button" id="admin-backup-action-btn" class="btn btn-primary btn-sm btn-block" onclick="runAdminBackup()" style="padding:10px 12px;font-weight:700;border-radius:8px;cursor:pointer;">
+                Save Backup (Pili-a Asa I-save)
+              </button>
+
+              <!-- Shown automatically on browsers without native Save-To picker (e.g. iOS Safari / Firefox) -->
+              <button type="button" id="admin-backup-share-btn" class="btn btn-outline btn-sm btn-block hidden" onclick="runAdminBackup('share')" style="margin-top:8px;padding:8px 12px;font-weight:600;border-radius:8px;border-color:#0f172a;color:#0f172a;cursor:pointer;">
+                Share Backup sa Cloud (Google Drive / iCloud)
+              </button>
+
+              <!-- Shown automatically when optional Google Drive Auto-Upload Webhook is configured -->
+              <button type="button" id="gdrive-webhook-upload-btn" class="btn btn-sm btn-block {% if not settings.google_drive_webhook_url %}hidden{% endif %}" onclick="runAdminBackup('webhook')" style="margin-top:8px;padding:8px 12px;font-weight:700;border-radius:8px;background:#0f172a;color:#ffffff;border:none;cursor:pointer;">
+                1-Click Auto-Upload sa Google Drive
+              </button>
+
+              <div id="gdrive-status-msg" class="hidden" style="margin-top:8px;padding:8px 10px;border-radius:8px;font-size:0.78rem;line-height:1.4;"></div>
+
+              <details style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;font-size:0.76rem;">
+                <summary style="cursor:pointer;font-weight:700;color:#0284c7;">Optional: Google Drive Auto-Upload Webhook</summary>
+                <div style="margin-top:8px;">
+                  <div id="backup-webhook-summary" style="margin-bottom:6px;color:#475569;line-height:1.35;">
+                    {% if settings.google_drive_webhook_url %}
+                      <strong style="color:#065f46;">Auto-Upload Connected:</strong> Pwede nimo gamiton ang 1-Click Auto-Upload button sa taas.
+                    {% else %}
+                      Optional lang ni kung gusto ka'g 1-click auto-upload nga dili na moagi sa <strong>Save to</strong>.
+                    {% endif %}
+                  </div>
+                  <input type="url" id="set-gdrive-webhook" value="{{ settings.google_drive_webhook_url or '' }}" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:7px 9px;font-size:0.78rem;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#0f172a;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;">
+                    <a href="javascript:void(0)" onclick="openGdriveGuideModal()" style="color:#0284c7;font-weight:600;text-decoration:underline;">Unsaon kini? &rarr;</a>
+                    <button type="button" id="save-gdrive-webhook-btn" onclick="saveGdriveWebhook()" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;border-radius:6px;padding:5px 10px;font-size:0.75rem;font-weight:700;cursor:pointer;">Save Webhook</button>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <!-- Restore -->
+            <div class="admin-sub-box is-restore">
+              <strong style="font-size:0.9rem;display:block;margin-bottom:4px;color:#854d0e;">Restore from Backup File</strong>
+              <form id="admin-restore-form" enctype="multipart/form-data">
+                <div class="form-group" style="margin-bottom:8px;">
+                  <input type="file" id="restore-file-input" name="backup_file" accept=".json,application/json" required style="font-size:0.8rem;padding:5px;width:100%;border:1px dashed #cbd5e1;border-radius:6px;background:#ffffff;">
+                </div>
+                <div style="margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+                  <input type="checkbox" id="restore-wipe-mode" name="wipe_existing" value="true" checked style="accent-color:var(--primary);">
+                  <label for="restore-wipe-mode" style="font-size:0.75rem;color:#713f12;cursor:pointer;">
+                    <strong>Clean Sync</strong> (I-overwrite aron motakdo sa backup)
+                  </label>
+                </div>
+                <div id="restore-status-msg" class="hidden" style="margin-bottom:8px;padding:6px 10px;border-radius:6px;font-size:0.78rem;"></div>
+                <button type="submit" id="restore-submit-btn" class="btn btn-outline btn-sm btn-block" style="border-color:#d97706;color:#b45309;font-weight:600;padding:8px;">
+                  I-restore Kini nga Backup
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fresh Launch / Clear Test Data Card (Protected Collapsible Danger Zone) -->
+        <div class="admin-panel-card admin-danger-zone" style="margin-top:1rem;">
+          <details id="admin-launch-reset-panel">
+            <summary class="admin-danger-summary">
+              <span>Fresh Launch / Clear Test Data</span>
+              <span class="admin-pill is-danger">Tap to open &darr;</span>
+            </summary>
+
+            <div style="margin-top:12px;padding-top:12px;border-top:1px dashed #fca5a5;">
+              <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:0.82rem;color:#7f1d1d;line-height:1.45;">
+                <strong>Pahimangno:</strong> Gamita lang kini kung andam na mo mag-<strong>Official Launch</strong> ug gusto limpyohan ang mga test data.
+                <br>
+                <span style="color:#15803d;font-weight:600;">Dili ma-delete ang imong Admin Password, Taripa / Fare Settings, ug Club Settings.</span>
+                <div style="margin-top:8px;">
+                  <a href="/api/admin/backup" class="btn btn-sm" style="display:inline-block;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:5px 10px;font-size:0.78rem;font-weight:600;text-decoration:none;">
+                    Download Backup Una (.JSON)
+                  </a>
+                </div>
+              </div>
+
+              <form id="admin-reset-launch-form">
+                <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;font-size:0.84rem;color:#1e293b;">
+                  <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;">
+                    <input type="checkbox" id="reset-wipe-bookings" name="wipe_bookings" checked style="margin-top:2px;width:16px;height:16px;accent-color:#dc2626;">
+                    <span>
+                      <strong>Clear Bookings, Transactions, Revenue (₱0), Chat, Calls, Reviews &amp; GPS Logs</strong><br>
+                      <small class="text-muted">I-reset pud ang trip count sa riders ug ride count sa customers balik sa 0.</small>
+                    </span>
+                  </label>
+
+                  <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;">
+                    <input type="checkbox" id="reset-wipe-customers" name="wipe_customers" style="margin-top:2px;width:16px;height:16px;accent-color:#dc2626;">
+                    <span>
+                      <strong>Clear Passengers / Customers</strong> <small class="text-muted">(Optional — i-check lang kung test accounts ra)</small>
+                    </span>
+                  </label>
+
+                  <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;">
+                    <input type="checkbox" id="reset-wipe-riders" name="wipe_riders" style="margin-top:2px;width:16px;height:16px;accent-color:#dc2626;">
+                    <span>
+                      <strong>Clear Riders</strong> <small class="text-muted">(Optional — ayaw i-check kung naa nay tinuod nga club riders)</small>
+                    </span>
+                  </label>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="reset-confirm-text" style="color:#991b1b;">Type <strong>RESET</strong> to confirm *</label>
+                    <input type="text" id="reset-confirm-text" name="confirm_text" placeholder="Type RESET" autocomplete="off" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="reset-admin-password" style="color:#991b1b;">Admin Password *</label>
+                    <input type="password" id="reset-admin-password" name="admin_password" placeholder="Enter admin password" autocomplete="current-password" required>
+                  </div>
+                </div>
+
+                <div id="reset-launch-status" class="hidden" style="margin:8px 0;padding:8px 10px;border-radius:8px;font-size:0.82rem;"></div>
+
+                <button type="submit" id="reset-launch-btn" class="btn btn-block" style="background:#dc2626;color:#ffffff;border:none;border-radius:8px;padding:10px;font-weight:700;cursor:pointer;margin-top:6px;">
+                  Clear Selected Data for Fresh Launch
+                </button>
+              </form>
             </div>
           </details>
         </div>
-
-        <!-- Restore -->
-        <div style="background:#fffdf5;border:1px solid #fef08a;border-radius:10px;padding:12px;">
-          <strong style="font-size:0.9rem;display:block;margin-bottom:4px;color:#854d0e;">Restore from Backup File</strong>
-          <form id="admin-restore-form" enctype="multipart/form-data">
-            <div class="form-group" style="margin-bottom:8px;">
-              <input type="file" id="restore-file-input" name="backup_file" accept=".json,application/json" required style="font-size:0.8rem;padding:5px;width:100%;border:1px dashed #cbd5e1;border-radius:6px;background:#ffffff;">
-            </div>
-            <div style="margin-bottom:10px;display:flex;align-items:center;gap:6px;">
-              <input type="checkbox" id="restore-wipe-mode" name="wipe_existing" value="true" checked style="accent-color:var(--primary);">
-              <label for="restore-wipe-mode" style="font-size:0.75rem;color:#713f12;cursor:pointer;">
-                <strong>Clean Sync</strong> (I-overwrite aron motakdo sa backup)
-              </label>
-            </div>
-            <div id="restore-status-msg" class="hidden" style="margin-bottom:8px;padding:6px 10px;border-radius:6px;font-size:0.78rem;"></div>
-            <button type="submit" id="restore-submit-btn" class="btn btn-outline btn-sm btn-block" style="border-color:#d97706;color:#b45309;font-weight:600;padding:8px;">
-              ⬆️ I-restore Kini nga Backup
-            </button>
-          </form>
-        </div>
       </div>
     </div>
-
-    <!-- Fresh Launch / Clear Test Data Card (Protected Collapsible Danger Zone) -->
-    <div class="card" style="padding:14px 16px;margin-top:1rem;border:1.5px solid #fecaca;background:#fffafa;">
-      <details id="admin-launch-reset-panel">
-        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;color:#991b1b;font-size:0.98rem;">
-          <span style="display:flex;align-items:center;gap:8px;">
-            <span>🧹</span>
-            <span>Fresh Launch / Clear Test Data</span>
-          </span>
-          <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-size:0.72rem;padding:3px 9px;border-radius:10px;">
-            Tap to open &darr;
-          </span>
-        </summary>
-
-        <div style="margin-top:12px;padding-top:12px;border-top:1px dashed #fca5a5;">
-          <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:0.82rem;color:#7f1d1d;line-height:1.45;">
-            <strong>⚠️ Pahimangno:</strong> Gamita lang kini kung andam na mo mag-<strong>Official Launch</strong> ug gusto limpyohan ang mga test data.
-            <br>
-            <span style="color:#15803d;font-weight:600;">✅ Dili ma-delete ang imong Admin Password, Taripa / Fare Settings, ug Club Settings.</span>
-            <div style="margin-top:8px;">
-              <a href="/api/admin/backup" class="btn btn-sm" style="display:inline-block;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:5px 10px;font-size:0.78rem;font-weight:600;text-decoration:none;">
-                ⬇️ Download Backup Una (.JSON)
-              </a>
-            </div>
-          </div>
-
-          <form id="admin-reset-launch-form">
-            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;font-size:0.84rem;color:#1e293b;">
-              <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;">
-                <input type="checkbox" id="reset-wipe-bookings" name="wipe_bookings" checked style="margin-top:2px;width:16px;height:16px;accent-color:#dc2626;">
-                <span>
-                  <strong>Clear Bookings, Transactions, Revenue (₱0), Chat, Calls, Reviews &amp; GPS Logs</strong><br>
-                  <small class="text-muted">I-reset pud ang trip count sa riders ug ride count sa customers balik sa 0.</small>
-                </span>
-              </label>
-
-              <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;">
-                <input type="checkbox" id="reset-wipe-customers" name="wipe_customers" style="margin-top:2px;width:16px;height:16px;accent-color:#dc2626;">
-                <span>
-                  <strong>Clear Passengers / Customers</strong> <small class="text-muted">(Optional — i-check lang kung test accounts ra)</small>
-                </span>
-              </label>
-
-              <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;">
-                <input type="checkbox" id="reset-wipe-riders" name="wipe_riders" style="margin-top:2px;width:16px;height:16px;accent-color:#dc2626;">
-                <span>
-                  <strong>Clear Riders</strong> <small class="text-muted">(Optional — ayaw i-check kung naa nay tinuod nga club riders)</small>
-                </span>
-              </label>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="reset-confirm-text" style="color:#991b1b;">Type <strong>RESET</strong> to confirm *</label>
-                <input type="text" id="reset-confirm-text" name="confirm_text" placeholder="Type RESET" autocomplete="off" required>
-              </div>
-              <div class="form-group">
-                <label for="reset-admin-password" style="color:#991b1b;">Admin Password *</label>
-                <input type="password" id="reset-admin-password" name="admin_password" placeholder="Enter admin password" autocomplete="current-password" required>
-              </div>
-            </div>
-
-            <div id="reset-launch-status" class="hidden" style="margin:8px 0;padding:8px 10px;border-radius:8px;font-size:0.82rem;"></div>
-
-            <button type="submit" id="reset-launch-btn" class="btn btn-block" style="background:#dc2626;color:#ffffff;border:none;border-radius:8px;padding:10px;font-weight:700;cursor:pointer;margin-top:6px;">
-              🧹 Clear Selected Data for Fresh Launch
-            </button>
-          </form>
-        </div>
-      </details>
-    </div>
   </div>
-
   {% endif %}
 </div>
 
 <!-- Google Drive Setup Guide Modal -->
-<div id="gdrive-guide-modal" class="modal-backdrop hidden" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:none;align-items:center;justify-content:center;padding:1rem;">
-  <div class="card" style="max-width:540px;width:100%;max-height:90vh;overflow-y:auto;padding:1.5rem;box-shadow:0 20px 25px -5px rgba(0,0,0,0.3);border-radius:14px;background:#ffffff;">
+<div id="gdrive-guide-modal" class="modal-backdrop hidden" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.58);backdrop-filter:blur(3px);z-index:9999;display:none;align-items:center;justify-content:center;padding:1rem;">
+  <div class="card" style="max-width:540px;width:100%;max-height:90vh;overflow-y:auto;padding:1.5rem;box-shadow:0 20px 25px -5px rgba(0,0,0,0.3);border-radius:16px;background:#ffffff;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h3 style="margin:0;font-size:1.15rem;display:flex;align-items:center;gap:8px;">
-        <span>☁️</span> Giya: Libre nga Google Drive Auto-Backup
+      <h3 style="margin:0;font-size:1.12rem;display:flex;align-items:center;gap:8px;">
+        Giya: Libre nga Google Drive Auto-Backup
       </h3>
       <button type="button" onclick="closeGdriveGuideModal()" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#64748b;">&times;</button>
     </div>
@@ -1300,9 +1284,101 @@
 
 {% block scripts %}
 <script>
-  // Tab Navigation Switcher with State Persistence
-  window.switchAdminTab = function(tabName) {
+  // Slide-Out Navigation Drawer (Mobile/Tablet) & Collapsible Sidebar (Desktop)
+  function _isDesktopAdminViewport() {
+    return window.matchMedia && window.matchMedia('(min-width: 1024px)').matches;
+  }
+
+  window.openAdminDrawer = function() {
+    const drawer = document.getElementById('admin-nav-drawer');
+    const backdrop = document.getElementById('admin-nav-backdrop');
+    const toggleBtn = document.getElementById('admin-menu-toggle');
+    const shell = document.getElementById('admin-shell');
+    if (!drawer) return;
+
+    if (_isDesktopAdminViewport()) {
+      if (shell) shell.classList.remove('is-sidebar-collapsed');
+      if (toggleBtn) {
+        toggleBtn.classList.remove('is-open');
+        toggleBtn.setAttribute('aria-expanded', 'true');
+      }
+      return;
+    }
+
+    drawer.classList.add('is-open');
+    if (backdrop) backdrop.classList.add('is-open');
+    if (toggleBtn) {
+      toggleBtn.classList.add('is-open');
+      toggleBtn.setAttribute('aria-expanded', 'true');
+    }
+    document.body.classList.add('admin-drawer-open');
+  };
+
+  window.closeAdminDrawer = function() {
+    const drawer = document.getElementById('admin-nav-drawer');
+    const backdrop = document.getElementById('admin-nav-backdrop');
+    const toggleBtn = document.getElementById('admin-menu-toggle');
+    if (drawer) drawer.classList.remove('is-open');
+    if (backdrop) backdrop.classList.remove('is-open');
+    if (toggleBtn) {
+      toggleBtn.classList.remove('is-open');
+      if (!_isDesktopAdminViewport()) {
+        toggleBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+    document.body.classList.remove('admin-drawer-open');
+  };
+
+  window.toggleAdminDrawer = function() {
+    const drawer = document.getElementById('admin-nav-drawer');
+    const shell = document.getElementById('admin-shell');
+    const toggleBtn = document.getElementById('admin-menu-toggle');
+    if (!drawer) return;
+
+    if (_isDesktopAdminViewport()) {
+      if (shell) {
+        const collapsed = shell.classList.toggle('is-sidebar-collapsed');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+      }
+      return;
+    }
+
+    if (drawer.classList.contains('is-open')) {
+      window.closeAdminDrawer();
+    } else {
+      window.openAdminDrawer();
+    }
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      window.closeAdminDrawer();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (_isDesktopAdminViewport()) {
+      window.closeAdminDrawer();
+    }
+  });
+
+  // Tab Navigation Switcher with Drawer, Active Bar, Bottom Nav & State Persistence
+  window.switchAdminTab = function(tabName, fromDrawer) {
+    let activeMeta = null;
     document.querySelectorAll('.admin-tab-btn').forEach(b => {
+      const isTarget = b.getAttribute('data-tab') === tabName;
+      b.classList.toggle('active', isTarget);
+      b.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+      if (isTarget) {
+        activeMeta = {
+          title: b.getAttribute('data-title') || tabName,
+          subtitle: b.getAttribute('data-subtitle') || '',
+          count: b.getAttribute('data-count') || ''
+        };
+      }
+    });
+
+    document.querySelectorAll('.admin-bottom-tab').forEach(b => {
       const isTarget = b.getAttribute('data-tab') === tabName;
       b.classList.toggle('active', isTarget);
     });
@@ -1311,6 +1387,35 @@
       const isTarget = p.id === 'pane-' + tabName;
       p.classList.toggle('hidden', !isTarget);
     });
+
+    if (activeMeta) {
+      const titleEl = document.getElementById('admin-active-title');
+      const subEl = document.getElementById('admin-active-subtitle');
+      const countEl = document.getElementById('admin-active-count');
+      if (titleEl) titleEl.textContent = activeMeta.title;
+      if (subEl) subEl.textContent = activeMeta.subtitle;
+      if (countEl) {
+        if (activeMeta.count !== '') {
+          countEl.textContent = activeMeta.count;
+          countEl.style.display = 'inline-flex';
+        } else {
+          countEl.style.display = 'none';
+        }
+      }
+    }
+
+    if (!_isDesktopAdminViewport()) {
+      window.closeAdminDrawer();
+      if (fromDrawer) {
+        const activeBar = document.querySelector('.admin-active-bar');
+        if (activeBar) {
+          const rect = activeBar.getBoundingClientRect();
+          if (rect.top < 64 || rect.top > window.innerHeight * 0.7) {
+            activeBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }
+      }
+    }
 
     try {
       localStorage.setItem('ccrc_admin_tab', tabName);
@@ -1332,7 +1437,7 @@
         initialTab = saved;
       }
     } catch (_) {}
-    switchAdminTab(initialTab);
+    switchAdminTab(initialTab, false);
   });
 
   // Admin Set Rider Status Handler
