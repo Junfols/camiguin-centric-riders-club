@@ -811,6 +811,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         else:
             km = 1.5
 
+        raw_care = data.get("surprise_careful_handling")
+        if isinstance(raw_care, bool):
+            is_careful_handling = (service == "surprise") and raw_care
+        else:
+            is_careful_handling = (service == "surprise") and str(raw_care or "").strip().lower() in ("1", "true", "yes", "on")
+
         fare, estimated_km, breakdown = calculate_fare(
             km=km,
             service_type=service,
@@ -820,6 +826,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             is_bulky_or_high_value=is_bulky,
             is_hinterland=is_hinterland,
             extra_passenger=is_extra_passenger,
+            is_careful_handling=is_careful_handling,
         )
         return jsonify({
             "estimated_km": estimated_km,
@@ -1722,6 +1729,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         else:
             km = 1.5
 
+        raw_care = data.get("surprise_careful_handling")
+        if isinstance(raw_care, bool):
+            is_careful_handling = (service_type == "surprise") and raw_care
+        else:
+            is_careful_handling = (service_type == "surprise") and str(raw_care or "").strip().lower() in ("1", "true", "yes", "on")
+
         item_notes = (data.get("item_notes") or "").strip()
         if service_type == "surprise" and "[🎁 SURPRISE" not in item_notes:
             s_occasion = (data.get("surprise_occasion") or "").strip()[:80]
@@ -1752,6 +1765,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 s_parts.append(f'Card Message: "{s_msg}"')
             if s_secret:
                 s_parts.append("🤫 Keep Secret Until Arrival")
+            if is_careful_handling:
+                s_parts.append("🎂 Extra Careful Handling Requested")
             if item_notes:
                 s_parts.append(f"Gift/Items: {item_notes}")
             item_notes = " | ".join(s_parts)
@@ -1810,6 +1825,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             is_bulky_or_high_value=is_bulky,
             is_hinterland=is_hinterland,
             extra_passenger=is_extra_passenger,
+            is_careful_handling=is_careful_handling,
         )
 
         payment_method = (data.get("payment_method") or "cash").strip().lower()

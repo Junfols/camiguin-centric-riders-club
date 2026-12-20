@@ -231,8 +231,8 @@
 
         <button type="button" class="service-tab-btn service-tab-surprise" data-service="surprise">
           <span class="service-icon">🎁</span>
-          <span class="service-title">Surprise</span>
-          <span class="service-tag">Cake &amp; Gifts (+₱{{ tariff.surprise_fee if tariff else 50 }})</span>
+          <span class="service-title">Surprise Delivery</span>
+          <span class="service-tag">Cake, Flowers &amp; Gifts</span>
         </button>
       </div>
 
@@ -258,12 +258,12 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
             <strong style="font-size:0.9rem;color:#be123c;">🎁 Surprise Delivery — Cake, Flowers &amp; Gifts</strong>
             <span class="badge" style="background:#e11d48;color:#ffffff;font-size:0.75rem;font-weight:800;padding:3px 10px;border-radius:999px;">
-              +₱{{ tariff.surprise_fee if tariff else 50 }} Careful Handling
+              🎂 Standard Road Fare
             </span>
           </div>
           <p style="margin:0;font-size:0.8rem;color:#881337;line-height:1.45;">
             <strong>Send a Birthday Cake, Flower Bouquet, or Gift anywhere in Camiguin!</strong><br>
-            ✅ Rider can buy items for you (with store receipt &amp; live chat photo) or pick up your pre-ordered surprise &amp; deliver it with extra care.
+            ✅ Rider can buy items for you (with store receipt &amp; live chat photo) or pick up your pre-ordered surprise — standard road fare with optional extra careful handling.
           </p>
         </div>
 
@@ -421,6 +421,14 @@
             <input type="checkbox" id="surprise-keep-secret" name="surprise_keep_secret" value="1" checked>
             <span>🤫 <strong>Keep it a surprise</strong> — do not inform recipient until the rider arrives</span>
           </label>
+
+          {% set surprise_care_fee = tariff.surprise_fee if tariff else 50 %}
+          {% if surprise_care_fee > 0 %}
+          <label class="surprise-care-row" style="margin-top:8px;">
+            <input type="checkbox" id="surprise-careful-handling" name="surprise_careful_handling" value="1">
+            <span>🎂 <strong>Optional: Extra Careful Handling (+₱{{ surprise_care_fee }})</strong> — check only if fragile cake / tall bouquet needs extra-gentle slow transport</span>
+          </label>
+          {% endif %}
         </div>
 
         <!-- Errand & Package Details (Dynamic for Pabili/Pasugo/Surprise/Tour Guide) -->
@@ -840,7 +848,7 @@
           {% else %}
           <li><strong>Pasugo / Pabili Service:</strong> Additional ₱{{ tariff.pabili_fee if tariff else 20 }} (Meter + ₱{{ tariff.pabili_fee if tariff else 20 }})</li>
           {% endif %}
-          <li><strong>🎁 Surprise Delivery (Cake, Flowers &amp; Gifts):</strong> Additional ₱{{ tariff.surprise_fee if tariff else 50 }} for careful handling &amp; surprise coordination (Meter + ₱{{ tariff.surprise_fee if tariff else 50 }})</li>
+          <li><strong>🎁 Surprise Delivery (Cake, Flowers &amp; Gifts):</strong> Standard road fare (Optional +₱{{ tariff.surprise_fee if tariff else 50 }} Careful Handling only if requested)</li>
           <li><strong>Large Store Queuing:</strong> +₱{{ tariff.queuing_fee if tariff else 30 }} when queuing at Gaisano, Davilett, Nene Uy</li>
           <li><strong>Additional Store Stops:</strong> +₱{{ tariff.extra_store_fee if tariff else 20 }} per extra store</li>
           <li><strong>Bulky Orders (&gt;=₱2,000):</strong> +₱{{ tariff.bulky_fee if tariff else 20 }}</li>
@@ -949,7 +957,7 @@
           </div>
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:18px;height:18px;border-radius:50%;background:#e11d48;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
-            <span>🎁 <strong>SURPRISE DELIVERY (+₱{{ tariff.surprise_fee if tariff else 50 }}):</strong> Birthday Cakes, Flower Bouquets &amp; Gifts — rider buys or picks up with store receipt &amp; live chat photo.</span>
+            <span>🎁 <strong>SURPRISE DELIVERY (Standard Fare · Optional Care):</strong> Birthday Cakes, Flower Bouquets &amp; Gifts — rider buys or picks up with store receipt &amp; live chat photo.</span>
           </div>
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:18px;height:18px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.66rem;font-weight:800;flex-shrink:0;margin-top:1px;">✓</span>
@@ -1049,5 +1057,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=45&amp;b={{ app_version }}"></script>
+<script src="/static/js/app.js?v=46&amp;b={{ app_version }}"></script>
 {% endblock %}

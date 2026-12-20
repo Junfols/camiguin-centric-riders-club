@@ -1081,10 +1081,10 @@
               </div>
 
               <div class="form-group" style="margin-top:8px;">
-                <label for="set-surprise-fee">🎁 Surprise Delivery Fee (Cake, Flowers &amp; Gifts Careful Handling, ₱)</label>
+                <label for="set-surprise-fee">🎁 Optional Surprise Careful Handling Fee (₱)</label>
                 <input type="number" id="set-surprise-fee" name="surprise_service_fee" value="{{ settings.get('surprise_service_fee', '50') }}" step="any" min="0">
                 <small class="text-muted" style="display:block;margin-top:3px;font-size:0.75rem;">
-                  Added on top of road meter fare for Birthday cakes, flower bouquets, and special gift surprises.
+                  Optional add-on fee (unchecked by default) when customer requests extra careful slow transport for fragile cakes/flowers. Set to 0 to hide/disable.
                 </small>
               </div>
 

@@ -3210,21 +3210,23 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
             self.assertIn(".ccrc-img-lightbox", css)
 
     def test_surprise_delivery_service_pricing_booking_and_ui(self):
-        """Surprise Delivery (cake, flowers, gifts) supports pricing, structured details, rider purchase/receipt, admin fee config, and UI."""
-        # 1. Home page shows Surprise tab, banner, and dedicated details form
+        """Surprise Delivery (cake, flowers, gifts) defaults to standard road fare with optional careful handling fee."""
+        # 1. Home page shows Surprise Delivery tab, banner, and optional careful handling checkbox
         home_html = self.client.get("/").get_data(as_text=True)
         for token in (
             'data-service="surprise"',
+            'Surprise Delivery',
             'id="surprise-delivery-banner"',
             'id="surprise-extra-fields"',
             'id="surprise-recipient-name"',
             'id="surprise-card-message"',
             'id="surprise-keep-secret"',
-            'SURPRISE DELIVERY (+₱50)',
+            'id="surprise-careful-handling"',
+            'SURPRISE DELIVERY (Standard Fare · Optional Care)',
         ):
             self.assertIn(token, home_html)
 
-        # 2. Fare estimate adds default ₱50 Surprise Handling fee + optional extra store stop (bakery + flower shop)
+        # 2. Default Surprise Delivery estimate has ₱0 extra handling fee (standard road fare + optional extra store)
         est_res = self.client.post("/api/fare-estimate", json={
             "service_type": "surprise",
             "road_km": 2.0,
@@ -3237,12 +3239,24 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertEqual(est_res.status_code, 200)
         est = est_res.get_json()
         self.assertEqual(est["service_type"], "surprise")
-        self.assertEqual(est["breakdown"]["service_fee"], 50.0)
+        self.assertEqual(est["breakdown"]["service_fee"], 0.0)
         self.assertEqual(est["breakdown"]["extra_stores_fee"], 20.0)
-        # Base 40 + 50 surprise + 20 extra store = 110
-        self.assertEqual(est["fare_amount"], 110.0)
+        # Base 40 + 0 surprise + 20 extra store = 60
+        self.assertEqual(est["fare_amount"], 60.0)
 
-        # 3. Admin can update surprise_service_fee and it propagates to fare calculation & UI
+        # 3. Opting into optional Careful Handling adds default ₱50 (and Admin can customize it)
+        est_care = self.client.post("/api/fare-estimate", json={
+            "service_type": "surprise",
+            "road_km": 2.0,
+            "pickup_lat": 9.2531,
+            "pickup_lng": 124.7166,
+            "dropoff_lat": 9.2485,
+            "dropoff_lng": 124.7120,
+            "surprise_careful_handling": True,
+        }).get_json()
+        self.assertEqual(est_care["breakdown"]["service_fee"], 50.0)
+        self.assertEqual(est_care["fare_amount"], 90.0)
+
         with self.client.session_transaction() as sess:
             sess["is_admin"] = True
             sess["admin_ts"] = time.time()
@@ -3261,12 +3275,13 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
             "pickup_lng": 124.7166,
             "dropoff_lat": 9.2485,
             "dropoff_lng": 124.7120,
+            "surprise_careful_handling": True,
         }).get_json()
         self.assertEqual(est2["service_type"], "surprise")
         self.assertEqual(est2["breakdown"]["service_fee"], 65.0)
         self.assertEqual(est2["fare_amount"], 105.0)
 
-        # 4. Creating a Birthday Cake & Flowers surprise booking stores structured notes and allows rider purchase amount
+        # 4. Creating a Birthday Cake & Flowers surprise booking (without optional handling) keeps standard fare & structured notes
         r_id = self._create_active_rider(name="Rider Surprise", phone="09174442211")
         create_res = self.client.post("/api/bookings", json={
             "service_type": "surprise",
@@ -3283,15 +3298,18 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
             "surprise_recipient_phone": "09179990011",
             "surprise_message": "Happy Birthday Mama! Love from Cebu",
             "surprise_keep_secret": True,
+            "surprise_careful_handling": False,
             "item_notes": "Chocolate cake + 1 dozen red roses",
         })
         self.assertEqual(create_res.status_code, 201)
         bk = create_res.get_json()["booking"]
         self.assertEqual(bk["service_type"], "surprise")
+        self.assertEqual(bk["fare_amount"], 60.0)
         self.assertIn("[🎁 SURPRISE: 🎂 Birthday]", bk["item_notes"])
         self.assertIn("Recipient: Mama Elena (09179990011)", bk["item_notes"])
         self.assertIn('Card Message: "Happy Birthday Mama! Love from Cebu"', bk["item_notes"])
         self.assertIn("Keep Secret Until Arrival", bk["item_notes"])
+        self.assertNotIn("Extra Careful Handling Requested", bk["item_notes"])
         self.assertIn("Chocolate cake + 1 dozen red roses", bk["item_notes"])
 
         # Tracking page renders Surprise Delivery header & structured details box

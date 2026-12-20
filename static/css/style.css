@@ -2392,6 +2392,35 @@ html, body {
   flex-shrink: 0;
 }
 
+.surprise-care-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px dashed #fda4af;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  color: #475569;
+  cursor: pointer;
+  line-height: 1.35;
+}
+
+.surprise-care-row input[type="checkbox"] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: #e11d48;
+  flex-shrink: 0;
+}
+
+.surprise-care-row:has(input:checked) {
+  background: #fff1f2;
+  border-style: solid;
+  border-color: #e11d48;
+  color: #881337;
+}
+
 /* Hide Book a Ride when Rider is logged in */
 html.is-rider-session .nav-book-item,
 html.is-rider-session #nav-book-link,

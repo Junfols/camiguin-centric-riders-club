@@ -3668,6 +3668,7 @@
   const surpriseRecipientPhone = document.getElementById("surprise-recipient-phone");
   const surpriseCardMessage = document.getElementById("surprise-card-message");
   const surpriseKeepSecret = document.getElementById("surprise-keep-secret");
+  const surpriseCarefulHandling = document.getElementById("surprise-careful-handling");
   const pickupFieldLabel = document.getElementById("pickup-field-label");
   const dropoffFieldLabel = document.getElementById("dropoff-field-label");
   const extraFieldsTitle = document.getElementById("extra-fields-title");
@@ -3818,7 +3819,10 @@
         }
         syncSurpriseModeUI();
         if (fareHintText) {
-          fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.surprise_fee} Surprise Delivery & Careful Handling fee. Select +1 Extra Store if buying from both a Bakery & Flower Shop.`;
+          const optCareNote = Number(TARIFF.surprise_fee || 0) > 0
+            ? ` Extra Careful Handling (+₱${TARIFF.surprise_fee}) is optional.`
+            : "";
+          fareHintText.textContent = `Official Tariff: Standard road fare (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km).${optCareNote} Select +1 Extra Store if buying from both a Bakery & Flower Shop.`;
         }
       } else if (service === "pabili") {
         if (serviceExtraFields) serviceExtraFields.classList.remove("hidden");
@@ -3861,7 +3865,7 @@
   });
 
   // Re-calculate when options change
-  [optLargeStore, optExtraStores, estimatedBudgetInput].forEach((el) => {
+  [optLargeStore, optExtraStores, estimatedBudgetInput, surpriseCarefulHandling].forEach((el) => {
     if (el) {
       el.addEventListener("change", () => recalculateFare());
       el.addEventListener("input", () => recalculateFare());
@@ -5187,6 +5191,7 @@
     const budgetVal = isPassengerSvc ? 0 : (estimatedBudgetInput ? parseFloat(estimatedBudgetInput.value || 0) : 0);
     const isBulky = budgetVal >= 2000;
     const isExtraPax = isExtraPassengerSelected();
+    const isCarefulHandling = (service === "surprise") && Boolean(surpriseCarefulHandling && surpriseCarefulHandling.checked);
     const roadKmToSend = typeof overrideRoadKm === "number" ? overrideRoadKm : currentRoadKm;
 
     // 1-Day Tour Guide Fixed Package: direct ₱1,500 package, no per-KM estimate or meter calculation!
@@ -5213,7 +5218,7 @@
       currentRoadKm = null;
       currentRouteIsExact = false;
       const previewSvcFee = service === "surprise"
-        ? Number(TARIFF.surprise_fee || 50)
+        ? (isCarefulHandling ? Number(TARIFF.surprise_fee || 50) : 0)
         : (service === "pabili" ? Number(TARIFF.pabili_fee || 20) : ((service === "pasugo" || service === "pabayad") ? Number(TARIFF.pasugo_fee || 20) : 0));
       const previewExtraFee = extraStores * Number(TARIFF.extra_store_fee || 20);
       const previewQueueFee = isLarge ? Number(TARIFF.queuing_fee || 30) : 0;
@@ -5265,6 +5270,7 @@
           is_hinterland: isHinterland,
           extra_passenger: isExtraPax,
           passengers_per_rider: isExtraPax ? 2 : 1,
+          surprise_careful_handling: isCarefulHandling,
         }),
       });
       const data = await res.json();
@@ -5605,6 +5611,7 @@
         payload.surprise_recipient_phone = surpriseRecipientPhone ? surpriseRecipientPhone.value.trim() : "";
         payload.surprise_message = surpriseCardMessage ? surpriseCardMessage.value.trim() : "";
         payload.surprise_keep_secret = surpriseKeepSecret ? Boolean(surpriseKeepSecret.checked) : true;
+        payload.surprise_careful_handling = surpriseCarefulHandling ? Boolean(surpriseCarefulHandling.checked) : false;
       }
 
       const regToggle = document.getElementById("reg-during-booking-toggle");
