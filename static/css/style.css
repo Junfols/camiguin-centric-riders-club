@@ -11346,15 +11346,121 @@ body.rh-has-active-trip #rider-chat-fab.ccrc-chat-fab--above-requests {
   }
 }
 
-.map-float-btn {
+#radar-recenter-btn {
   color: #0f172a !important;
+}
+
+/* ==========================================================================
+   CUSTOMER DASHBOARD — FLOATING BROADCAST REQUEST DOCK
+   ========================================================================== */
+.ccrc-broadcast-dock {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 880;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
+  box-sizing: border-box;
+}
+
+.ccrc-broadcast-dock-fare {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 9px 4px 8px;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  flex-shrink: 0;
+  min-width: 68px;
+}
+
+.ccrc-broadcast-dock-fare-lbl {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9a3412;
+  line-height: 1.1;
+}
+
+.ccrc-broadcast-dock-fare-val {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: #c2410c;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ccrc-broadcast-dock .btn-broadcast-cta {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 48px;
+  padding: 11px 14px !important;
+  border-radius: 13px !important;
+  font-size: 0.9rem !important;
+  line-height: 1.2;
+  gap: 6px;
+  margin: 0 !important;
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.36) !important;
+}
+
+.ccrc-broadcast-dock .btn-broadcast-cta:hover {
+  transform: translateY(-1px);
+}
+
+body.ccrc-has-broadcast-dock {
+  padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 769px) {
+  .ccrc-broadcast-dock {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: 18px;
+    width: min(560px, calc(100vw - 48px));
+    padding: 7px 8px;
+    gap: 10px;
+  }
+
+  .ccrc-broadcast-dock-fare {
+    padding: 5px 12px;
+    min-width: 82px;
+  }
+
+  .ccrc-broadcast-dock-fare-val {
+    font-size: 1.15rem;
+  }
+
+  .ccrc-broadcast-dock .btn-broadcast-cta {
+    min-height: 50px;
+    font-size: 0.98rem !important;
+    padding: 12px 18px !important;
+  }
+
+  body.ccrc-has-broadcast-dock {
+    padding-bottom: 104px;
+  }
 }
 
 @media print {
   .ccrc-chat-fab,
   .ccrc-chat-modal-backdrop,
   .ccrc-img-lightbox,
-  .rh-step-actions {
+  .rh-step-actions,
+  .ccrc-broadcast-dock {
     display: none !important;
   }
 

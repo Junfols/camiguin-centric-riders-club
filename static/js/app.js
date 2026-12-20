@@ -5740,6 +5740,7 @@
         if (errorMsg) {
           errorMsg.textContent = err.message;
           errorMsg.classList.remove("hidden");
+          try { errorMsg.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
         }
         restoreSubmitBtnLabel();
       }

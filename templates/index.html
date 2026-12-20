@@ -659,12 +659,42 @@
 
         <div id="form-error-msg" class="alert-error hidden" style="margin-top:12px;"></div>
 
-        <!-- High-Impact CTA Button -->
-        <button type="submit" id="submit-booking-btn" class="btn-broadcast-cta">
-          <span>Broadcast Request to Active Riders 🛵</span>
-          <span class="cta-arrow">&rarr;</span>
-        </button>
+        <!-- Floating High-Impact Broadcast CTA Dock -->
+        <div id="ccrc-floating-broadcast-dock" class="ccrc-broadcast-dock">
+          <div class="ccrc-broadcast-dock-fare" aria-live="polite">
+            <span id="ccrc-dock-fare-lbl" class="ccrc-broadcast-dock-fare-lbl">Est. Fare</span>
+            <strong id="ccrc-dock-fare-val" class="ccrc-broadcast-dock-fare-val">₱{{ tariff.base_fare if tariff else 40 }}</strong>
+          </div>
+          <button type="submit" id="submit-booking-btn" class="btn-broadcast-cta">
+            <span>Broadcast Request to Active Riders 🛵</span>
+            <span class="cta-arrow">&rarr;</span>
+          </button>
+        </div>
       </form>
+      <script>
+        (function () {
+          document.body.classList.add("ccrc-has-broadcast-dock");
+          var fareSrc = document.getElementById("fare-display");
+          var fareDest = document.getElementById("ccrc-dock-fare-val");
+          var lblSrc = document.getElementById("fare-estimate-label");
+          var lblDest = document.getElementById("ccrc-dock-fare-lbl");
+          function syncDockFare() {
+            if (fareSrc && fareDest) {
+              var txt = (fareSrc.textContent || "").trim();
+              if (txt) fareDest.textContent = txt.startsWith("₱") ? txt : ("₱" + txt);
+            }
+            if (lblSrc && lblDest) {
+              var rawLbl = (lblSrc.textContent || "").toLowerCase();
+              lblDest.textContent = rawLbl.indexOf("fixed") !== -1 ? "Fixed Rate" : "Est. Fare";
+            }
+          }
+          if (window.MutationObserver) {
+            if (fareSrc) new MutationObserver(syncDockFare).observe(fareSrc, { childList: true, characterData: true, subtree: true });
+            if (lblSrc) new MutationObserver(syncDockFare).observe(lblSrc, { childList: true, characterData: true, subtree: true });
+          }
+          syncDockFare();
+        })();
+      </script>
     </div>
 
     <!-- Right Column: Clean Interactive Map -->
@@ -1053,5 +1083,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=47&amp;b={{ app_version }}"></script>
+<script src="/static/js/app.js?v=48&amp;b={{ app_version }}"></script>
 {% endblock %}
