@@ -3669,12 +3669,18 @@
   const surpriseCardMessage = document.getElementById("surprise-card-message");
   const surpriseKeepSecret = document.getElementById("surprise-keep-secret");
   const surpriseCarefulHandling = document.getElementById("surprise-careful-handling");
+  const errandSubtypeWrap = document.getElementById("errand-subtype-wrap");
+  const errandSubtypePills = document.querySelectorAll(".errand-subtype-pill");
   const pickupFieldLabel = document.getElementById("pickup-field-label");
   const dropoffFieldLabel = document.getElementById("dropoff-field-label");
   const extraFieldsTitle = document.getElementById("extra-fields-title");
   const fareDistanceSub = document.getElementById("fare-distance-sub");
   const ridersSectionTitle = document.getElementById("riders-section-title");
   const ridersCountHelper = document.getElementById("riders-count-helper");
+
+  function isUnifiedErrandService(svc) {
+    return svc === "pabili" || svc === "pasugo" || svc === "pabayad";
+  }
 
   function getSurpriseMode() {
     const checked = document.querySelector('input[name="surprise_mode"]:checked');
@@ -3717,25 +3723,42 @@
     });
   });
 
+  errandSubtypePills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const subSvc = pill.getAttribute("data-errand-service") || "pabili";
+      activateServiceTab(subSvc);
+    });
+  });
+
   function activateServiceTab(rawService, opts) {
     const options = opts || {};
     let service = String(rawService || "pahatud").toLowerCase().trim();
     if (service === "tour") service = "tour_guide";
     if (service === "surprise_delivery") service = "surprise";
-    const matchingTab = Array.from(serviceTabs).find((t) => t.getAttribute("data-service") === service) || serviceTabs[0];
+    const tabLookupService = isUnifiedErrandService(service) ? "pabili" : service;
+    const matchingTab = Array.from(serviceTabs).find((t) => t.getAttribute("data-service") === tabLookupService) || serviceTabs[0];
     if (matchingTab) {
       serviceTabs.forEach((t) => t.classList.remove("active"));
       matchingTab.classList.add("active");
-      service = matchingTab.getAttribute("data-service") || service;
+      if (!isUnifiedErrandService(service)) {
+        service = matchingTab.getAttribute("data-service") || service;
+      }
     }
     if (serviceTypeInput) serviceTypeInput.value = service;
 
     const isTour = service === "tour_guide";
     const isSurprise = service === "surprise";
+    const isErrandGroup = isUnifiedErrandService(service);
     const isPassengerSvc = service === "pahatud" || service === "pakuha";
     if (tourPackageBanner) tourPackageBanner.classList.toggle("hidden", !isTour);
     if (surpriseBanner) surpriseBanner.classList.toggle("hidden", !isSurprise);
     if (surpriseExtraFields) surpriseExtraFields.classList.toggle("hidden", !isSurprise);
+    if (errandSubtypeWrap) errandSubtypeWrap.classList.toggle("hidden", !isErrandGroup);
+    if (isErrandGroup) {
+      errandSubtypePills.forEach((p) => {
+        p.classList.toggle("active", p.getAttribute("data-errand-service") === service);
+      });
+    }
     if (surpriseRecipientName) surpriseRecipientName.required = isSurprise;
     if (passengerExtraCard) passengerExtraCard.classList.toggle("hidden", !isPassengerSvc);
     if (dropoffInput) dropoffInput.required = !isTour;
@@ -3793,11 +3816,12 @@
         ridersCountHelper.textContent = "Book 1 rider for solo trips, or up to 10 riders simultaneously for families & groups. Each rider gets paid directly.";
       }
       if (fareDistanceSub) fareDistanceSub.textContent = "🛣️ Road Route";
-      if (extraFieldsTitle) extraFieldsTitle.textContent = "📦 Package / Errand Details";
+      if (extraFieldsTitle) extraFieldsTitle.textContent = "📦 Errand & Delivery Details";
       if (itemNotesField) {
-        itemNotesField.placeholder = "List food items, grocery items, store names, or special instructions...";
+        itemNotesField.placeholder = "List food items, grocery items, parcels, port cargo, bills, or store names...";
       }
 
+      const budgetLabelEl = document.getElementById("budget-label");
       if (service === "pahatud") {
         // Passenger ride: strictly HIDE package/errand details and special route options & stops
         if (serviceExtraFields) serviceExtraFields.classList.add("hidden");
@@ -3817,6 +3841,8 @@
         if (itemNotesField) {
           itemNotesField.placeholder = "e.g. Chocolate birthday cake (₱650) from bakery + 1 bouquet red roses from Mambajao flower shop, write 'Happy Birthday Ana!' on cake...";
         }
+        if (budgetLabelEl) budgetLabelEl.textContent = "Estimated Gift / Cake & Flowers Budget (₱, Optional)";
+        if (estimatedBudgetInput) estimatedBudgetInput.placeholder = "e.g. 1200 (for cake + flower bouquet)";
         syncSurpriseModeUI();
         if (fareHintText) {
           const optCareNote = Number(TARIFF.surprise_fee || 0) > 0
@@ -3829,19 +3855,23 @@
         if (fareOptionsAccordion) fareOptionsAccordion.classList.remove("hidden");
         if (budgetGroup) budgetGroup.classList.remove("hidden");
         if (notesLabel) notesLabel.textContent = "Shopping List & Store Names *";
-        if (fareHintText) fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.pabili_fee} Buy For Me fee.`;
+        if (budgetLabelEl) budgetLabelEl.textContent = "Estimated Shopping Budget (₱, Optional)";
+        if (estimatedBudgetInput) estimatedBudgetInput.placeholder = "e.g. 500 (for groceries, food, or medicine)";
+        if (fareHintText) fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.pabili_fee} Errand & Delivery fee.`;
       } else if (service === "pasugo") {
         if (serviceExtraFields) serviceExtraFields.classList.remove("hidden");
         if (fareOptionsAccordion) fareOptionsAccordion.classList.remove("hidden");
         if (budgetGroup) budgetGroup.classList.add("hidden");
-        if (notesLabel) notesLabel.textContent = "Parcel Description / Cargo Details *";
+        if (notesLabel) notesLabel.textContent = "Parcel Description / Courier Details *";
         if (fareHintText) fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.pasugo_fee} Courier delivery fee.`;
       } else if (service === "pabayad") {
         if (serviceExtraFields) serviceExtraFields.classList.remove("hidden");
         if (fareOptionsAccordion) fareOptionsAccordion.classList.remove("hidden");
         if (budgetGroup) budgetGroup.classList.remove("hidden");
-        if (notesLabel) notesLabel.textContent = "Payment Details / Port Cargo Claim Number *";
-        if (fareHintText) fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.pasugo_fee} Port claim fee.`;
+        if (notesLabel) notesLabel.textContent = "Port Baggage / Cargo Claim or Bills Payment Details *";
+        if (budgetLabelEl) budgetLabelEl.textContent = "Estimated Payment / Claim Amount (₱, Optional)";
+        if (estimatedBudgetInput) estimatedBudgetInput.placeholder = "e.g. 1000 (for bills payment or port cargo fee)";
+        if (fareHintText) fareHintText.textContent = `Official Tariff: Base meter (₱${TARIFF.base_fare} for ${TARIFF.base_km_label}km + ₱${TARIFF.per_km_rate}/km) + ₱${TARIFF.pasugo_fee} Port & Bills fee.`;
       } else {
         if (serviceExtraFields) serviceExtraFields.classList.add("hidden");
         if (budgetGroup) budgetGroup.classList.add("hidden");

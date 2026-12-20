@@ -2202,7 +2202,7 @@ html, body {
   }
 
   .service-selector-grid {
-    grid-template-columns: repeat(3, 1fr) !important;
+    grid-template-columns: repeat(4, 1fr) !important;
     gap: 10px !important;
   }
 
@@ -2419,6 +2419,37 @@ html, body {
   border-style: solid;
   border-color: #e11d48;
   color: #881337;
+}
+
+/* Unified Errand & Delivery Sub-Type Pills */
+.errand-subtype-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.errand-subtype-pill {
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.errand-subtype-pill:hover {
+  border-color: var(--primary);
+  background: #fff7ed;
+}
+
+.errand-subtype-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.25);
 }
 
 /* Hide Book a Ride when Rider is logged in */

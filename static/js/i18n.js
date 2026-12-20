@@ -1455,6 +1455,24 @@
       zh: "预计代购/礼物预算（₱，可选）",
       ja: "購入・ギフト予算目安（₱・任意）",
     },
+    "Errand & Delivery": {
+      ceb: "Sugo ug Delivery",
+      fil: "Utos at Delivery",
+      zh: "跑腿与配送",
+      ja: "お使い・配送",
+    },
+    "📦 Errand & Delivery Details": {
+      ceb: "📦 Detalye sa Sugo ug Delivery",
+      fil: "📦 Detalye ng Utos at Delivery",
+      zh: "📦 跑腿与配送详情",
+      ja: "📦 お使い・配送の詳細",
+    },
+    "Type of Errand / Delivery:": {
+      ceb: "Klase sa Sugo / Delivery:",
+      fil: "Uri ng Utos / Delivery:",
+      zh: "跑腿 / 配送类型：",
+      ja: "お使い・配送の種類：",
+    },
   };
 
   function getStoredLang() {

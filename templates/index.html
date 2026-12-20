@@ -197,7 +197,7 @@
     <!-- Left Column: Modern Card-Based Booking Experience -->
     <div class="booking-panel-clean">
       
-      <!-- Service Selection Pills / Cards -->
+      <!-- Service Selection Pills / Cards (4 Balanced Cards: 2x2 Mobile, 4x1 Desktop) -->
       <div class="service-selector-grid" role="tablist">
         <button type="button" class="service-tab-btn active" data-service="pahatud">
           <span class="service-icon">🛵</span>
@@ -205,22 +205,10 @@
           <span class="service-tag">Motorcycle Ride</span>
         </button>
 
-        <button type="button" class="service-tab-btn" data-service="pasugo">
+        <button type="button" class="service-tab-btn service-tab-errand" data-service="pabili">
           <span class="service-icon">📦</span>
-          <span class="service-title">Courier</span>
-          <span class="service-tag">Delivery (+₱{{ tariff.pasugo_fee if tariff else 20 }})</span>
-        </button>
-
-        <button type="button" class="service-tab-btn" data-service="pabili">
-          <span class="service-icon">🛒</span>
-          <span class="service-title">Errand</span>
-          <span class="service-tag">Shopping (+₱{{ tariff.pabili_fee if tariff else 20 }})</span>
-        </button>
-
-        <button type="button" class="service-tab-btn" data-service="pabayad">
-          <span class="service-icon">💼</span>
-          <span class="service-title">Port &amp; Bills</span>
-          <span class="service-tag">Baggage (+₱{{ tariff.pasugo_fee if tariff else 20 }})</span>
+          <span class="service-title">Errand &amp; Delivery</span>
+          <span class="service-tag">Buy, Courier &amp; Bills <span style="white-space:nowrap;">(+₱{{ tariff.pabili_fee if tariff else 20 }})</span></span>
         </button>
 
         <button type="button" class="service-tab-btn service-tab-tour" data-service="tour_guide">
@@ -431,12 +419,20 @@
           {% endif %}
         </div>
 
-        <!-- Errand & Package Details (Dynamic for Pabili/Pasugo/Surprise/Tour Guide) -->
+        <!-- Errand & Package Details (Dynamic for Errand & Delivery / Surprise / Tour Guide) -->
         <div id="service-extra-fields" class="service-extra-fields-clean hidden">
-          <div class="section-badge-title" id="extra-fields-title">📦 Package / Errand Details</div>
+          <div class="section-badge-title" id="extra-fields-title">📦 Errand &amp; Delivery Details</div>
+          <div id="errand-subtype-wrap" class="hidden" style="margin-top:8px;">
+            <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:5px;">Type of Errand / Delivery:</label>
+            <div class="errand-subtype-pills" role="group" aria-label="Errand and Delivery type">
+              <button type="button" class="errand-subtype-pill active" data-errand-service="pabili">🛒 Shopping (+₱{{ tariff.pabili_fee if tariff else 20 }})</button>
+              <button type="button" class="errand-subtype-pill" data-errand-service="pasugo">📦 Delivery (+₱{{ tariff.pasugo_fee if tariff else 20 }})</button>
+              <button type="button" class="errand-subtype-pill" data-errand-service="pabayad">💼 Port &amp; Bills (+₱{{ tariff.pasugo_fee if tariff else 20 }})</button>
+            </div>
+          </div>
           <div class="form-group" style="margin-top:8px;">
             <label for="item-notes" id="notes-label">Item / Store Description *</label>
-            <textarea id="item-notes" name="item_notes" rows="2" placeholder="List food items, grocery items, store names, or special instructions..."></textarea>
+            <textarea id="item-notes" name="item_notes" rows="2" placeholder="List food items, grocery items, parcels, port cargo, bills, or store names..."></textarea>
           </div>
           <div class="form-group hidden" id="budget-group" style="margin-top:8px;">
             <label for="estimated-budget" id="budget-label">Estimated Shopping / Gift Budget (₱, Optional)</label>
@@ -906,7 +902,7 @@
         <div style="display:grid;gap:8px;font-size:0.81rem;color:#334155;line-height:1.4;">
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">1</span>
-            <span><strong>Choose Your Service:</strong> Passenger Ride, Courier, Errand (Buy-For-Me), Port &amp; Bills, <strong>🏝️ Tour Guide (1-Day Fixed)</strong>, or <strong>🎁 Surprise Delivery</strong>.</span>
+            <span><strong>Choose Your Service:</strong> Passenger Ride, <strong>📦 Errand &amp; Delivery</strong> (Buy-For-Me, Courier, Port &amp; Bills), <strong>🏝️ Tour Guide (1-Day Fixed)</strong>, or <strong>🎁 Surprise Delivery</strong>.</span>
           </div>
           <div style="display:flex;align-items:flex-start;gap:8px;">
             <span style="width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;margin-top:1px;">2</span>
@@ -1057,5 +1053,5 @@
   window.SERVER_ACTIVE_TRIPS = {{ active_trips | tojson if active_trips else '[]' }};
   window.CCRC_TARIFF = {{ tariff | tojson if tariff else 'null' }};
 </script>
-<script src="/static/js/app.js?v=46&amp;b={{ app_version }}"></script>
+<script src="/static/js/app.js?v=47&amp;b={{ app_version }}"></script>
 {% endblock %}
