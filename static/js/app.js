@@ -5895,6 +5895,34 @@
         } catch (_) {}
         renderCustomerActiveCard(data.booking, data);
         renderExtraActiveTrips(data.active_trips || []);
+
+        const b = data.booking;
+        if (typeof window.ccrcShowTripStatusPopup === "function" && (b.status === "accepted" || b.status === "in_progress")) {
+          const riderName = b.rider_name || "";
+          const bikeParts = [b.rider_bike, b.rider_plate].filter(Boolean).join(" • ");
+          const bikeSuffix = bikeParts ? ` (${bikeParts})` : "";
+          const fareVal = Number(b.fare_amount || 0);
+          window.ccrcShowTripStatusPopup({
+            onceKey: `customer:${b.booking_code}:${b.status}`,
+            variant: b.status === "in_progress" ? "in_progress" : "accepted",
+            badge: b.status === "in_progress" ? "IN TRANSIT • HEADING TO DESTINATION" : "BOOKING ACCEPTED • LIVE UPDATE",
+            title: "Heading to Destination na ang Rider!",
+            message: b.status === "in_progress"
+              ? (riderName ? `Na-pick up na! Padulong na si ${riderName} diretso sa imong destinasyon.` : "Na-pick up na! Padulong na ang rider diretso sa imong destinasyon.")
+              : (riderName ? `Gidawat na ni ${riderName}${bikeSuffix} ang imong booking! Padulong na ang rider sa imong pickup ug destinasyon.` : "Naa nay rider nga midawat sa imong booking! Padulong na ang rider sa imong pickup ug destinasyon."),
+            avatarUrl: b.rider_avatar || "",
+            personLabel: "Assigned Rider",
+            personName: riderName || "Club Rider",
+            personValue: riderName ? `${riderName}${bikeSuffix}` : "",
+            pickup: b.pickup_address || "",
+            dropoff: b.dropoff_address || "",
+            bookingCode: b.booking_code || "",
+            fareText: fareVal > 0 ? `Fare: ₱${Math.round(fareVal)}` : "",
+            ctaUrl: `/track/${encodeURIComponent(activeRef)}`,
+            ctaLabel: "Track Live Map",
+            dismissLabel: "Close",
+          });
+        }
       } else {
         if (data.booking && (!data.active_trips || data.active_trips.length === 0)) {
           const allDone = data.group_summary

@@ -76,7 +76,8 @@
   <style>
     #ccrc-call-modal:not(.hidden),
     #ccrc-share-qr-modal:not(.hidden),
-    #ccrc-install-modal:not(.hidden) {
+    #ccrc-install-modal:not(.hidden),
+    #ccrc-trip-status-popup:not(.hidden) {
       display: flex !important;
     }
     .ccrc-call-avatar-ring {
@@ -1712,6 +1713,215 @@
       </div>
     </div>
   </div>
+
+  <!-- Live Trip Status On-Screen Popup Modal (Customer & Rider) -->
+  <div id="ccrc-trip-status-popup" class="modal-backdrop ccrc-trip-popup-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ccrc-trip-popup-title"
+       onclick="if(event.target===this && window.ccrcCloseTripStatusPopup) window.ccrcCloseTripStatusPopup()">
+    <div class="ccrc-trip-popup-card" id="ccrc-trip-popup-card">
+      <div class="ccrc-trip-popup-top">
+        <span class="ccrc-trip-popup-pill" id="ccrc-trip-popup-pill">
+          <span class="ccrc-trip-popup-dot" aria-hidden="true"></span>
+          <span id="ccrc-trip-popup-badge">LIVE TRIP UPDATE</span>
+        </span>
+        <button type="button" id="ccrc-trip-popup-close" class="ccrc-trip-popup-close" onclick="window.ccrcCloseTripStatusPopup()" aria-label="Close status popup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="ccrc-trip-popup-hero">
+        <div class="ccrc-trip-popup-avatar-wrap" id="ccrc-trip-popup-avatar-wrap">
+          <img id="ccrc-trip-popup-avatar-img" src="" alt="" class="ccrc-trip-popup-avatar-img hidden">
+          <span id="ccrc-trip-popup-icon" class="ccrc-trip-popup-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
+          </span>
+        </div>
+        <h3 id="ccrc-trip-popup-title" class="ccrc-trip-popup-title">Heading to Destination na ang Rider!</h3>
+        <p id="ccrc-trip-popup-message" class="ccrc-trip-popup-message">Padulong na ang rider sa imong pickup ug destinasyon.</p>
+      </div>
+
+      <div class="ccrc-trip-popup-meta" id="ccrc-trip-popup-meta">
+        <div class="ccrc-trip-popup-person hidden" id="ccrc-trip-popup-person-row">
+          <span class="ccrc-trip-popup-person-label" id="ccrc-trip-popup-person-label">Rider</span>
+          <strong class="ccrc-trip-popup-person-val" id="ccrc-trip-popup-person-val"></strong>
+        </div>
+        <div class="ccrc-trip-popup-route" id="ccrc-trip-popup-route-box">
+          <div class="ccrc-trip-popup-route-row" id="ccrc-trip-popup-pickup-row">
+            <span class="ccrc-trip-popup-route-dot is-pickup" aria-hidden="true"></span>
+            <div>
+              <span class="ccrc-trip-popup-route-label">Pickup</span>
+              <div class="ccrc-trip-popup-route-val" id="ccrc-trip-popup-pickup"></div>
+            </div>
+          </div>
+          <div class="ccrc-trip-popup-route-row" id="ccrc-trip-popup-dropoff-row">
+            <span class="ccrc-trip-popup-route-dot is-dropoff" aria-hidden="true"></span>
+            <div>
+              <span class="ccrc-trip-popup-route-label">Destination</span>
+              <div class="ccrc-trip-popup-route-val" id="ccrc-trip-popup-dropoff"></div>
+            </div>
+          </div>
+        </div>
+        <div class="ccrc-trip-popup-chips hidden" id="ccrc-trip-popup-chips">
+          <span class="ccrc-trip-popup-code" id="ccrc-trip-popup-code"></span>
+          <span class="ccrc-trip-popup-fare" id="ccrc-trip-popup-fare"></span>
+        </div>
+      </div>
+
+      <div class="ccrc-trip-popup-actions">
+        <a id="ccrc-trip-popup-link-btn" href="#" class="btn btn-primary ccrc-trip-popup-btn-primary hidden">
+          Track Live Map
+        </a>
+        <button type="button" id="ccrc-trip-popup-ok-btn" class="btn btn-primary ccrc-trip-popup-btn-primary" onclick="window.ccrcCloseTripStatusPopup()">
+          OK, Nasabtan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      let _onPopupPrimary = null;
+
+      window.ccrcCloseTripStatusPopup = function() {
+        const modal = document.getElementById("ccrc-trip-status-popup");
+        if (modal) {
+          modal.classList.add("hidden");
+          modal.style.display = "none";
+        }
+        _onPopupPrimary = null;
+      };
+
+      window.ccrcShowTripStatusPopup = function(opts) {
+        const cfg = opts || {};
+        const onceKey = cfg.onceKey ? ("ccrc_trip_popup_seen_" + String(cfg.onceKey)) : "";
+        if (onceKey && !cfg.force) {
+          try {
+            if (sessionStorage.getItem(onceKey) === "1") return false;
+            sessionStorage.setItem(onceKey, "1");
+          } catch (_) {}
+        }
+
+        const modal = document.getElementById("ccrc-trip-status-popup");
+        const card = document.getElementById("ccrc-trip-popup-card");
+        if (!modal || !card) return false;
+
+        const variant = cfg.variant === "in_progress" ? "is-transit" : "is-accepted";
+        card.classList.remove("is-accepted", "is-transit");
+        card.classList.add(variant);
+
+        const badgeEl = document.getElementById("ccrc-trip-popup-badge");
+        const titleEl = document.getElementById("ccrc-trip-popup-title");
+        const msgEl = document.getElementById("ccrc-trip-popup-message");
+        const avatarImg = document.getElementById("ccrc-trip-popup-avatar-img");
+        const iconEl = document.getElementById("ccrc-trip-popup-icon");
+        const personRow = document.getElementById("ccrc-trip-popup-person-row");
+        const personLabel = document.getElementById("ccrc-trip-popup-person-label");
+        const personVal = document.getElementById("ccrc-trip-popup-person-val");
+        const pickupRow = document.getElementById("ccrc-trip-popup-pickup-row");
+        const pickupEl = document.getElementById("ccrc-trip-popup-pickup");
+        const dropoffRow = document.getElementById("ccrc-trip-popup-dropoff-row");
+        const dropoffEl = document.getElementById("ccrc-trip-popup-dropoff");
+        const routeBox = document.getElementById("ccrc-trip-popup-route-box");
+        const chipsBox = document.getElementById("ccrc-trip-popup-chips");
+        const codeEl = document.getElementById("ccrc-trip-popup-code");
+        const fareEl = document.getElementById("ccrc-trip-popup-fare");
+        const linkBtn = document.getElementById("ccrc-trip-popup-link-btn");
+        const okBtn = document.getElementById("ccrc-trip-popup-ok-btn");
+
+        if (badgeEl) badgeEl.textContent = cfg.badge || "LIVE TRIP UPDATE";
+        if (titleEl) titleEl.textContent = cfg.title || "Heading to Destination na ang Rider!";
+        if (msgEl) msgEl.textContent = cfg.message || "Padulong na ang rider sa imong destinasyon.";
+
+        const avatarSrc = (typeof cfg.avatarUrl === "string" && cfg.avatarUrl.startsWith("/media/")) ? cfg.avatarUrl : "";
+        if (avatarImg && iconEl) {
+          if (avatarSrc) {
+            avatarImg.src = avatarSrc;
+            avatarImg.alt = cfg.personName || "Rider";
+            avatarImg.classList.remove("hidden");
+            iconEl.classList.add("hidden");
+          } else {
+            avatarImg.removeAttribute("src");
+            avatarImg.classList.add("hidden");
+            iconEl.classList.remove("hidden");
+          }
+        }
+
+        if (personRow && personLabel && personVal) {
+          if (cfg.personValue) {
+            personLabel.textContent = cfg.personLabel || "Rider";
+            personVal.textContent = cfg.personValue;
+            personRow.classList.remove("hidden");
+          } else {
+            personRow.classList.add("hidden");
+          }
+        }
+
+        const hasPickup = Boolean(cfg.pickup);
+        const hasDropoff = Boolean(cfg.dropoff);
+        if (pickupRow && pickupEl) {
+          pickupEl.textContent = cfg.pickup || "";
+          pickupRow.classList.toggle("hidden", !hasPickup);
+        }
+        if (dropoffRow && dropoffEl) {
+          dropoffEl.textContent = cfg.dropoff || "";
+          dropoffRow.classList.toggle("hidden", !hasDropoff);
+        }
+        if (routeBox) {
+          routeBox.classList.toggle("hidden", !hasPickup && !hasDropoff);
+        }
+
+        if (chipsBox && codeEl && fareEl) {
+          const hasCode = Boolean(cfg.bookingCode);
+          const hasFare = Boolean(cfg.fareText);
+          codeEl.textContent = cfg.bookingCode || "";
+          codeEl.classList.toggle("hidden", !hasCode);
+          fareEl.textContent = cfg.fareText || "";
+          fareEl.classList.toggle("hidden", !hasFare);
+          chipsBox.classList.toggle("hidden", !hasCode && !hasFare);
+        }
+
+        _onPopupPrimary = typeof cfg.onPrimary === "function" ? cfg.onPrimary : null;
+
+        if (linkBtn && okBtn) {
+          if (cfg.ctaUrl) {
+            linkBtn.href = cfg.ctaUrl;
+            linkBtn.textContent = cfg.ctaLabel || "Track Live Map";
+            linkBtn.classList.remove("hidden");
+            okBtn.textContent = cfg.dismissLabel || "Close";
+            okBtn.className = "btn btn-outline ccrc-trip-popup-btn-secondary";
+            okBtn.onclick = function() { window.ccrcCloseTripStatusPopup(); };
+          } else {
+            linkBtn.classList.add("hidden");
+            okBtn.textContent = cfg.ctaLabel || "OK, Nasabtan";
+            okBtn.className = "btn btn-primary ccrc-trip-popup-btn-primary";
+            okBtn.onclick = function() {
+              const cb = _onPopupPrimary;
+              window.ccrcCloseTripStatusPopup();
+              if (cb) {
+                try { cb(); } catch (_) {}
+              }
+            };
+          }
+        }
+
+        modal.style.display = "flex";
+        modal.classList.remove("hidden");
+
+        if (cfg.chime !== false && typeof window.playDispatchChime === "function") {
+          try { window.playDispatchChime(); } catch (_) {}
+        }
+        if (cfg.vibrate !== false && "vibrate" in navigator) {
+          try { navigator.vibrate([160, 80, 160]); } catch (_) {}
+        }
+        return true;
+      };
+
+      document.addEventListener("keydown", function(ev) {
+        if (ev.key === "Escape") {
+          window.ccrcCloseTripStatusPopup();
+        }
+      });
+    })();
+  </script>
 </body>
 
 </html>

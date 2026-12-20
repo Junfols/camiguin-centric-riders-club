@@ -537,6 +537,64 @@
     });
   }
 
+  function maybeShowCustomerTripPopup(target) {
+    if (!target || typeof window.ccrcShowTripStatusPopup !== "function") return;
+    if (target.status !== "accepted" && target.status !== "in_progress") return;
+    const riderName = target.rider_name || "";
+    const bikeParts = [target.rider_bike, target.rider_plate].filter(Boolean).join(" • ");
+    const bikeSuffix = bikeParts ? ` (${bikeParts})` : "";
+    const fareVal = Number(target.fare_amount || 0);
+    const fareText = fareVal > 0 ? `Fare: ₱${Math.round(fareVal)}` : "";
+
+    if (target.status === "accepted") {
+      window.ccrcShowTripStatusPopup({
+        onceKey: `customer:${target.booking_code}:accepted`,
+        variant: "accepted",
+        badge: "BOOKING ACCEPTED • LIVE UPDATE",
+        title: "Heading to Destination na ang Rider!",
+        message: riderName
+          ? `Gidawat na ni ${riderName}${bikeSuffix} ang imong booking! Padulong na ang rider sa imong pickup ug destinasyon.`
+          : "Naa nay rider nga midawat sa imong booking! Padulong na ang rider sa imong pickup ug destinasyon.",
+        avatarUrl: target.rider_avatar || "",
+        personLabel: "Assigned Rider",
+        personName: riderName || "Club Rider",
+        personValue: riderName ? `${riderName}${bikeSuffix}` : "",
+        pickup: target.pickup_address || "",
+        dropoff: target.dropoff_address || "",
+        bookingCode: target.booking_code || "",
+        fareText,
+        ctaLabel: "OK, Tan-awa sa Mapa",
+        onPrimary: function() {
+          const recenterBtn = document.getElementById("track-recenter-btn");
+          if (recenterBtn) recenterBtn.click();
+        },
+      });
+    } else if (target.status === "in_progress") {
+      window.ccrcShowTripStatusPopup({
+        onceKey: `customer:${target.booking_code}:in_progress`,
+        variant: "in_progress",
+        badge: "IN TRANSIT • HEADING TO DESTINATION",
+        title: "Heading to Destination na ang Rider!",
+        message: riderName
+          ? `Na-pick up na! Padulong na si ${riderName} diretso sa imong destinasyon.`
+          : "Na-pick up na! Padulong na ang rider diretso sa imong destinasyon.",
+        avatarUrl: target.rider_avatar || "",
+        personLabel: "Assigned Rider",
+        personName: riderName || "Club Rider",
+        personValue: riderName ? `${riderName}${bikeSuffix}` : "",
+        pickup: target.pickup_address || "",
+        dropoff: target.dropoff_address || "",
+        bookingCode: target.booking_code || "",
+        fareText,
+        ctaLabel: "OK, Track Live Route",
+        onPrimary: function() {
+          const recenterBtn = document.getElementById("track-recenter-btn");
+          if (recenterBtn) recenterBtn.click();
+        },
+      });
+    }
+  }
+
   async function pollLiveStatus() {
     try {
       const res = await fetch(`/api/bookings/track/${encodeURIComponent(booking.booking_code)}`);
@@ -548,8 +606,8 @@
       if (window._ccrcLastTrackedStatus && window._ccrcLastTrackedStatus !== b.status && window.ccrcNotify) {
         const riderLabel = b.rider_name ? ` (${b.rider_name})` : "";
         const statusTitles = {
-          accepted: `🛵 Rider Accepted Your Booking${riderLabel}!`,
-          in_progress: `🚀 Rider Is On The Way / In Transit${riderLabel}!`,
+          accepted: `🛵 Rider Accepted! Heading to Destination${riderLabel}`,
+          in_progress: `🚀 Rider Is Heading to Destination${riderLabel}!`,
           completed: `✅ Trip Completed! Thank you for riding with CCRC.`,
           cancelled: `❌ Booking Cancelled (${b.booking_code})`,
         };
@@ -595,6 +653,12 @@
         activeSlotBooking = Object.assign({}, b);
       }
 
+      // Show on-screen popup once per booking status transition (accepted / in_progress)
+      const popupCandidate = allKnownSlots.find((s) => s && (s.status === "in_progress" || s.status === "accepted"));
+      if (popupCandidate) {
+        maybeShowCustomerTripPopup(popupCandidate);
+      }
+
       if (statusPill) {
         const completedCount = allKnownSlots.filter((s) => s.status === "completed").length;
         const isGroupAllCompleted = latestGroupBookings.length > 1 && completedCount > 0 && !hasAnyOngoingSlot;
@@ -604,7 +668,7 @@
         } else if (b.status === "broadcast") {
           statusPill.textContent = "⏳ Waiting for an available rider to accept...";
         } else if (b.status === "accepted") {
-          statusPill.textContent = "🛵 Accepted! Rider is heading to pickup point...";
+          statusPill.textContent = "🛵 Accepted! Rider is heading to pickup / destination...";
         } else if (b.status === "in_progress") {
           statusPill.textContent = "🚀 In Transit / Heading to destination...";
         } else if (b.status === "completed") {

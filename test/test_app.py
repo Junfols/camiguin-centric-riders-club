@@ -2911,6 +2911,43 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn("Share App QR", drawer_html)
         self.assertIn("Log Out Admin", drawer_html)
 
+    def test_trip_status_heading_popup_for_customer_and_rider(self):
+        bk = self.client.post("/api/bookings", json={
+            "customer_name": "Popup Test Pax",
+            "customer_phone": "09175559900",
+            "pickup_address": "Balbagon Port",
+            "dropoff_address": "Mambajao Public Market",
+            "service_type": "pahatud",
+        }).get_json()["booking"]
+
+        for route in ("/", "/rider", f"/track/{bk['booking_code']}"):
+            html = self.client.get(route).get_data(as_text=True)
+            self.assertIn('id="ccrc-trip-status-popup"', html)
+            self.assertIn("window.ccrcShowTripStatusPopup = function", html)
+            self.assertIn("window.ccrcCloseTripStatusPopup = function", html)
+
+        with self.client.get("/static/js/track.js") as t:
+            track_js = t.get_data(as_text=True)
+        self.assertIn("function maybeShowCustomerTripPopup", track_js)
+        self.assertIn("Heading to Destination na ang Rider!", track_js)
+
+        with self.client.get("/static/js/app.js") as a:
+            app_js = a.get_data(as_text=True)
+        self.assertIn("window.ccrcShowTripStatusPopup", app_js)
+        self.assertIn("Heading to Destination na ang Rider!", app_js)
+
+        with self.client.get("/static/js/rider.js") as r:
+            rider_js = r.get_data(as_text=True)
+        self.assertIn("function showRiderTripStatusPopup", rider_js)
+        self.assertIn("Booking Accepted — Heading to Destination!", rider_js)
+        self.assertIn("Heading to Destination na Ka!", rider_js)
+        self.assertIn("Accepted • Heading to Destination", rider_js)
+
+        with self.client.get("/static/css/style.css") as c:
+            css = c.get_data(as_text=True)
+        self.assertIn(".ccrc-trip-popup-backdrop", css)
+        self.assertIn(".ccrc-trip-popup-card", css)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1124,7 +1124,15 @@
 
     const badgeEl = document.getElementById("active-job-status-badge");
     if (badgeEl) {
-      if (job.scheduled_at) {
+      if (job.status === "in_progress") {
+        badgeEl.textContent = "🚀 Heading to Destination (In Transit)";
+        badgeEl.className = "badge badge-primary";
+      } else if (job.status === "accepted") {
+        badgeEl.textContent = job.scheduled_at
+          ? `🛵 Accepted • Heading (${job.scheduled_at.replace('T', ' ')})`
+          : "🛵 Accepted • Heading to Destination";
+        badgeEl.className = "badge badge-success";
+      } else if (job.scheduled_at) {
         badgeEl.textContent = `📅 Advance Trip (${job.scheduled_at.replace('T', ' ')})`;
         badgeEl.className = "badge badge-primary";
       } else {
@@ -1448,6 +1456,42 @@
     }
   }
 
+  function showRiderTripStatusPopup(job, statusOverride) {
+    if (!job || typeof window.ccrcShowTripStatusPopup !== "function") return;
+    const st = statusOverride || job.status || "accepted";
+    if (st !== "accepted" && st !== "in_progress") return;
+    const custName = job.customer_name || "Customer";
+    const fareVal = Number(job.fare_amount || 0);
+    const fareText = fareVal > 0 ? `Fare: ₱${Math.round(fareVal)}` : "";
+    const isTransit = st === "in_progress";
+
+    window.ccrcShowTripStatusPopup({
+      onceKey: `rider:${job.booking_code || job.id}:${st}`,
+      force: true,
+      variant: isTransit ? "in_progress" : "accepted",
+      badge: isTransit ? "IN TRANSIT • HEADING TO DESTINATION" : "BOOKING ACCEPTED • HEADING NOW",
+      title: isTransit ? "Heading to Destination na Ka!" : "Booking Accepted — Heading to Destination!",
+      message: isTransit
+        ? `Updated na ang status sa customer — padulong na ka diretso sa destinasyon ni ${custName}.`
+        : `Nadawat na nimo ang booking ni ${custName}! Heading to pickup ug destinasyon na ang imong status ug na-notify na ang customer.`,
+      avatarUrl: job.customer_avatar || "",
+      personLabel: "Passenger",
+      personName: custName,
+      personValue: job.customer_phone ? `${custName} (${job.customer_phone})` : custName,
+      pickup: job.pickup_address || "",
+      dropoff: job.dropoff_address || "",
+      bookingCode: job.booking_code || "",
+      fareText,
+      ctaLabel: isTransit ? "OK, Padayon sa Biyahe" : "OK, Sugdan ang Biyahe",
+      chime: false,
+      onPrimary: function() {
+        if (activeJobBox && !activeJobBox.classList.contains("hidden")) {
+          activeJobBox.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      },
+    });
+  }
+
   window.startScheduledJobNow = async function(bookingId) {
     if (!currentRider) return;
     if (!confirm("Are you ready to activate this scheduled trip now?")) return;
@@ -1459,6 +1503,11 @@
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        if (data.job) {
+          activeJob = data.job;
+          renderActiveJobCard(data.job);
+          showRiderTripStatusPopup(data.job, "accepted");
+        }
         checkActiveJob();
       } else {
         alert(data.error || "Could not activate trip.");
@@ -1483,6 +1532,9 @@
         });
         const data = await res.json().catch(() => null);
         if (res.ok) {
+          const updatedJob = (data && data.booking) ? Object.assign({}, activeJob, data.booking, { status: "in_progress" }) : Object.assign({}, activeJob, { status: "in_progress" });
+          activeJob = updatedJob;
+          showRiderTripStatusPopup(updatedJob, "in_progress");
           checkActiveJob();
           fetchCoRiders();
         } else {
@@ -1860,6 +1912,7 @@
           activeJob = data.job;
           renderActiveJobCard(data.job);
           requestRiderWakeLock();
+          showRiderTripStatusPopup(data.job, data.job.status);
         }
         checkActiveJob();
         fetchAvailableJobs();
