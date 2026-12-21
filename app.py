@@ -474,6 +474,25 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "updated_label": settings.get("advisory_updated_label", ""),
         }
 
+    def _build_maintenance_payload(settings: dict[str, str]) -> dict[str, Any]:
+        enabled = str(settings.get("maintenance_enabled", "0")).strip().lower() in ("1", "true", "yes", "on")
+        title = (settings.get("maintenance_title") or "Scheduled System Maintenance").strip()
+        default_msg = (
+            "We are upgrading Camiguin Centric Riders Club for a faster, smoother experience. "
+            "New bookings are temporarily paused — ongoing trips continue safely, and we'll be back shortly!"
+        )
+        message = (settings.get("maintenance_message") or default_msg).strip()
+        eta = (settings.get("maintenance_eta") or "").strip()
+        contact = (settings.get("maintenance_contact") or settings.get("hotline") or "0956 459 6949").strip()
+        return {
+            "enabled": enabled,
+            "title": title,
+            "message": message,
+            "eta": eta,
+            "contact": contact,
+            "updated_label": (settings.get("maintenance_updated_label") or "").strip(),
+        }
+
     def _get_csrf_token() -> str:
         tok = session.get("_csrf_token")
         if not tok:
@@ -486,6 +505,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         conn = get_db()
         settings = get_settings(conn)
         advisory_data = _build_advisory_payload(settings)
+        maintenance_data = _build_maintenance_payload(settings)
         return {
             "app_version": app_build_id,
             "csrf_token": _get_csrf_token(),
@@ -507,6 +527,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "tour_guide_day_rate": settings.get("tour_guide_day_rate", "1500"),
             },
             "club_advisory": advisory_data,
+            "maintenance_mode": maintenance_data,
             "active_group_summary": None,
             "db_backend": getattr(conn, "backend", "sqlite"),
             "year": datetime.now().year,
@@ -1796,6 +1817,15 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             return _lim
         conn = get_db()
         settings = get_settings(conn)
+        maint = _build_maintenance_payload(settings)
+        if maint["enabled"]:
+            eta_part = f" (Estimated return: {maint['eta']})" if maint["eta"] else ""
+            hotline_part = f" For urgent rides, please call/text {maint['contact']}." if maint["contact"] else ""
+            return jsonify({
+                "error": f"🛠️ {maint['title']}: New bookings are temporarily paused{eta_part}.{hotline_part}",
+                "maintenance": True,
+                "maintenance_info": maint,
+            }), 503
         data = request.get_json(silent=True) or {}
 
         service_type = (data.get("service_type") or "pahatud").strip().lower()
@@ -3812,7 +3842,107 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def api_get_live_advisory():
         conn = get_db()
         settings = get_settings(conn)
-        return jsonify({"success": True, "advisory": _build_advisory_payload(settings)})
+        return jsonify({
+            "success": True,
+            "advisory": _build_advisory_payload(settings),
+            "maintenance": _build_maintenance_payload(settings),
+        })
+
+    @app.get("/api/maintenance")
+    def api_get_maintenance_status():
+        conn = get_db()
+        settings = get_settings(conn)
+        return jsonify({"success": True, "maintenance": _build_maintenance_payload(settings)})
+
+    @app.post("/api/admin/maintenance")
+    def admin_toggle_maintenance_mode():
+        if not _admin_ok():
+            return jsonify({"error": "Admin login required."}), 403
+        conn = get_db()
+        prev_settings = get_settings(conn)
+        prev_enabled = _build_maintenance_payload(prev_settings)["enabled"]
+        data = request.get_json(silent=True) or {}
+
+        raw_enabled = data.get("enabled")
+        enabled = bool(raw_enabled) if isinstance(raw_enabled, bool) else str(raw_enabled or "0").strip().lower() in ("1", "true", "yes", "on")
+        title = (data.get("title") or prev_settings.get("maintenance_title") or "Scheduled System Maintenance").strip()[:140]
+        message = (data.get("message") or prev_settings.get("maintenance_message") or (
+            "We are upgrading Camiguin Centric Riders Club for a faster, smoother experience. "
+            "New bookings are temporarily paused — ongoing trips continue safely, and we'll be back shortly!"
+        )).strip()[:800]
+        eta = (data.get("eta") if "eta" in data else prev_settings.get("maintenance_eta", "") or "").strip()[:100]
+        contact = (data.get("contact") or prev_settings.get("maintenance_contact") or "0956 459 6949").strip()[:40]
+        send_push = bool(data.get("send_push", True))
+        updated_label = get_now_pht().strftime("%b %d, %I:%M %p PHT")
+
+        update_settings(conn, {
+            "maintenance_enabled": "1" if enabled else "0",
+            "maintenance_title": title or "Scheduled System Maintenance",
+            "maintenance_message": message,
+            "maintenance_eta": eta,
+            "maintenance_contact": contact,
+            "maintenance_updated_label": updated_label,
+        })
+        conn.commit()
+        maint = _build_maintenance_payload(get_settings(conn))
+
+        active_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM bookings WHERE status IN ('broadcast', 'accepted', 'in_progress')"
+        ).fetchone()
+        active_trips_count = int((active_row["cnt"] if active_row else 0) or 0)
+
+        push_dispatched = False
+        if send_push and (enabled != prev_enabled or bool(data.get("force_push"))):
+            push_dispatched = True
+            if enabled:
+                eta_txt = f" Back online: {maint['eta']}." if maint["eta"] else ""
+                body_rider = f"{maint['message']}{eta_txt} Ongoing trips remain active."
+                body_cust = f"{maint['message']}{eta_txt}"
+                _notify_push(
+                    conn,
+                    title=f"🛠️ {maint['title']}",
+                    body=body_rider,
+                    url="/rider",
+                    tag="ccrc-maintenance",
+                    role="rider",
+                )
+                _notify_push(
+                    conn,
+                    title=f"🛠️ {maint['title']}",
+                    body=body_cust,
+                    url="/",
+                    tag="ccrc-maintenance",
+                    role="customer",
+                )
+            else:
+                _notify_push(
+                    conn,
+                    title="✅ CCRC Is Back Online!",
+                    body="System upgrade complete! Riders can now accept live bookings again.",
+                    url="/rider",
+                    tag="ccrc-maintenance",
+                    role="rider",
+                )
+                _notify_push(
+                    conn,
+                    title="✅ Camiguin Centric Riders Club Is Back Online!",
+                    body="System upgrade complete! You can now book rides, errands, surprise deliveries & tours.",
+                    url="/",
+                    tag="ccrc-maintenance",
+                    role="customer",
+                )
+
+        return jsonify({
+            "success": True,
+            "maintenance": maint,
+            "active_trips_count": active_trips_count,
+            "push_dispatched": push_dispatched,
+            "message": (
+                "🛠️ Maintenance Mode ENABLED — New bookings are paused (ongoing trips stay active)."
+                if enabled
+                else "✅ Live Operations RESUMED — Customers can book rides again!"
+            ),
+        })
 
     @app.post("/api/admin/advisory")
     def admin_save_advisory():

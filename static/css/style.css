@@ -13030,6 +13030,192 @@ body.ccrc-has-broadcast-dock {
   cursor: not-allowed;
 }
 
+/* ============================================================================
+   SYSTEM MAINTENANCE MODE (ADMIN SWITCH + CUSTOMER / RIDER LIVE BANNERS)
+   ============================================================================ */
+.admin-maint-hero-pill {
+  background: linear-gradient(135deg, #d97706, #b45309) !important;
+  color: #ffffff !important;
+  border-color: #f59e0b !important;
+  font-weight: 800 !important;
+  animation: maintPulseBadge 1.8s ease-in-out infinite;
+}
+
+@keyframes maintPulseBadge {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+}
+
+.ccrc-admin-maint-card {
+  border: 2px solid #cbd5e1;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.ccrc-admin-maint-card.is-maint-on {
+  border-color: #f59e0b !important;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%) !important;
+}
+
+.admin-maint-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  color: #ffffff;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.admin-maint-toggle-btn.is-turn-on {
+  background: linear-gradient(135deg, #d97706, #dc2626);
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.24);
+}
+
+.admin-maint-toggle-btn.is-turn-off {
+  background: linear-gradient(135deg, #16a34a, #059669);
+  box-shadow: 0 6px 18px rgba(22, 163, 74, 0.28);
+}
+
+.admin-maint-toggle-btn:hover {
+  transform: translateY(-1px);
+}
+
+.ccrc-maint-banner {
+  margin: 0 0 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0b192c 0%, #1e293b 65%, #7c2d12 100%);
+  border: 2px solid #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+}
+
+.ccrc-maint-banner.is-rider {
+  margin: 0 0 14px;
+  border-radius: 16px;
+}
+
+.ccrc-maint-inner {
+  padding: 16px 18px;
+}
+
+.ccrc-maint-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ccrc-maint-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.ccrc-maint-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.35);
+}
+
+.ccrc-maint-eta {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.ccrc-maint-title {
+  margin: 0 0 6px;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.ccrc-maint-msg {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.ccrc-maint-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ccrc-maint-call-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #ffffff !important;
+  text-decoration: none;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 0.83rem;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.35);
+}
+
+#cust-maint-contact {
+  white-space: nowrap;
+}
+
+.ccrc-maint-safe-note {
+  font-size: 0.76rem;
+  color: #86efac;
+  font-weight: 700;
+}
+
+.ccrc-maint-rider-safe {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(22, 163, 74, 0.22);
+  border: 1px solid rgba(134, 239, 172, 0.45);
+  color: #dcfce7;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+#submit-booking-btn.is-maintenance-paused {
+  background: #64748b !important;
+  border-color: #475569 !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  opacity: 0.92;
+}
+
 @media print {
   .ccrc-chat-fab,
   .ccrc-chat-modal-backdrop,

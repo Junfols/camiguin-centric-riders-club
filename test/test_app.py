@@ -4127,6 +4127,115 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIsNone(unrated_item["review_id"])
         self.assertIsNone(unrated_item["review_rating"])
 
+    def test_system_maintenance_mode_pauses_new_bookings_keeps_active_trips_and_notifies(self):
+        """1-Click Maintenance Mode pauses new bookings (503), keeps active trips unaffected, updates /api/advisory, and resumes cleanly."""
+        r1 = self._create_active_rider("Junrey Maint", "09171110123", "Honda Click 125i")
+
+        # Create an ongoing active trip BEFORE turning Maintenance Mode ON
+        created = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Maria Active",
+                "customer_phone": "09175550123",
+                "pickup_address": "Balbagon Port",
+                "dropoff_address": "Mambajao Centro",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        active_bk = created.get_json()["booking"]
+        self._as_rider(r1)
+        self.assertEqual(self.client.post(f"/api/bookings/{active_bk['id']}/accept", json={}).status_code, 200)
+        self._as_no_rider()
+
+        # Non-admin gets 403
+        self.assertEqual(self.client.post("/api/admin/maintenance", json={"enabled": True}).status_code, 403)
+
+        # Admin turns Maintenance Mode ON
+        with self.client.session_transaction() as sess:
+            sess["is_admin"] = True
+            sess["admin_ts"] = time.time()
+
+        on_res = self.client.post(
+            "/api/admin/maintenance",
+            json={
+                "enabled": True,
+                "title": "System Upgrade in Progress",
+                "message": "Upgrading Camiguin dispatch servers. Back in 15 mins!",
+                "eta": "Back by 11:45 PM",
+                "contact": "0956 459 6949",
+                "send_push": True,
+            },
+        )
+        self.assertEqual(on_res.status_code, 200)
+        on_data = on_res.get_json()
+        self.assertTrue(on_data["maintenance"]["enabled"])
+        self.assertEqual(on_data["active_trips_count"], 1)
+        self.assertTrue(on_data["push_dispatched"])
+
+        # Public /api/maintenance and /api/advisory expose live maintenance state
+        m_pub = self.client.get("/api/maintenance").get_json()["maintenance"]
+        self.assertTrue(m_pub["enabled"])
+        self.assertEqual(m_pub["eta"], "Back by 11:45 PM")
+        self.assertEqual(m_pub["contact"], "0956 459 6949")
+        adv_pub = self.client.get("/api/advisory").get_json()
+        self.assertTrue(adv_pub["maintenance"]["enabled"])
+
+        # New passenger bookings are cleanly paused with HTTP 503 + hotline
+        blocked = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "New Passenger",
+                "customer_phone": "09175550999",
+                "pickup_address": "Agoho",
+                "dropoff_address": "Mambajao",
+            },
+        )
+        self.assertEqual(blocked.status_code, 503)
+        blocked_json = blocked.get_json()
+        self.assertTrue(blocked_json["maintenance"])
+        self.assertIn("0956 459 6949", blocked_json["error"])
+
+        # Existing ongoing trip MUST still work without interruption (arrived + complete + track!)
+        self._as_rider(r1)
+        self.assertEqual(self.client.post(f"/api/bookings/{active_bk['id']}/arrived", json={}).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/bookings/{active_bk['id']}/status", json={"status": "completed"}).status_code, 200)
+        self._as_no_rider()
+        self.assertEqual(self.client.get(f"/api/bookings/track/{active_bk['booking_code']}").status_code, 200)
+
+        # SSR pages render maintenance UI cleanly
+        home_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="customer-maintenance-banner"', home_html)
+        self.assertIn("Back by 11:45 PM", home_html)
+        self.assertIn("0956 459 6949", home_html)
+
+        rider_html = self.client.get("/rider").get_data(as_text=True)
+        self.assertIn('id="rider-maintenance-banner"', rider_html)
+        self.assertIn("Ongoing trips stay 100% live", rider_html)
+
+        admin_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn('id="admin-maintenance-card"', admin_html)
+        self.assertIn('id="admin-hero-maint-pill"', admin_html)
+
+        # Admin turns Maintenance Mode OFF -> new bookings work immediately again!
+        off_res = self.client.post("/api/admin/maintenance", json={"enabled": False, "send_push": True})
+        self.assertEqual(off_res.status_code, 200)
+        self.assertFalse(off_res.get_json()["maintenance"]["enabled"])
+        self.assertTrue(off_res.get_json()["push_dispatched"])
+
+        resumed = self.client.post(
+            "/api/bookings",
+            json={
+                "service_type": "pahatud",
+                "customer_name": "Resumed Passenger",
+                "customer_phone": "09175550888",
+                "pickup_address": "Balbagon Port",
+                "dropoff_address": "Agoho",
+            },
+        )
+        self.assertEqual(resumed.status_code, 201)
+
 
 if __name__ == "__main__":
     unittest.main()

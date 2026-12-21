@@ -321,6 +321,29 @@
       </div>
     </div>
 
+    <!-- System Maintenance Notice Banner (Riders — Ongoing trips stay 100% active) -->
+    <div id="rider-maintenance-banner"
+         class="ccrc-maint-banner is-rider {% if not maintenance_mode.enabled %}hidden{% endif %}"
+         role="alert"
+         aria-live="assertive">
+      <div class="ccrc-maint-inner">
+        <div class="ccrc-maint-top">
+          <span class="ccrc-maint-badge">
+            <span class="ccrc-maint-dot" aria-hidden="true"></span>
+            <span>🛠️ SYSTEM MAINTENANCE ACTIVE</span>
+          </span>
+          <span id="rider-maint-eta-wrap" class="ccrc-maint-eta {% if not maintenance_mode.eta %}hidden{% endif %}">
+            ⏳ <span id="rider-maint-eta">{{ maintenance_mode.eta }}</span>
+          </span>
+        </div>
+        <div id="rider-maint-title" class="ccrc-maint-title">{{ maintenance_mode.title }}</div>
+        <div id="rider-maint-msg" class="ccrc-maint-msg">{{ maintenance_mode.message }}</div>
+        <div class="ccrc-maint-rider-safe">
+          ✅ Ongoing trips stay 100% live — safely finish your current delivery &amp; issue Digital Receipts as normal.
+        </div>
+      </div>
+    </div>
+
     <!-- Live Club Advisory Banner (Riders) -->
     <div id="rider-club-advisory-banner"
          class="ccrc-advisory-banner is-{{ club_advisory.category }} {% if not (club_advisory.show_riders and club_advisory.message) %}hidden{% endif %}"
@@ -346,6 +369,29 @@
     <script>
       (function() {
         const banner = document.getElementById("rider-club-advisory-banner");
+        const maintBanner = document.getElementById("rider-maintenance-banner");
+        window._ccrcLastRiderMaintState = maintBanner ? !maintBanner.classList.contains("hidden") : false;
+
+        function applyRiderMaintenanceUi(m) {
+          if (!maintBanner || !m) return;
+          const isOn = Boolean(m.enabled);
+          maintBanner.classList.toggle("hidden", !isOn);
+          const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v || ""; };
+          setT("rider-maint-title", m.title || "Scheduled System Maintenance");
+          setT("rider-maint-msg", m.message || "");
+          const etaWrap = document.getElementById("rider-maint-eta-wrap");
+          if (etaWrap) etaWrap.classList.toggle("hidden", !m.eta);
+          setT("rider-maint-eta", m.eta || "");
+          if (window._ccrcLastRiderMaintState !== isOn && window.ccrcNotify) {
+            if (isOn) {
+              window.ccrcNotify(`🛠️ ${m.title || "System Maintenance"}`, "New bookings are paused. Ongoing trips remain active.", { tag: "ccrc-maintenance", url: "/rider" });
+            } else {
+              window.ccrcNotify("✅ Back Online!", "Maintenance finished — live bookings are open again!", { tag: "ccrc-maintenance", url: "/rider" });
+            }
+          }
+          window._ccrcLastRiderMaintState = isOn;
+        }
+
         if (!banner) return;
         window.dismissRiderCcrcAdvisory = function() {
           const rev = banner.getAttribute("data-revision") || "1";
@@ -366,6 +412,9 @@
             const res = await fetch("/api/advisory", { cache: "no-store" });
             if (!res.ok) return;
             const data = await res.json();
+            if (data && data.maintenance) {
+              applyRiderMaintenanceUi(data.maintenance);
+            }
             const adv = data && data.advisory;
             if (!adv || !adv.show_riders || !adv.message) {
               banner.classList.add("hidden");

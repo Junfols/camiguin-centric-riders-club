@@ -195,6 +195,10 @@
         </div>
 
         <div class="admin-command-hero-actions">
+          <button type="button" id="admin-hero-maint-pill" class="admin-qr-btn admin-maint-hero-pill {% if not maintenance_mode.enabled %}hidden{% endif %}" onclick="switchAdminTab('settings', false); document.getElementById('admin-maintenance-card')?.scrollIntoView({behavior:'smooth'});" title="System Maintenance Mode is currently ON">
+            <span>🛠️</span>
+            <span>MAINTENANCE ON</span>
+          </button>
           <button type="button" id="admin-push-toggle-btn" class="admin-qr-btn admin-push-btn" onclick="enableAdminBackgroundPush(this)" title="Enable background Push Alerts for SOS & bookings">
             <span>🔔</span>
             <span>Push Alerts</span>
@@ -1036,6 +1040,76 @@
 
       <!-- TAB 5: TARIPA SETTINGS & SYSTEM BACKUP PANE -->
       <div id="pane-settings" class="admin-tab-pane hidden">
+        <!-- 1-Click System Maintenance Mode Switch + Background Push Alert -->
+        <div id="admin-maintenance-card" class="admin-panel-card ccrc-admin-maint-card {% if maintenance_mode.enabled %}is-maint-on{% endif %}" style="margin-bottom:1rem;">
+          <div class="ccrc-admin-advisory-head">
+            <div>
+              <h2 class="admin-panel-title">🛠️ System Maintenance Mode (1-Click Pause &amp; Push Alert)</h2>
+              <p class="admin-panel-desc">
+                Safely pause new passenger bookings during upgrades while keeping all ongoing rider trips 100% live, and auto-notify subscribed Riders &amp; Customers.
+              </p>
+            </div>
+            <span id="admin-maint-status-pill" class="{% if maintenance_mode.enabled %}ccrc-adv-status-expired{% else %}ccrc-adv-status-live{% endif %}" style="{% if maintenance_mode.enabled %}background:#fef3c7;color:#92400e;border-color:#f59e0b;{% endif %}">
+              {% if maintenance_mode.enabled %}
+                🛠️ MAINTENANCE ON (PAUSED)
+              {% else %}
+                🟢 LIVE — ACCEPTING BOOKINGS
+              {% endif %}
+            </span>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.82rem;">
+            <span>🚦 Currently Active Trips on Road: <strong id="admin-maint-active-trips" style="color:#ea580c;">{{ stats.active_bookings }}</strong></span>
+            <span style="color:#475569;">Ongoing trips will <strong>NOT</strong> be interrupted when Maintenance Mode is ON.</span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:10px;margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label for="maint-title-input" style="font-size:0.78rem;font-weight:700;">Maintenance Title</label>
+              <input type="text" id="maint-title-input" maxlength="140" value="{{ maintenance_mode.title }}" placeholder="Scheduled System Maintenance">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="maint-eta-input" style="font-size:0.78rem;font-weight:700;">Estimated Return (Optional)</label>
+              <input type="text" id="maint-eta-input" maxlength="100" value="{{ maintenance_mode.eta }}" placeholder="e.g. Back online by 12:00 AM (~15 mins)">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="maint-contact-input" style="font-size:0.78rem;font-weight:700;">Urgent Ride Hotline</label>
+              <input type="text" id="maint-contact-input" maxlength="40" value="{{ maintenance_mode.contact }}" placeholder="0956 459 6949">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="maint-msg-input" style="font-size:0.78rem;font-weight:700;">Notice Message (Shown to Customers &amp; Riders)</label>
+            <textarea id="maint-msg-input" rows="2" maxlength="800" style="width:100%;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-family:inherit;font-size:0.86rem;">{{ maintenance_mode.message }}</textarea>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;color:#334155;cursor:pointer;margin:0;">
+              <input type="checkbox" id="maint-send-push-chk" checked style="width:16px;height:16px;">
+              <span>🔔 Notify subscribed Riders &amp; Customers via Background Push</span>
+            </label>
+
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="admin-maint-save-btn" class="admin-act-btn is-neutral {% if not maintenance_mode.enabled %}hidden{% endif %}" onclick="submitAdminMaintenance(true, false)" style="padding:10px 14px;font-weight:700;cursor:pointer;">
+                💾 Update Notice
+              </button>
+              <button type="button"
+                      id="admin-maint-toggle-btn"
+                      data-enabled="{{ '1' if maintenance_mode.enabled else '0' }}"
+                      class="admin-maint-toggle-btn {% if maintenance_mode.enabled %}is-turn-off{% else %}is-turn-on{% endif %}"
+                      onclick="toggleAdminMaintenanceMode(this)">
+                {% if maintenance_mode.enabled %}
+                  ✅ Resume Live Operations (Turn OFF)
+                {% else %}
+                  🛠️ Enable Maintenance Mode
+                {% endif %}
+              </button>
+            </div>
+          </div>
+
+          <div id="admin-maint-feedback" class="hidden" style="margin-top:10px;padding:9px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;"></div>
+        </div>
+
         <!-- Live Club Advisory & Announcement Broadcast Card -->
         <div class="admin-panel-card ccrc-admin-advisory-card" style="margin-bottom:1rem;">
           <div class="ccrc-admin-advisory-head">
@@ -2930,5 +3004,102 @@
       }
     }, 10000);
   }
+
+  // =========================================================================
+  // 1-Click System Maintenance Mode Controller (Admin Console)
+  // =========================================================================
+  window.submitAdminMaintenance = async function(targetEnabled, sendPushOverride) {
+    const toggleBtn = document.getElementById("admin-maint-toggle-btn");
+    const saveBtn = document.getElementById("admin-maint-save-btn");
+    const fbEl = document.getElementById("admin-maint-feedback");
+    const card = document.getElementById("admin-maintenance-card");
+    const pill = document.getElementById("admin-maint-status-pill");
+    const heroPill = document.getElementById("admin-hero-maint-pill");
+    const activeTripsEl = document.getElementById("admin-maint-active-trips");
+
+    const title = (document.getElementById("maint-title-input")?.value || "Scheduled System Maintenance").trim();
+    const eta = (document.getElementById("maint-eta-input")?.value || "").trim();
+    const contact = (document.getElementById("maint-contact-input")?.value || "0956 459 6949").trim();
+    const message = (document.getElementById("maint-msg-input")?.value || "").trim();
+    const pushChk = document.getElementById("maint-send-push-chk");
+    const sendPush = typeof sendPushOverride === "boolean" ? sendPushOverride : Boolean(pushChk ? pushChk.checked : true);
+
+    if (toggleBtn) toggleBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+
+    try {
+      const res = await fetch("/api/admin/maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: Boolean(targetEnabled),
+          title,
+          eta,
+          contact,
+          message,
+          send_push: sendPush,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not update Maintenance Mode.");
+
+      const isOn = Boolean(data.maintenance && data.maintenance.enabled);
+      if (card) card.classList.toggle("is-maint-on", isOn);
+      if (heroPill) heroPill.classList.toggle("hidden", !isOn);
+      if (saveBtn) saveBtn.classList.toggle("hidden", !isOn);
+      if (activeTripsEl && typeof data.active_trips_count === "number") {
+        activeTripsEl.textContent = String(data.active_trips_count);
+      }
+      if (pill) {
+        if (isOn) {
+          pill.className = "ccrc-adv-status-expired";
+          pill.style.background = "#fef3c7";
+          pill.style.color = "#92400e";
+          pill.style.borderColor = "#f59e0b";
+          pill.textContent = "🛠️ MAINTENANCE ON (PAUSED)";
+        } else {
+          pill.className = "ccrc-adv-status-live";
+          pill.style.background = "";
+          pill.style.color = "";
+          pill.style.borderColor = "";
+          pill.textContent = "🟢 LIVE — ACCEPTING BOOKINGS";
+        }
+      }
+      if (toggleBtn) {
+        toggleBtn.setAttribute("data-enabled", isOn ? "1" : "0");
+        toggleBtn.className = "admin-maint-toggle-btn " + (isOn ? "is-turn-off" : "is-turn-on");
+        toggleBtn.textContent = isOn ? "✅ Resume Live Operations (Turn OFF)" : "🛠️ Enable Maintenance Mode";
+      }
+      if (fbEl) {
+        const pushNote = data.push_dispatched ? " 🔔 Push alerts sent!" : "";
+        fbEl.textContent = (data.message || "Updated!") + pushNote;
+        fbEl.style.background = isOn ? "#fffbeb" : "#ecfdf5";
+        fbEl.style.color = isOn ? "#92400e" : "#065f46";
+        fbEl.style.border = isOn ? "1px solid #fbbf24" : "1px solid #6ee7b7";
+        fbEl.classList.remove("hidden");
+      }
+    } catch (err) {
+      if (fbEl) {
+        fbEl.textContent = "⚠️ " + (err.message || "Failed to update maintenance mode.");
+        fbEl.style.background = "#fef2f2";
+        fbEl.style.color = "#991b1b";
+        fbEl.style.border = "1px solid #fca5a5";
+        fbEl.classList.remove("hidden");
+      }
+    } finally {
+      if (toggleBtn) toggleBtn.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  };
+
+  window.toggleAdminMaintenanceMode = function(btn) {
+    const currentlyOn = btn && btn.getAttribute("data-enabled") === "1";
+    const nextState = !currentlyOn;
+    const msg = nextState
+      ? "Turn ON System Maintenance Mode?\n\n• New passenger bookings will be temporarily paused.\n• All ongoing rider trips will stay 100% active.\n• Subscribed Riders & Customers will be notified."
+      : "Resume Live Operations (Turn OFF Maintenance Mode)?\n\n• Customers will be able to book rides again immediately.";
+    if (!confirm(msg)) return;
+    window.submitAdminMaintenance(nextState);
+  };
 </script>
 {% endblock %}

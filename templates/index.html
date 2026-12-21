@@ -25,6 +25,34 @@
     </div>
   </section>
 
+  <!-- System Maintenance Notice Banner (Customers — Live synced via /api/advisory) -->
+  <div id="customer-maintenance-banner"
+       class="ccrc-maint-banner {% if not maintenance_mode.enabled %}hidden{% endif %}"
+       role="alert"
+       aria-live="assertive">
+    <div class="ccrc-maint-inner">
+      <div class="ccrc-maint-top">
+        <span class="ccrc-maint-badge">
+          <span class="ccrc-maint-dot" aria-hidden="true"></span>
+          <span>🛠️ SYSTEM UPGRADE IN PROGRESS</span>
+        </span>
+        <span id="cust-maint-eta-wrap" class="ccrc-maint-eta {% if not maintenance_mode.eta %}hidden{% endif %}">
+          ⏳ <span id="cust-maint-eta">{{ maintenance_mode.eta }}</span>
+        </span>
+      </div>
+      <h2 id="cust-maint-title" class="ccrc-maint-title">{{ maintenance_mode.title }}</h2>
+      <p id="cust-maint-msg" class="ccrc-maint-msg">{{ maintenance_mode.message }}</p>
+      <div class="ccrc-maint-actions">
+        <a id="cust-maint-call-btn"
+           href="tel:{{ (maintenance_mode.contact or '09564596949')|replace(' ', '') }}"
+           class="ccrc-maint-call-btn {% if not maintenance_mode.contact %}hidden{% endif %}">
+          📞 Urgent Ride? Call/Text <span id="cust-maint-contact">{{ maintenance_mode.contact }}</span>
+        </a>
+        <span class="ccrc-maint-safe-note">✓ Ongoing trips continue safely — track your rider below.</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Live Club Advisory Banner (Customers) -->
   <div id="customer-club-advisory-banner"
        class="ccrc-advisory-banner is-{{ club_advisory.category }} {% if not (club_advisory.show_customers and club_advisory.message) %}hidden{% endif %}"
@@ -50,6 +78,69 @@
   <script>
     (function() {
       const banner = document.getElementById("customer-club-advisory-banner");
+      const maintBanner = document.getElementById("customer-maintenance-banner");
+      window._ccrcLastMaintState = maintBanner ? !maintBanner.classList.contains("hidden") : false;
+
+      function applyCustomerMaintenanceUi(m) {
+        if (!maintBanner || !m) return;
+        const isOn = Boolean(m.enabled);
+        maintBanner.classList.toggle("hidden", !isOn);
+        const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v || ""; };
+        setT("cust-maint-title", m.title || "Scheduled System Maintenance");
+        setT("cust-maint-msg", m.message || "");
+        const etaWrap = document.getElementById("cust-maint-eta-wrap");
+        if (etaWrap) etaWrap.classList.toggle("hidden", !m.eta);
+        setT("cust-maint-eta", m.eta || "");
+        const callBtn = document.getElementById("cust-maint-call-btn");
+        if (callBtn) {
+          const cleanTel = String(m.contact || "").replace(/\s+/g, "");
+          callBtn.classList.toggle("hidden", !cleanTel);
+          if (cleanTel) callBtn.href = "tel:" + cleanTel;
+        }
+        setT("cust-maint-contact", m.contact || "");
+
+        const submitBtn = document.getElementById("submit-booking-btn");
+        if (submitBtn) {
+          const spanEl = submitBtn.querySelector("span:first-child");
+          if (isOn) {
+            if (!submitBtn.dataset.origMaintLabel && spanEl) {
+              submitBtn.dataset.origMaintLabel = spanEl.textContent;
+            }
+            submitBtn.disabled = true;
+            submitBtn.classList.add("is-maintenance-paused");
+            if (spanEl) spanEl.textContent = "🛠️ Maintenance in Progress — Bookings Paused";
+          } else if (submitBtn.classList.contains("is-maintenance-paused")) {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove("is-maintenance-paused");
+            if (spanEl && submitBtn.dataset.origMaintLabel) {
+              spanEl.textContent = submitBtn.dataset.origMaintLabel;
+            }
+          }
+        }
+
+        if (window._ccrcLastMaintState !== isOn && window.ccrcNotify) {
+          if (isOn) {
+            window.ccrcNotify(`🛠️ ${m.title || "System Maintenance"}`, m.message || "New bookings are temporarily paused.", { tag: "ccrc-maintenance", url: "/" });
+          } else {
+            window.ccrcNotify("✅ Back Online!", "Camiguin Centric Riders Club is ready for bookings again!", { tag: "ccrc-maintenance", url: "/" });
+          }
+        }
+        window._ccrcLastMaintState = isOn;
+      }
+
+      // Apply initial SSR state on DOMContentLoaded so #submit-booking-btn disables immediately if maintenance is active
+      document.addEventListener("DOMContentLoaded", function() {
+        if (window._ccrcLastMaintState) {
+          applyCustomerMaintenanceUi({
+            enabled: true,
+            title: document.getElementById("cust-maint-title")?.textContent || "Scheduled System Maintenance",
+            message: document.getElementById("cust-maint-msg")?.textContent || "",
+            eta: document.getElementById("cust-maint-eta")?.textContent || "",
+            contact: document.getElementById("cust-maint-contact")?.textContent || "",
+          });
+        }
+      });
+
       if (!banner) return;
       window.dismissCcrcAdvisory = function(audience) {
         const rev = banner.getAttribute("data-revision") || "1";
@@ -70,6 +161,9 @@
           const res = await fetch("/api/advisory", { cache: "no-store" });
           if (!res.ok) return;
           const data = await res.json();
+          if (data && data.maintenance) {
+            applyCustomerMaintenanceUi(data.maintenance);
+          }
           const adv = data && data.advisory;
           if (!adv || !adv.show_customers || !adv.message) {
             banner.classList.add("hidden");
