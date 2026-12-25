@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import tempfile
 import unittest
@@ -2831,10 +2832,14 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         purposes = {ic["purpose"] for ic in manifest["icons"]}
         self.assertEqual(purposes, {"any", "maskable"})
 
-        # 2. Customer home exposes visible header & hero Install buttons + Android/iOS/PC install modal
+        # 2. Customer home exposes a single floating Install App button (no duplicate header/hero button) + Android/iOS/PC install modal
         home_html = self.client.get("/").get_data(as_text=True)
-        self.assertIn('id="install-app-btn"', home_html)
-        self.assertIn('id="hero-install-app-btn"', home_html)
+        self.assertEqual(home_html.count('id="install-app-btn"'), 1)
+        self.assertEqual(len(re.findall(r'class="[^"]*\bccrc-install-btn\b[^"]*"', home_html)), 1)
+        self.assertIn("ccrc-install-fab", home_html)
+        self.assertNotIn('id="hero-install-app-btn"', home_html)
+        header_html = home_html.split("<header", 1)[1].split("</header>", 1)[0]
+        self.assertNotIn('id="install-app-btn"', header_html)
         self.assertIn('id="ccrc-install-modal"', home_html)
         self.assertIn("ccrcTriggerInstallApp", home_html)
         self.assertIn("__ccrcDeferredInstallPrompt", home_html)
@@ -2844,17 +2849,22 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('id="ccrc-inst-tab-pc"', home_html)
         self.assertIn('id="ccrc-install-modal-direct-btn"', home_html)
 
-        # 3. Rider portal exposes Install App button on both login screen and dashboard
+        # 3. Rider portal relies on the single floating Install App button (no duplicates on login or quick dock)
         rider_html = self.client.get("/rider").get_data(as_text=True)
-        self.assertIn('id="rider-auth-install-btn"', rider_html)
-        self.assertIn('id="rider-install-app-btn"', rider_html)
+        self.assertEqual(rider_html.count('id="install-app-btn"'), 1)
+        self.assertEqual(len(re.findall(r'class="[^"]*\bccrc-install-btn\b[^"]*"', rider_html)), 1)
+        self.assertNotIn('id="rider-auth-install-btn"', rider_html)
+        self.assertNotIn('id="rider-install-app-btn"', rider_html)
 
-        # 4. CSS displays header Install button by default (even label on mobile) and hides .ccrc-install-btn in standalone mode
+        # 4. CSS positions the single Install button as a floating FAB, lifts above mobile docks, and hides it in standalone/print/map modes
         with self.client.get("/static/css/style.css") as c:
             css = c.get_data(as_text=True)
-        self.assertIn(".site-header .btn-install {\n  display: inline-flex;", css.replace("\r\n", "\n"))
-        self.assertIn(".ccrc-install-btn {\n    display: none !important;", css.replace("\r\n", "\n"))
-        self.assertNotIn(".site-header .btn-install span {\n    display: none;", css.replace("\r\n", "\n"))
+        norm_css = css.replace("\r\n", "\n")
+        self.assertIn(".btn-install.ccrc-install-fab {\n  position: fixed;", norm_css)
+        self.assertIn("body.ccrc-has-broadcast-dock .btn-install.ccrc-install-fab", norm_css)
+        self.assertIn("body.rh-has-active-trip .btn-install.ccrc-install-fab", norm_css)
+        self.assertIn(".ccrc-install-btn, .ccrc-install-fab {\n    display: none !important;", norm_css)
+        self.assertIn(".ccrc-install-fab,\n  .ccrc-chat-fab,", norm_css)
 
     def test_auto_update_build_version_sync_across_health_sw_and_html(self):
         build_id = self.app.config.get("APP_BUILD_ID")

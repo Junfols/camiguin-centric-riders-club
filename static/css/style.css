@@ -275,37 +275,115 @@ body {
   margin-left: -2px;
 }
 
-/* Install App Button */
-.site-header .btn-install {
+/* Single Floating Install App Button */
+.btn-install.ccrc-install-fab {
+  position: fixed;
+  left: 14px;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 940;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: #0f172a;
+  gap: 8px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
   color: #ffffff;
-  border: 1.5px solid #1e293b;
-  padding: 7px 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  padding: 7px 14px 7px 8px;
   border-radius: 999px;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.84rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34), 0 2px 6px rgba(15, 23, 42, 0.18);
+  transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, bottom 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.site-header .btn-install:hover,
+.ccrc-install-fab-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.42);
+}
+
+.ccrc-install-fab-label {
+  display: inline-block;
+}
+
+.btn-install.ccrc-install-fab:hover,
 .ccrc-install-btn:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
-.site-header .btn-install.is-ready {
+.btn-install.ccrc-install-fab:hover {
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.42), 0 4px 10px rgba(15, 23, 42, 0.22);
+}
+
+.btn-install.ccrc-install-fab:active {
+  transform: scale(0.96);
+}
+
+.btn-install.ccrc-install-fab.is-ready {
   background: linear-gradient(135deg, #059669 0%, #047857 100%);
-  border-color: #34d399;
+  border-color: rgba(110, 231, 183, 0.72);
+  box-shadow: 0 10px 26px rgba(5, 150, 105, 0.38), 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+.btn-install.ccrc-install-fab.is-ready .ccrc-install-fab-icon {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+}
+
+/* Lift above mobile floating bottom docks so nothing overlaps */
+body.ccrc-has-broadcast-dock .btn-install.ccrc-install-fab {
+  bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+}
+
+body.rh-has-active-trip .btn-install.ccrc-install-fab {
+  bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 769px) {
+  .btn-install.ccrc-install-fab {
+    left: 20px;
+    bottom: 22px;
+    padding: 8px 16px 8px 9px;
+    font-size: 0.88rem;
+  }
+
+  .ccrc-install-fab-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  body.ccrc-has-broadcast-dock .btn-install.ccrc-install-fab,
+  body.rh-has-active-trip .btn-install.ccrc-install-fab {
+    bottom: 22px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 960px) {
+  body.ccrc-has-broadcast-dock .btn-install.ccrc-install-fab,
+  body.rh-has-active-trip .btn-install.ccrc-install-fab {
+    bottom: 88px;
+  }
+}
+
+body.ccrc-map-window-open #install-app-btn,
+body.ccrc-map-window-open .ccrc-install-fab {
+  display: none !important;
 }
 
 /* Hide Install buttons completely when app is already running as an installed PWA */
 @media all and (display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen) {
-  #install-app-btn, .btn-install, .btn-install.visible, .ccrc-install-btn {
+  #install-app-btn, .btn-install, .btn-install.visible, .ccrc-install-btn, .ccrc-install-fab {
     display: none !important;
   }
 }
@@ -382,19 +460,21 @@ body {
 }
 
 @media (max-width: 480px) {
-  .site-header .btn-install {
-    padding: 5px 9px;
-    font-size: 0.72rem;
-    gap: 4px;
-    width: auto;
-    height: auto;
-    justify-content: center;
+  .btn-install.ccrc-install-fab {
+    left: 12px;
+    padding: 6px 12px 6px 7px;
+    font-size: 0.78rem;
+    gap: 6px;
   }
 
-  .site-header .btn-install svg {
+  .ccrc-install-fab-icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .ccrc-install-fab-icon svg {
     width: 14px;
     height: 14px;
-    flex-shrink: 0;
   }
 
   .site-header .header-profile-pill-btn {
@@ -13217,6 +13297,7 @@ body.ccrc-has-broadcast-dock {
 }
 
 @media print {
+  .ccrc-install-fab,
   .ccrc-chat-fab,
   .ccrc-chat-modal-backdrop,
   .ccrc-img-lightbox,
