@@ -2822,13 +2822,16 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertIn('"/media/"', sw_js)
 
     def test_one_click_install_app_cross_device_ui_and_manifest(self):
-        # 1. Manifest exposes scope, id, and separate any/maskable icons for Android/iOS/PC
+        # 1. Manifest exposes proper PWA MIME type, scope, id, prefer_related_applications=false, and separate any/maskable icons
         m_resp = self.client.get("/manifest.webmanifest")
         self.assertEqual(m_resp.status_code, 200)
+        self.assertIn("application/manifest+json", m_resp.content_type)
         manifest = m_resp.get_json()
         self.assertEqual(manifest["id"], "/")
         self.assertEqual(manifest["scope"], "/")
         self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["orientation"], "any")
+        self.assertIs(manifest["prefer_related_applications"], False)
         purposes = {ic["purpose"] for ic in manifest["icons"]}
         self.assertEqual(purposes, {"any", "maskable"})
 
@@ -2841,8 +2844,11 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         header_html = home_html.split("<header", 1)[1].split("</header>", 1)[0]
         self.assertNotIn('id="install-app-btn"', header_html)
         self.assertIn('id="ccrc-install-modal"', home_html)
+        self.assertIn('id="ccrc-install-open-chrome-btn"', home_html)
+        self.assertIn("package=com.android.chrome", home_html)
         self.assertIn("ccrcTriggerInstallApp", home_html)
         self.assertIn("__ccrcDeferredInstallPrompt", home_html)
+        self.assertIn('ev.target.closest("#install-app-btn, .ccrc-install-btn, #ccrc-install-modal")', home_html)
         self.assertIn("/static/css/style.css?v=37", home_html)
         self.assertIn('id="ccrc-inst-tab-android"', home_html)
         self.assertIn('id="ccrc-inst-tab-ios"', home_html)
@@ -2856,11 +2862,12 @@ class CamiguinCentricRidersClubTests(unittest.TestCase):
         self.assertNotIn('id="rider-auth-install-btn"', rider_html)
         self.assertNotIn('id="rider-install-app-btn"', rider_html)
 
-        # 4. CSS positions the single Install button as a floating FAB, lifts above mobile docks, and hides it in standalone/print/map modes
+        # 4. CSS positions the single Install button as a floating FAB, pulses when ready, lifts above mobile docks, and hides it in standalone/print/map modes
         with self.client.get("/static/css/style.css") as c:
             css = c.get_data(as_text=True)
         norm_css = css.replace("\r\n", "\n")
         self.assertIn(".btn-install.ccrc-install-fab {\n  position: fixed;", norm_css)
+        self.assertIn("@keyframes ccrcInstallReadyPulse", norm_css)
         self.assertIn("body.ccrc-has-broadcast-dock .btn-install.ccrc-install-fab", norm_css)
         self.assertIn("body.rh-has-active-trip .btn-install.ccrc-install-fab", norm_css)
         self.assertIn(".ccrc-install-btn, .ccrc-install-fab {\n    display: none !important;", norm_css)

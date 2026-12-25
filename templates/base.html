@@ -496,13 +496,16 @@
       }
     };
 
-    // Request notification permission gently on first user tap
-    document.addEventListener("pointerdown", function _ccrcFirstTapUnlock() {
+    // Request notification permission gently on first user tap (skip install taps so 1-click install prompt is never interrupted)
+    document.addEventListener("pointerdown", function _ccrcFirstTapUnlock(ev) {
+      if (ev && ev.target && ev.target.closest && ev.target.closest("#install-app-btn, .ccrc-install-btn, #ccrc-install-modal")) {
+        return;
+      }
       if ("Notification" in window && Notification.permission === "default") {
         try { Notification.requestPermission().catch(() => {}); } catch (_) {}
       }
       document.removeEventListener("pointerdown", _ccrcFirstTapUnlock);
-    }, { once: true, passive: true });
+    }, { passive: true });
 
     const currentAppVersion = (document.querySelector('meta[name="app-version"]') || {}).content || "";
     try {
@@ -777,7 +780,7 @@
 
     function syncInstallButtonsUI() {
       const hideAll = installedInThisSession || isRunningStandalone();
-      const ready = Boolean(deferredPrompt);
+      const ready = Boolean(deferredPrompt || window.__ccrcDeferredInstallPrompt);
       document.querySelectorAll(".ccrc-install-btn").forEach((btn) => {
         if (hideAll) {
           btn.style.display = "none";
@@ -786,6 +789,20 @@
           btn.style.display = "inline-flex";
           btn.classList.add("visible");
           btn.classList.toggle("is-ready", ready);
+          btn.setAttribute(
+            "title",
+            ready
+              ? "One-Click Install ready — tap to install automatically on your device"
+              : "Install App on Android, iOS & PC"
+          );
+          const lbl = btn.querySelector(".ccrc-install-fab-label");
+          if (lbl) {
+            const desired = ready ? "Install Now" : "Install App";
+            if (lbl.dataset.rawLabel !== desired) {
+              lbl.dataset.rawLabel = desired;
+              lbl.textContent = desired;
+            }
+          }
         }
       });
       const directCard = document.getElementById("ccrc-install-direct-box");
@@ -819,6 +836,18 @@
       const inAppWarn = document.getElementById("ccrc-install-inapp-warn");
       if (inAppWarn) {
         inAppWarn.classList.toggle("hidden", !env.isInApp);
+      }
+      const openChromeBtn = document.getElementById("ccrc-install-open-chrome-btn");
+      if (openChromeBtn) {
+        if (env.isAndroid && env.isInApp) {
+          const scheme = window.location.protocol === "http:" ? "http" : "https";
+          const cleanPath = (window.location.pathname || "/") + (window.location.search || "") + (window.location.hash || "");
+          const fallback = encodeURIComponent(window.location.href);
+          openChromeBtn.href = "intent://" + window.location.host + cleanPath + "#Intent;scheme=" + scheme + ";package=com.android.chrome;S.browser_fallback_url=" + fallback + ";end";
+          openChromeBtn.classList.remove("hidden");
+        } else {
+          openChromeBtn.classList.add("hidden");
+        }
       }
       const macNote = document.getElementById("ccrc-pc-safari-note");
       if (macNote) {
@@ -890,6 +919,11 @@
       if (isRunningStandalone()) return;
       deferredPrompt = e;
       syncInstallButtonsUI();
+      const modal = document.getElementById("ccrc-install-modal");
+      if (modal && !modal.classList.contains("hidden")) {
+        const fb = document.getElementById("ccrc-install-feedback");
+        if (fb) fb.textContent = "✅ One-Click Install is ready! Tap the green button above.";
+      }
     };
 
     window.__ccrcOnAppInstalled = function() {
@@ -1753,7 +1787,10 @@
       <!-- In-App Browser Notice (Messenger, Facebook, Instagram, TikTok) -->
       <div id="ccrc-install-inapp-warn" class="hidden" style="margin-top:12px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:11px 12px;font-size:0.8rem;color:#78350f;line-height:1.45;">
         <strong>⚠️ Opened inside Messenger / Facebook Browser?</strong><br>
-        Tap <strong>⋮</strong> or <strong>⋯</strong> at the top/bottom and choose <strong>"Open in Chrome"</strong> or <strong>"Open in Safari"</strong>, or copy the link below:
+        Tap <strong>⋮</strong> or <strong>⋯</strong> at the top/bottom and choose <strong>"Open in Chrome"</strong> or <strong>"Open in Safari"</strong>, or use the button below:
+        <a id="ccrc-install-open-chrome-btn" href="#" class="btn btn-sm btn-primary hidden" style="margin-top:8px;width:100%;font-weight:800;background:#059669;border-color:#047857;color:#ffffff;text-decoration:none;text-align:center;">
+          🚀 Open in Chrome (1-Click Install)
+        </a>
         <button type="button" onclick="window.copyCcrcInstallUrl()" class="btn btn-sm btn-outline" style="margin-top:8px;width:100%;font-weight:700;background:#ffffff;border-color:#f59e0b;color:#92400e;">
           📋 Copy App Link
         </button>

@@ -615,46 +615,50 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         conn = get_db()
         settings = get_settings(conn)
         club_name = settings.get("club_name", "Camiguin Centric Riders Club")
-        return jsonify(
-            {
-                "id": "/",
-                "name": club_name,
-                "short_name": "Centric Riders",
-                "description": "On-Demand Island Rider & Express Delivery Booking — Passenger Ride-Hailing, Parcel Courier, & Buy-For-Me in Camiguin.",
-                "start_url": "/",
-                "scope": "/",
-                "display": "standalone",
-                "background_color": "#ffffff",
-                "theme_color": "#f97316",
-                "orientation": "portrait-primary",
-                "icons": [
-                    {
-                        "src": "/static/icons/icon-192.png",
-                        "sizes": "192x192",
-                        "type": "image/png",
-                        "purpose": "any",
-                    },
-                    {
-                        "src": "/static/icons/icon-maskable-192.png",
-                        "sizes": "192x192",
-                        "type": "image/png",
-                        "purpose": "maskable",
-                    },
-                    {
-                        "src": "/static/icons/icon-512.png",
-                        "sizes": "512x512",
-                        "type": "image/png",
-                        "purpose": "any",
-                    },
-                    {
-                        "src": "/static/icons/icon-maskable-512.png",
-                        "sizes": "512x512",
-                        "type": "image/png",
-                        "purpose": "maskable",
-                    },
-                ],
-            }
-        )
+        payload = {
+            "id": "/",
+            "name": club_name,
+            "short_name": "Centric Riders",
+            "description": "On-Demand Island Rider & Express Delivery Booking — Passenger Ride-Hailing, Parcel Courier, & Buy-For-Me in Camiguin.",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": "#ffffff",
+            "theme_color": "#f97316",
+            "orientation": "any",
+            "prefer_related_applications": False,
+            "categories": ["travel", "transportation"],
+            "icons": [
+                {
+                    "src": "/static/icons/icon-192.png",
+                    "sizes": "192x192",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+                {
+                    "src": "/static/icons/icon-maskable-192.png",
+                    "sizes": "192x192",
+                    "type": "image/png",
+                    "purpose": "maskable",
+                },
+                {
+                    "src": "/static/icons/icon-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+                {
+                    "src": "/static/icons/icon-maskable-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "maskable",
+                },
+            ],
+        }
+        response = jsonify(payload)
+        response.mimetype = "application/manifest+json"
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
 
     @app.get("/sw.js")
     def service_worker():

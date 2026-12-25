@@ -65,6 +65,18 @@
       zh: "安装应用",
       ja: "アプリをインストール",
     },
+    "Install Now": {
+      ceb: "I-install Karon",
+      fil: "I-install Ngayon",
+      zh: "立即安装",
+      ja: "今すぐインストール",
+    },
+    "🚀 Open in Chrome (1-Click Install)": {
+      ceb: "🚀 Ablihi sa Chrome (1-Click Install)",
+      fil: "🚀 Buksan sa Chrome (1-Click Install)",
+      zh: "🚀 在 Chrome 中打开（一键安装）",
+      ja: "🚀 Chromeで開く（ワンクリック）",
+    },
     "Log Out 🚪": {
       ceb: "Log Out 🚪",
       fil: "Mag-Log Out 🚪",
